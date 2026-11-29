@@ -13,6 +13,7 @@ import {
   membershipLevelDiscountBadgeStyle,
 } from "@/lib/membership/level-visual-style";
 import { cn } from "@/lib/utils";
+import { ApproxShipToPrice } from "@/components/product/approx-ship-to-price";
 
 interface MemberPriceProps {
   amount: string | number;
@@ -50,6 +51,7 @@ interface DiscountPriceLayoutProps {
   compactOnMobile: boolean;
   badgeRightOnMobile: boolean;
   badgeText: string;
+  approxSek: number | null;
 }
 
 /** Badge sits in the price column so its width matches the price, not price + strikethrough. */
@@ -66,12 +68,17 @@ function DiscountPriceLayout({
   compactOnMobile,
   badgeRightOnMobile,
   badgeText,
+  approxSek,
 }: DiscountPriceLayoutProps) {
   const primaryPrice = (
     <span className={className}>
       <span className="flex flex-col">
         <span className="whitespace-nowrap tabular-nums">
-          {displayPriceLabel}
+          {approxSek != null ? (
+            <ApproxShipToPrice sek={approxSek}>{displayPriceLabel}</ApproxShipToPrice>
+          ) : (
+            displayPriceLabel
+          )}
         </span>
         {showVatLabel ? (
           <span className="text-[8px] font-normal text-muted-foreground md:text-[10px]">
@@ -186,6 +193,7 @@ export function MemberPrice({
     compactOnMobile,
     badgeRightOnMobile,
     badgeText,
+    approxSek: null,
   });
 
   const parsedAmount =
@@ -221,7 +229,11 @@ export function MemberPrice({
       return (
         <span className={className}>
           <span className="flex flex-col">
-            <span>{formatSek(displayPrice, { round: moneyRound })}</span>
+            <span>
+              <ApproxShipToPrice sek={displayPrice}>
+                {formatSek(displayPrice, { round: moneyRound })}
+              </ApproxShipToPrice>
+            </span>
             {showVatLabel ? (
               <span className="text-[8px] font-normal text-muted-foreground md:text-[10px]">
                 {vatLabel}
@@ -245,6 +257,7 @@ export function MemberPrice({
             ? formatSek(originalPrice, { round: moneyRound })
             : formatListPrice(originalPrice),
         )}
+        approxSek={displayPrice}
       />
     );
   }
@@ -270,7 +283,11 @@ export function MemberPrice({
     return (
       <span className={className}>
         <span className="flex flex-col">
-          <span>{formatListPrice(displayPrice)}</span>
+          <span>
+            <ApproxShipToPrice sek={displayPrice}>
+              {formatListPrice(displayPrice)}
+            </ApproxShipToPrice>
+          </span>
           {showVatLabel ? (
             <span className="text-[8px] font-normal text-muted-foreground md:text-[10px]">
               {vatLabel}
@@ -287,6 +304,7 @@ export function MemberPrice({
         formatListPrice(discountedPrice),
         formatListPrice(displayPrice),
       )}
+      approxSek={discountedPrice}
     />
   );
 }

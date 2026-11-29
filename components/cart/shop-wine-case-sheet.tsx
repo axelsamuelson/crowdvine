@@ -123,6 +123,13 @@ export function ShopWineCaseSheet({
       openWaitlistForCurrentShipTo(
         resolvedVariant.id.replace(/-default$/, ""),
         6,
+        {
+          title: product.title,
+          producerName: producerDisplayName({
+            name: product.producerName,
+            display_name: product.producerDisplayName,
+          }),
+        },
       );
       return;
     }

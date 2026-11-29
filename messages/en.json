@@ -19,6 +19,11 @@
     "reservationCount": "{count} reservations",
     "pricesConvertedFromSek": "Prices shown in {currency}; converted from SEK at checkout."
   },
+  "waitlist": {
+    "intro": "PACT delivers to Sweden today. Leave your email and we'll let you know if we start delivering to {country}. No payment, no commitment.",
+    "savedWine": "{quantity} × {wine}, {producer}",
+    "newsletterOptIn": "Yes, send me the newsletter"
+  },
   "common": {
     "exclVat": "excl. VAT",
     "shop": "Shop",

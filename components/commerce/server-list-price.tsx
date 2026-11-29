@@ -1,4 +1,5 @@
 import type { AppLocale } from "@/lib/i18n/locale";
+import { ApproxShipToPrice } from "@/components/product/approx-ship-to-price";
 import { getProductListPriceSek } from "@/lib/price-breakdown";
 import { formatPrice } from "@/lib/shopify/utils";
 import type { Product } from "@/lib/shopify/types";
@@ -25,9 +26,14 @@ export function ServerListPrice({
       ? formatPrice(listPriceSek, "SEK", intlLocale)
       : formatPrice(amount, currencyCode, intlLocale);
 
+  const sek = listPriceSek ?? Number(amount);
   return (
     <span className={cn("tabular-nums whitespace-nowrap", className)}>
-      {label}
+      {Number.isFinite(sek) ? (
+        <ApproxShipToPrice sek={sek}>{label}</ApproxShipToPrice>
+      ) : (
+        label
+      )}
     </span>
   );
 }

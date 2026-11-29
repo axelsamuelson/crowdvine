@@ -13,6 +13,7 @@ import { CartItemCard } from "./cart-item";
 import { cartLineB2bLineTotalExclVat } from "@/lib/b2b/inquiry-price-math";
 import { useB2BPriceMode } from "@/lib/hooks/use-b2b-price-mode";
 import { formatCartLinePrice } from "@/lib/shopping-context/format";
+import { ApproxShipToPrice } from "@/components/product/approx-ship-to-price";
 import { useTranslations } from "@/lib/hooks/use-translations";
 import { useLocalizedPaths } from "@/lib/hooks/use-localized-paths";
 import { useBodyScrollLock } from "@/lib/hooks/use-body-scroll-lock";
@@ -350,11 +351,13 @@ const CartItems = ({
             <p className="text-[#0A0A0A]">{t("cart.total")}</p>
             <div className="text-right">
               <span className="text-base text-[#0A0A0A] block">
-                {formatCartLinePrice(
-                  displayTotal,
-                  cart.cost.totalAmount.currencyCode,
-                  context.locale,
-                )}
+                <ApproxShipToPrice sek={displayTotal}>
+                  {formatCartLinePrice(
+                    displayTotal,
+                    cart.cost.totalAmount.currencyCode,
+                    context.locale,
+                  )}
+                </ApproxShipToPrice>
               </span>
               {showExclVat && (
                 <span className="text-[10px] font-normal text-muted-foreground">

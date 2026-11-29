@@ -18,7 +18,7 @@ import {
 } from "@/lib/market/ship-to-client";
 
 export function WaitlistHost() {
-  const { context } = useTranslations();
+  const { context, t } = useTranslations();
   const locale = context.locale === "en" ? "en" : "sv";
   const [open, setOpen] = useState(false);
   const [detail, setDetail] = useState<WaitlistOpenDetail | null>(null);
@@ -98,6 +98,20 @@ export function WaitlistHost() {
         <DialogHeader>
           <DialogTitle>{headline}</DialogTitle>
         </DialogHeader>
+        <p className="text-sm text-muted-foreground">
+          {t("waitlist.intro", { country: place })}
+        </p>
+        {detail?.title ? (
+          <p className="text-sm">
+            {detail.producerName?.trim()
+              ? t("waitlist.savedWine", {
+                  quantity: detail.quantity,
+                  wine: detail.title,
+                  producer: detail.producerName.trim(),
+                })
+              : `${detail.quantity} × ${detail.title}`}
+          </p>
+        ) : null}
         <form className="space-y-3" onSubmit={(event) => void submit(event)}>
           <label className="block text-sm">
             {locale === "sv" ? "E-post" : "Email"}
@@ -130,11 +144,7 @@ export function WaitlistHost() {
               checked={newsletter}
               onChange={(event) => setNewsletter(event.target.checked)}
             />
-            <span>
-              {locale === "sv"
-                ? "Skicka nyhetsbrev. Krysset är inte förifyllt."
-                : "Send the newsletter. This box starts unchecked."}
-            </span>
+            <span>{t("waitlist.newsletterOptIn")}</span>
           </label>
           {message ? <p className="text-sm">{message}</p> : null}
           <Button type="submit" disabled={pending}>

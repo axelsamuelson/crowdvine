@@ -3,6 +3,7 @@ import type { AppLocale } from "@/lib/i18n/locale";
 import { productPublicPath } from "@/lib/i18n/localized-routes";
 import { wineColorDotClass } from "@/lib/wine-color";
 import { formatPrice } from "@/lib/shopify/utils";
+import { ApproxShipToPrice } from "@/components/product/approx-ship-to-price";
 import { cn } from "@/lib/utils";
 
 export type ProducerWineListItem = {
@@ -145,7 +146,9 @@ function WineRows({
               </div>
               <div className="flex shrink-0 items-center gap-3">
                 <p className="tabular-nums text-sm font-medium text-foreground">
-                  {formatWineListPrice(wine.price_sek, locale)}
+                  <ApproxShipToPrice sek={wine.price_sek}>
+                    {formatWineListPrice(wine.price_sek, locale)}
+                  </ApproxShipToPrice>
                 </p>
                 {ROW_ARROW}
               </div>
