@@ -296,15 +296,13 @@ export function MobileShoppingContextRow({
       data-testid="mobile-shopping-context-row"
       onClick={onOpen}
       className={cn(
-        "flex h-12 w-full items-center justify-between border-t text-left text-[13px] font-medium text-[#555555]",
+        "flex h-12 w-full items-center justify-between border-t border-b text-left text-[13px] font-medium text-[#555555]",
         RULE,
         className,
       )}
     >
-      <span>
-        {label}
-        <span aria-hidden> ›</span>
-      </span>
+      <span>{label}</span>
+      <span aria-hidden>›</span>
     </button>
   );
 }

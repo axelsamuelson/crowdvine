@@ -164,5 +164,15 @@ describe("meny v4 wiring (source)", () => {
     expect(menuSrc).toMatch(/MobileShoppingContextRow/);
     expect(menuSrc).toMatch(/>\s*→\s*</);
     expect(menuSrc).toMatch(/>\s*›\s*</);
+    // MER rows (boxes/guides/about/profile) must not use →
+    const merBlock = menuSrc.slice(
+      menuSrc.indexOf('t("nav.more")'),
+      menuSrc.indexOf("MobileShoppingContextRow"),
+    );
+    expect(merBlock).not.toMatch(/→/);
+    // Subpage list rows: border-b under 3px title rule (no extra border-t gap)
+    expect(menuSrc).toMatch(/border-t-0 border-b/);
+    // SPRÅK is a 2-col grid like countries
+    expect(menuSrc).toMatch(/grid grid-cols-2 border-l border-r border-t/);
   });
 });

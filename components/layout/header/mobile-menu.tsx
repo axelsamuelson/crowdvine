@@ -245,7 +245,7 @@ export function MobileMenu({
         </button>
         <div className="min-h-0 flex-1 overflow-y-auto">
           <h2 className={SUB_TITLE}>{title}</h2>
-          <div className="mx-4 mb-4 mt-2 h-[3px] bg-[#0A0A0A]" aria-hidden />
+          <div className="mx-4 mt-2 h-[3px] bg-[#0A0A0A]" aria-hidden />
           {children}
         </div>
       </div>
@@ -443,7 +443,6 @@ export function MobileMenu({
                   className={ROW_SM}
                 >
                   <span>{t("nav.boxes")}</span>
-                  <span aria-hidden>→</span>
                 </a>
                 <a
                   href={paths.guides}
@@ -451,7 +450,6 @@ export function MobileMenu({
                   className={ROW_SM}
                 >
                   <span>{t("nav.guides")}</span>
-                  <span aria-hidden>→</span>
                 </a>
                 <a
                   href={paths.about}
@@ -459,7 +457,6 @@ export function MobileMenu({
                   className={ROW_SM}
                 >
                   <span>{t("common.about")}</span>
-                  <span aria-hidden>→</span>
                 </a>
                 <a
                   href="/profile"
@@ -467,7 +464,6 @@ export function MobileMenu({
                   className={ROW_SM}
                 >
                   <span>{t("common.profile")}</span>
-                  <span aria-hidden>→</span>
                 </a>
 
                 <MobileShoppingContextRow
@@ -564,7 +560,7 @@ export function MobileMenu({
                   <a
                     href={link.href}
                     onClick={closeMobileMenu}
-                    className={ROW_LG}
+                    className={cn(ROW_LG, "border-t-0 border-b")}
                   >
                     <span>{t(link.labelKey)}</span>
                     <span aria-hidden>→</span>
@@ -585,7 +581,7 @@ export function MobileMenu({
                   <a
                     href={link.href}
                     onClick={closeMobileMenu}
-                    className={ROW_LG}
+                    className={cn(ROW_LG, "border-t-0 border-b")}
                   >
                     <span>{link.label}</span>
                     <span aria-hidden>→</span>
@@ -606,7 +602,7 @@ export function MobileMenu({
                   <a
                     href={link.href}
                     onClick={closeMobileMenu}
-                    className={ROW_LG}
+                    className={cn(ROW_LG, "border-t-0 border-b")}
                   >
                     <span>{link.label}</span>
                     <span aria-hidden>→</span>
@@ -627,7 +623,7 @@ export function MobileMenu({
                   <a
                     href={paths.shopCollection(p.handle)}
                     onClick={closeMobileMenu}
-                    className={ROW_LG}
+                    className={cn(ROW_LG, "border-t-0 border-b")}
                   >
                     <span>{p.title}</span>
                     <span aria-hidden>→</span>
@@ -649,7 +645,8 @@ export function MobileMenu({
                   currency: currencyCode,
                 })}
               </p>
-              <div className="grid grid-cols-2">
+              {/* Closed grid: left/right/top outer + border-b on cells (incl. bottom). */}
+              <div className={cn("grid grid-cols-2 border-l border-r border-t", PACT_RULE)}>
                 <div className={cn("border-r", PACT_RULE)}>
                   {PICKER_COUNTRIES_LEFT.map((cc) => {
                     const selected = cc === countryCode;
@@ -658,7 +655,7 @@ export function MobileMenu({
                         key={cc}
                         type="button"
                         className={cn(
-                          "flex h-12 w-full items-center justify-between border-t px-3 text-left text-[13px] font-semibold uppercase",
+                          "flex h-12 w-full items-center justify-between border-b px-3 text-left text-[13px] font-semibold uppercase",
                           PACT_RULE,
                           selected
                             ? "bg-foreground text-background"
@@ -683,7 +680,7 @@ export function MobileMenu({
                         key={cc}
                         type="button"
                         className={cn(
-                          "flex h-12 w-full items-center justify-between border-t px-3 text-left text-[13px] font-semibold uppercase",
+                          "flex h-12 w-full items-center justify-between border-b px-3 text-left text-[13px] font-semibold uppercase",
                           PACT_RULE,
                           selected
                             ? "bg-foreground text-background"
@@ -703,35 +700,41 @@ export function MobileMenu({
               </div>
 
               <p className={LABEL}>{t("shopping.language")}</p>
-              {(
-                [
-                  { loc: "sv" as const, label: "Svenska" },
-                  { loc: "en" as const, label: "English" },
-                ] as const
-              ).map(({ loc, label }) => {
-                const selected = locale === loc;
-                return (
-                  <button
-                    key={loc}
-                    type="button"
-                    className={cn(
-                      ROW_SM,
-                      selected && "bg-foreground text-background",
-                    )}
-                    aria-pressed={selected}
-                    onClick={() => {
-                      if (!selected) {
-                        router.push(
-                          alternateLanguagePath(pathname || "/", loc),
-                        );
-                      }
-                    }}
-                  >
-                    <span>{label}</span>
-                    {selected ? <span aria-hidden>✓</span> : null}
-                  </button>
-                );
-              })}
+              <div className={cn("grid grid-cols-2 border-l border-r border-t", PACT_RULE)}>
+                {(
+                  [
+                    { loc: "sv" as const, label: "Svenska" },
+                    { loc: "en" as const, label: "English" },
+                  ] as const
+                ).map(({ loc, label }, index) => {
+                  const selected = locale === loc;
+                  return (
+                    <button
+                      key={loc}
+                      type="button"
+                      className={cn(
+                        "flex h-12 w-full items-center justify-between border-b px-3 text-left text-[13px] font-semibold uppercase",
+                        PACT_RULE,
+                        index === 0 && "border-r",
+                        selected
+                          ? "bg-foreground text-background"
+                          : "bg-background text-foreground",
+                      )}
+                      aria-pressed={selected}
+                      onClick={() => {
+                        if (!selected) {
+                          router.push(
+                            alternateLanguagePath(pathname || "/", loc),
+                          );
+                        }
+                      }}
+                    >
+                      <span>{label}</span>
+                      {selected ? <span aria-hidden>✓</span> : null}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </SubpageShell>
         </>
