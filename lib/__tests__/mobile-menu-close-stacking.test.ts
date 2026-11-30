@@ -37,6 +37,7 @@ describe("mobile menu close stacking (PACT + Dirty Wine)", () => {
       /fixed inset-x-0 bottom-0 top-\[var\(--top-spacing\)\] z-\[60\] bg-foreground\/30/,
     );
     expect(menuSrc).toMatch(/z-\[60\] flex w-full/);
+    expect(menuSrc).toMatch(/data-testid="mobile-menu-panel-pact"/);
     expect(menuSrc).not.toMatch(/fixed inset-0 z-50/);
     expect(menuSrc).not.toMatch(/p-modal-sides z-50/);
   });

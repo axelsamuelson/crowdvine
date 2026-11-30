@@ -1,6 +1,7 @@
 {
   "shopping": {
     "shoppingIn": "Shopping in",
+    "country": "Country",
     "currency": "Currency",
     "language": "Language",
     "english": "English",
@@ -37,6 +38,7 @@
     "guides": "Guides",
     "menu": "Menu",
     "close": "Close",
+    "back": "Back",
     "openMenu": "Open menu",
     "closeMenu": "Close menu",
     "previousSlide": "Previous slide",

@@ -1,6 +1,13 @@
 "use client";
 
-import { createContext, useContext, useState, ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 
 interface MobileMenuContextType {
   isOpen: boolean;
@@ -15,13 +22,16 @@ const MobileMenuContext = createContext<MobileMenuContextType | undefined>(
 export function MobileMenuProvider({ children }: { children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
 
-  const openMobileMenu = () => setIsOpen(true);
-  const closeMobileMenu = () => setIsOpen(false);
+  const openMobileMenu = useCallback(() => setIsOpen(true), []);
+  const closeMobileMenu = useCallback(() => setIsOpen(false), []);
+
+  const value = useMemo(
+    () => ({ isOpen, openMobileMenu, closeMobileMenu }),
+    [isOpen, openMobileMenu, closeMobileMenu],
+  );
 
   return (
-    <MobileMenuContext.Provider
-      value={{ isOpen, openMobileMenu, closeMobileMenu }}
-    >
+    <MobileMenuContext.Provider value={value}>
       {children}
     </MobileMenuContext.Provider>
   );

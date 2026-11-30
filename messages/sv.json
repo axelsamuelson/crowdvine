@@ -1,6 +1,7 @@
 {
   "shopping": {
     "shoppingIn": "Handlar i",
+    "country": "Land",
     "currency": "Valuta",
     "language": "Språk",
     "english": "Engelska",
@@ -37,6 +38,7 @@
     "guides": "Guider",
     "menu": "Meny",
     "close": "Stäng",
+    "back": "Tillbaka",
     "openMenu": "Öppna meny",
     "closeMenu": "Stäng meny",
     "previousSlide": "Föregående bild",

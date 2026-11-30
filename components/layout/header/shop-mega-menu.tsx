@@ -2,6 +2,7 @@
 
 import { ChevronDown } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 
 import {
@@ -16,6 +17,10 @@ const CLOSE_DELAY_MS = 200;
 /**
  * Desktop shop trigger. Category anchors stay in the document while the
  * panel is closed. Visibility is CSS only.
+ *
+ * The dimming scrim is portaled to document.body (not a child of the hover
+ * <li>) so mouseleave still fires when the pointer leaves the trigger/panel,
+ * and so the scrim cannot linger after close.
  */
 export function ShopMegaMenu({
   href,
@@ -40,6 +45,7 @@ export function ShopMegaMenu({
   const pinned = useRef(false);
   const pointerInside = useRef(false);
   const [open, setOpen] = useState(false);
+  const [portalReady, setPortalReady] = useState(false);
 
   function clearCloseTimer() {
     if (closeTimer.current !== null) {
@@ -67,8 +73,12 @@ export function ShopMegaMenu({
   }
 
   useEffect(() => {
+    setPortalReady(true);
+  }, []);
+
+  useEffect(() => {
     closeNow();
-    // Close when the visitor navigates. closeNow is stable enough for this.
+    // Close when the visitor navigates (mega link → PLP/PDP).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname]);
 
@@ -76,7 +86,11 @@ export function ShopMegaMenu({
     if (!open) return;
     function onPointerDown(event: PointerEvent) {
       const root = rootRef.current;
-      if (!root || root.contains(event.target as Node)) return;
+      const target = event.target as HTMLElement | null;
+      if (!root || !target) return;
+      // Scrim is portaled — treat as outside the hover root.
+      if (target.closest('[data-testid="shop-mega-scrim"]')) return;
+      if (root.contains(target)) return;
       closeNow();
     }
     function onKey(event: KeyboardEvent) {
@@ -111,10 +125,24 @@ export function ShopMegaMenu({
     );
   }
 
+  const scrim =
+    open && portalReady
+      ? createPortal(
+          <div
+            data-testid="shop-mega-scrim"
+            aria-hidden
+            className="fixed inset-x-0 bottom-0 top-[calc(var(--top-spacing)+1px)] z-30 bg-[rgba(0,0,0,0.35)]"
+            onClick={closeNow}
+          />,
+          document.body,
+        )
+      : null;
+
   return (
     <li
       ref={rootRef}
       className="relative"
+      data-mega-open={open ? "true" : "false"}
       onMouseEnter={() => {
         pointerInside.current = true;
         syncOpen();
@@ -122,7 +150,7 @@ export function ShopMegaMenu({
       onMouseLeave={() => {
         pointerInside.current = false;
         pinned.current = false;
-        syncOpen();
+        closeNow();
       }}
       onKeyDown={(event) => {
         if (event.key !== "Escape") return;
@@ -163,8 +191,15 @@ export function ShopMegaMenu({
           open ? "" : "pointer-events-none",
         )}
       />
+      {scrim}
       <div
         id={menuId}
+        // Close as soon as a mega link is activated so soft navigation
+        // cannot paint the next page under a lingering scrim.
+        onClick={(event) => {
+          const target = event.target as HTMLElement | null;
+          if (target?.closest("a[href]")) closeNow();
+        }}
         className={cn(
           "fixed inset-x-0 top-[calc(var(--top-spacing)+1px)] z-40 border-y border-[#0A0A0A] bg-background",
           open ? "visible" : "invisible pointer-events-none",
