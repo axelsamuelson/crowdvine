@@ -17,10 +17,12 @@ export const SHOP_MENU_CATALOG_REVALIDATE_SECONDS = 3600;
 const SHOP_MENU_CATALOG_TIMEOUT_MS = 8_000;
 
 export type ShopMenuWine = {
+  id: string;
   color: string | null;
   grape_varieties: string | null;
   tags: string[] | null;
   region: string | null;
+  available_for_sale: boolean;
 };
 
 export type ShopMenuCatalog = {
@@ -134,12 +136,16 @@ async function fetchShopMenuCatalog(): Promise<ShopMenuCatalog> {
     const boxesLive = await boxesArePurchasable(wines, controller.signal);
     return {
       shopLive: wines.length > 0,
-      wines: wines.map(({ color, grape_varieties, tags, region }) => ({
-        color,
-        grape_varieties,
-        tags,
-        region,
-      })),
+      wines: wines.map(
+        ({ id, color, grape_varieties, tags, region, available_for_sale }) => ({
+          id,
+          color,
+          grape_varieties,
+          tags,
+          region,
+          available_for_sale,
+        }),
+      ),
       regionCounts,
       boxesLive,
     };

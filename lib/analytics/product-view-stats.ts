@@ -5,6 +5,8 @@ import { getSupabaseAdmin } from "@/lib/supabase-admin";
 export type ProductViewStats = {
   plpViews: number;
   pdpViews: number;
+  /** Distinct visitors on product_viewed (coalesce visitor_id, session_id). */
+  uniqueVisitors: number;
   /** PDP views / PLP views (0 when no PLP impressions). */
   conversionRate: number;
 };
@@ -19,22 +21,32 @@ export function computePlpToPdpConversionRate(
   return pdpViews / plpViews;
 }
 
+function isLikelyBotMetadata(metadata: Record<string, unknown>): boolean {
+  return metadata.likely_bot === true || metadata.likely_bot === "true";
+}
+
 /**
  * Pure JS aggregation (same rules as analytics_product_view_aggregates).
  * Kept for unit tests / parity checks against the SQL RPC.
+ * Skips events tagged likely_bot.
  */
 export function aggregateWineViewStats(
   events: Array<{
     event_type: string;
     event_metadata: unknown;
+    visitor_id?: string | null;
+    session_id?: string | null;
   }>,
 ): Map<string, ProductViewStats> {
-  const rows = new Map<string, { plpViews: number; pdpViews: number }>();
+  const rows = new Map<
+    string,
+    { plpViews: number; pdpViews: number; visitorKeys: Set<string> }
+  >();
 
   const ensure = (productId: string) => {
     let row = rows.get(productId);
     if (!row) {
-      row = { plpViews: 0, pdpViews: 0 };
+      row = { plpViews: 0, pdpViews: 0, visitorKeys: new Set() };
       rows.set(productId, row);
     }
     return row;
@@ -45,11 +57,18 @@ export function aggregateWineViewStats(
       event.event_metadata && typeof event.event_metadata === "object"
         ? (event.event_metadata as Record<string, unknown>)
         : {};
+    if (isLikelyBotMetadata(md)) continue;
 
     if (event.event_type === "product_viewed") {
       const productId = md.productId;
       if (typeof productId === "string" && productId.trim()) {
-        ensure(productId.trim()).pdpViews += 1;
+        const row = ensure(productId.trim());
+        row.pdpViews += 1;
+        const visitorKey =
+          (typeof event.visitor_id === "string" && event.visitor_id.trim()) ||
+          (typeof event.session_id === "string" && event.session_id.trim()) ||
+          "";
+        if (visitorKey) row.visitorKeys.add(visitorKey);
       }
       continue;
     }
@@ -69,6 +88,7 @@ export function aggregateWineViewStats(
     stats.set(productId, {
       plpViews: row.plpViews,
       pdpViews: row.pdpViews,
+      uniqueVisitors: row.visitorKeys.size,
       conversionRate: computePlpToPdpConversionRate(row.plpViews, row.pdpViews),
     });
   }
@@ -85,9 +105,11 @@ function normalizeProductViewRecord(
     const row = value as Record<string, unknown>;
     const plpViews = Number(row.plpViews) || 0;
     const pdpViews = Number(row.pdpViews) || 0;
+    const uniqueVisitors = Number(row.uniqueVisitors) || 0;
     out[id] = {
       plpViews,
       pdpViews,
+      uniqueVisitors,
       conversionRate: computePlpToPdpConversionRate(plpViews, pdpViews),
     };
   }
@@ -142,7 +164,7 @@ export const getProductViewStatsByWineId = cache(
 /** Cross-request cache for PLP popularity sort (default on B2C shop). */
 export const getCachedProductViewStatsByWineId = unstable_cache(
   async () => loadProductViewStatsRecord(DEFAULT_LOOKBACK_DAYS),
-  ["product-view-stats-plp-rpc"],
+  ["product-view-stats-plp-rpc-nobot"],
   { revalidate: 3600 },
 );
 
