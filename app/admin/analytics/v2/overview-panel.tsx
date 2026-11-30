@@ -2,12 +2,19 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
-import { analyticsV2ToQueryString, parseAnalyticsV2Filters } from "@/lib/analytics/v2/filters";
+import {
+  ANALYTICS_V2_EARLIEST,
+  analyticsV2ToQueryString,
+  parseAnalyticsV2Filters,
+} from "@/lib/analytics/v2/filters";
 import { formatSvNumber, formatSvSek, labelFulfillment } from "@/lib/analytics/v2/labels";
+import { stockholmTodayDateKey } from "@/lib/analytics/stockholm-time";
+import { bucketBounds, type ChartAnnotation, type SeriesLike } from "@/lib/analytics/v2/timeseries";
 import { DataStatusLine } from "./data-status-line";
 import { KpiCard } from "./kpi-card";
+import { TimeseriesChart } from "./timeseries-chart";
 
 type OverviewResponse = {
   status: {
@@ -40,14 +47,18 @@ type OverviewResponse = {
     purchaseValueSek: number;
   } | null;
   funnel: Array<{ key: string; label: string; count: number }>;
-  series: Array<{ day: string; sessions: number; plp: number; pdp: number; purchases: number }>;
+  series: SeriesLike[];
+  previousSeries: SeriesLike[] | null;
   fulfillment: Array<{ channel: string; count: number; valueSek: number }>;
   annotations: Array<{ id: string; date: string; label: string; category: string }>;
+  chartAnnotations?: ChartAnnotation[];
   annotationsError: string | null;
   purchaseLinkApproximate: true;
 };
 
 export function OverviewPanel() {
+  const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const filters = parseAnalyticsV2Filters(searchParams);
   const qs = analyticsV2ToQueryString(filters);
@@ -78,11 +89,26 @@ export function OverviewPanel() {
     };
   }, [qs]);
 
+  function drillToBucket(bucket: string) {
+    const bounds = bucketBounds(bucket, filters.grain);
+    const today = stockholmTodayDateKey();
+    let from = bounds.from;
+    let to = bounds.to;
+    if (to > today) to = today;
+    if (from < ANALYTICS_V2_EARLIEST) from = ANALYTICS_V2_EARLIEST;
+    if (from > to) from = to;
+    const next = analyticsV2ToQueryString({ ...filters, from, to });
+    router.replace(next ? `${pathname}?${next}` : pathname, { scroll: false });
+  }
+
   if (loading) {
     return (
-      <div className="flex items-center gap-2 text-sm text-gray-500">
-        <Loader2 className="h-4 w-4 animate-spin" />
-        Hämtar översikt …
+      <div className="space-y-6">
+        <div className="flex items-center gap-2 text-sm text-gray-500">
+          <Loader2 className="h-4 w-4 animate-spin" />
+          Hämtar översikt …
+        </div>
+        <div className="admin-skel h-80 w-full rounded-xl" aria-hidden />
       </div>
     );
   }
@@ -174,6 +200,64 @@ export function OverviewPanel() {
         <div className="hidden lg:block" aria-hidden />
       </div>
 
+      <TimeseriesChart
+        series={data.series}
+        previousSeries={data.previousSeries ?? null}
+        annotations={data.chartAnnotations ?? data.annotations}
+        annotationsError={data.annotationsError}
+        grain={filters.grain}
+        onBucketClick={drillToBucket}
+        table={
+          <>
+            <h3 className="mb-3 text-lg font-bold text-gray-900 dark:text-white">
+              Besökare och sessioner per dag
+            </h3>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[480px] text-left text-sm">
+                <thead>
+                  <tr className="text-xs font-medium text-gray-600 dark:text-gray-400">
+                    <th className="py-2">Datum</th>
+                    <th className="py-2">Sessioner</th>
+                    <th className="hidden py-2 sm:table-cell">Lista</th>
+                    <th className="hidden py-2 sm:table-cell">Produkt</th>
+                    <th className="py-2">Köp</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.series.slice(-14).map((row) => (
+                    <tr
+                      key={row.day}
+                      className="border-t border-gray-100 tabular-nums dark:border-zinc-800"
+                    >
+                      <td className="py-2">{row.day}</td>
+                      <td className="py-2">{formatSvNumber(row.sessions)}</td>
+                      <td className="hidden py-2 sm:table-cell">
+                        {formatSvNumber(row.plp)}
+                      </td>
+                      <td className="hidden py-2 sm:table-cell">
+                        {formatSvNumber(row.pdp)}
+                      </td>
+                      <td className="py-2">{formatSvNumber(row.purchases)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        }
+        notes={
+          data.annotations.length > 0 ? (
+            <ul className="mt-4 space-y-1 text-xs text-gray-600 dark:text-gray-400">
+              {data.annotations.slice(0, 8).map((a) => (
+                <li key={a.id}>
+                  <span className="font-medium">{a.date}</span> — {a.label}
+                </li>
+              ))}
+            </ul>
+          ) : null
+        }
+      />
+
       <section className="rounded-xl border border-gray-200 bg-white p-6 dark:border-[#1F1F23] dark:bg-[#0F0F12]">
         <div className="mb-4 flex items-center justify-between gap-2">
           <h2 className="text-lg font-bold text-gray-900 dark:text-white">
@@ -220,64 +304,6 @@ export function OverviewPanel() {
             );
           })}
         </ul>
-      </section>
-
-      <section className="rounded-xl border border-gray-200 bg-white p-6 dark:border-[#1F1F23] dark:bg-[#0F0F12]">
-        <h2 className="mb-3 text-lg font-bold text-gray-900 dark:text-white">
-          Besökare och sessioner per dag
-        </h2>
-        {data.annotationsError ? (
-          <div className="mb-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800/50 dark:bg-amber-900/20 dark:text-amber-100">
-            Anteckningarna kunde inte hämtas. Graferna visas utan markeringar.{" "}
-            <button
-              type="button"
-              className="underline"
-              onClick={() => window.location.reload()}
-            >
-              Försök igen
-            </button>
-          </div>
-        ) : null}
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[480px] text-left text-sm">
-            <thead>
-              <tr className="text-xs font-medium text-gray-600 dark:text-gray-400">
-                <th className="py-2">Datum</th>
-                <th className="py-2">Sessioner</th>
-                <th className="hidden py-2 sm:table-cell">Lista</th>
-                <th className="hidden py-2 sm:table-cell">Produkt</th>
-                <th className="py-2">Köp</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.series.slice(-14).map((row) => (
-                <tr
-                  key={row.day}
-                  className="border-t border-gray-100 tabular-nums dark:border-zinc-800"
-                >
-                  <td className="py-2">{row.day}</td>
-                  <td className="py-2">{formatSvNumber(row.sessions)}</td>
-                  <td className="hidden py-2 sm:table-cell">
-                    {formatSvNumber(row.plp)}
-                  </td>
-                  <td className="hidden py-2 sm:table-cell">
-                    {formatSvNumber(row.pdp)}
-                  </td>
-                  <td className="py-2">{formatSvNumber(row.purchases)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {data.annotations.length > 0 ? (
-          <ul className="mt-4 space-y-1 text-xs text-gray-600 dark:text-gray-400">
-            {data.annotations.slice(0, 5).map((a) => (
-              <li key={a.id}>
-                <span className="font-medium">{a.date}</span> — {a.label}
-              </li>
-            ))}
-          </ul>
-        ) : null}
       </section>
 
       <section className="rounded-xl border border-gray-200 bg-white p-6 dark:border-[#1F1F23] dark:bg-[#0F0F12]">
