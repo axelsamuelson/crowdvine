@@ -99,7 +99,7 @@ export interface PriceBreakdownProps {
   /** B2B exkl. moms should round like admin/PLP (147.01 → 147), not ceil to 148. */
   roundMoney?: "ceil" | "round";
   /** When set, opening the popover fires pdp_price_click (price_info_icon). */
-  sourceProductId?: string;
+  productId?: string;
 }
 
 /** When margin is 0, give it a small visible share; rest of bar reflects true value proportions */
@@ -398,7 +398,7 @@ export function PriceBreakdown({
   listTotalInclVat,
   variant = "popover",
   roundMoney = "ceil",
-  sourceProductId,
+  productId,
 }: PriceBreakdownProps) {
   const { t } = useTranslations();
   const [isOpen, setIsOpen] = useState(false);
@@ -469,10 +469,10 @@ export function PriceBreakdown({
       open={isOpen}
       onOpenChange={(open) => {
         setIsOpen(open);
-        if (open && sourceProductId) {
+        if (open && productId) {
           trackPdpPriceClick({
             element: "price_info_icon",
-            sourceProductId,
+            productId,
           });
         }
       }}

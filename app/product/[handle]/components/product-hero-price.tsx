@@ -28,7 +28,7 @@ export function ProductHeroPrice({ product, className }: ProductHeroPriceProps) 
         onClick={() =>
           trackPdpPriceClick({
             element: "price",
-            sourceProductId: product.id,
+            productId: product.id,
           })
         }
       >

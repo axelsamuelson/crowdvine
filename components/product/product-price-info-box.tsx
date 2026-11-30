@@ -51,7 +51,7 @@ export function ProductPriceInfoBox({ product }: ProductPriceInfoBoxProps) {
         if (open) {
           trackPdpPriceClick({
             element: "price_info_icon",
-            sourceProductId: product.id,
+            productId: product.id,
           });
         }
       }}

@@ -22,13 +22,13 @@ export function MinSixBottlesHint({
   /** When set, fire six_pack_rule_viewed once for this surface. */
   trackSurface,
   /** When set (PDP), fire pdp_delivery_info_click on row click. */
-  sourceProductId,
+  productId,
 }: {
   locale?: AppLocale;
   className?: string;
   compact?: boolean;
   trackSurface?: SixPackRuleSurface;
-  sourceProductId?: string;
+  productId?: string;
 }) {
   const isDirtywine = useB2BModeServerHint();
   const text = translate(locale, "commerce.minSixMix");
@@ -57,10 +57,10 @@ export function MinSixBottlesHint({
       )}
       data-six-pack-rule={trackSurface ?? "hint"}
       onClick={() => {
-        if (!sourceProductId) return;
+        if (!productId) return;
         trackPdpDeliveryInfoClick({
           element: "min_six",
-          sourceProductId,
+          productId,
         });
       }}
     >

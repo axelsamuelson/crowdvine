@@ -19,7 +19,7 @@ export function DirectBoxDeliveryPromise({
   compact = false,
   sourceType,
   enabled,
-  sourceProductId,
+  productId,
 }: {
   locale?: AppLocale;
   className?: string;
@@ -28,7 +28,7 @@ export function DirectBoxDeliveryPromise({
   /** Override; defaults to DIRECT_BOX_CHECKOUT_ENABLED. */
   enabled?: boolean;
   /** When set (PDP), fire pdp_delivery_info_click on row click. */
-  sourceProductId?: string;
+  productId?: string;
 }) {
   const show =
     enabled !== undefined ? enabled : isDirectBoxCheckoutEnabled();
@@ -41,12 +41,12 @@ export function DirectBoxDeliveryPromise({
     compact ? "text-[10px] leading-tight md:text-xs" : "text-sm",
   );
 
-  const text = sourceProductId ? (
+  const text = productId ? (
     <PdpTrackDeliveryClick
       as="p"
       className={textClass}
       element="direct_box"
-      sourceProductId={sourceProductId}
+      productId={productId}
     >
       {promise}
     </PdpTrackDeliveryClick>

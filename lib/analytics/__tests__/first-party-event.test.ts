@@ -152,23 +152,42 @@ describe("validateFirstPartyEventPayload", () => {
     }
   });
 
-  it("accepts PDP click measurement events (no PII)", () => {
+  it("accepts PDP click/view measurement events (no PII)", () => {
     const cases = [
+      {
+        event_type: "pdp_reco_view" as const,
+        event_category: "navigation" as const,
+        event_metadata: {
+          section: "similar",
+          surface: "carousel",
+          item_count: 4,
+          productId: "w0",
+          email: "strip@example.com",
+        },
+        expected: {
+          section: "similar",
+          surface: "carousel",
+          item_count: 4,
+          productId: "w0",
+        },
+      },
       {
         event_type: "pdp_reco_click" as const,
         event_category: "navigation" as const,
         event_metadata: {
           section: "more_from_producer",
-          clicked_product_id: "w1",
+          surface: "sibling_list",
+          clickedProductId: "w1",
           position: 0,
-          source_product_id: "w0",
+          productId: "w0",
           email: "strip@example.com",
         },
         expected: {
           section: "more_from_producer",
-          clicked_product_id: "w1",
+          surface: "sibling_list",
+          clickedProductId: "w1",
           position: 0,
-          source_product_id: "w0",
+          productId: "w0",
         },
       },
       {
@@ -176,28 +195,28 @@ describe("validateFirstPartyEventPayload", () => {
         event_category: "engagement" as const,
         event_metadata: {
           element: "case_mixed",
-          source_product_id: "w0",
+          productId: "w0",
           name: "PII",
         },
-        expected: { element: "case_mixed", source_product_id: "w0" },
+        expected: { element: "case_mixed", productId: "w0" },
       },
       {
-        event_type: "pdp_boxes_howto_click" as const,
+        event_type: "pdp_delivery_info_click" as const,
         event_category: "engagement" as const,
         event_metadata: {
           element: "boxes_howto",
-          source_product_id: "w0",
+          productId: "w0",
         },
-        expected: { element: "boxes_howto", source_product_id: "w0" },
+        expected: { element: "boxes_howto", productId: "w0" },
       },
       {
         event_type: "pdp_price_click" as const,
         event_category: "engagement" as const,
         event_metadata: {
           element: "price_info_icon",
-          source_product_id: "w0",
+          productId: "w0",
         },
-        expected: { element: "price_info_icon", source_product_id: "w0" },
+        expected: { element: "price_info_icon", productId: "w0" },
       },
     ];
 
@@ -216,6 +235,7 @@ describe("validateFirstPartyEventPayload", () => {
     }
   });
 });
+
 
 describe("withServerSiteMetadata", () => {
   it("overwrites client site and drops host", () => {

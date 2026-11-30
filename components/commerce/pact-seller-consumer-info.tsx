@@ -23,7 +23,7 @@ export function PactSellerConsumerInfo({
   showWithdrawal = true,
   showSharedPallet = true,
   compact = false,
-  sourceProductId,
+  productId,
 }: {
   locale?: AppLocale;
   className?: string;
@@ -32,7 +32,7 @@ export function PactSellerConsumerInfo({
   showSharedPallet?: boolean;
   compact?: boolean;
   /** When set (PDP), fire pdp_delivery_info_click on row clicks. */
-  sourceProductId?: string;
+  productId?: string;
 }) {
   const textClass = cn(
     "text-muted-foreground",
@@ -46,8 +46,8 @@ export function PactSellerConsumerInfo({
   const track = (
     element: "seller" | "withdrawal" | "shared_pallet",
   ) => {
-    if (!sourceProductId) return;
-    trackPdpDeliveryInfoClick({ element, sourceProductId });
+    if (!productId) return;
+    trackPdpDeliveryInfoClick({ element, productId });
   };
 
   return (

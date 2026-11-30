@@ -35,13 +35,13 @@ export function PdpTrackClick({
 
 export function PdpTrackDeliveryClick({
   element,
-  sourceProductId,
+  productId,
   children,
   className,
   as = "span",
 }: {
   element: PdpDeliveryInfoElement;
-  sourceProductId: string;
+  productId: string;
   children: ReactNode;
   className?: string;
   as?: "span" | "div" | "p";
@@ -50,9 +50,7 @@ export function PdpTrackDeliveryClick({
     <PdpTrackClick
       as={as}
       className={className}
-      onTrack={() =>
-        trackPdpDeliveryInfoClick({ element, sourceProductId })
-      }
+      onTrack={() => trackPdpDeliveryInfoClick({ element, productId })}
     >
       {children}
     </PdpTrackClick>
@@ -61,19 +59,19 @@ export function PdpTrackDeliveryClick({
 
 export function PdpTrackPriceClick({
   element,
-  sourceProductId,
+  productId,
   children,
   className,
 }: {
   element: PdpPriceClickElement;
-  sourceProductId: string;
+  productId: string;
   children: ReactNode;
   className?: string;
 }) {
   return (
     <PdpTrackClick
       className={className}
-      onTrack={() => trackPdpPriceClick({ element, sourceProductId })}
+      onTrack={() => trackPdpPriceClick({ element, productId })}
     >
       {children}
     </PdpTrackClick>

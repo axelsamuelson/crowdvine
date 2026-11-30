@@ -173,7 +173,7 @@ export function ProductPdpLayout({
                       product.productType === "wine" &&
                       Boolean(product.producerId)
                     }
-                    sourceProductId={product.id}
+                    productId={product.id}
                     price={
                       <>
                         <noscript>
@@ -208,12 +208,12 @@ export function ProductPdpLayout({
                         <MinSixBottlesHint
                           locale={locale}
                           trackSurface="pdp_info"
-                          sourceProductId={product.id}
+                          productId={product.id}
                         />
                         <PactSellerConsumerInfo
                           locale={locale}
                           showSharedPallet={false}
-                          sourceProductId={product.id}
+                          productId={product.id}
                         />
                       </>
                     ) : null}
@@ -240,7 +240,7 @@ export function ProductPdpLayout({
                       sourceType={product.sourceType}
                       showDirectBoxPromise={isDirectBoxCheckoutEnabled()}
                       showSharedPalletPromise={product.productType === "wine"}
-                      sourceProductId={product.id}
+                      productId={product.id}
                     />
                     {product.productType === "wine" &&
                     (
@@ -324,7 +324,7 @@ export function ProductPdpLayout({
             producerName={shownProducerName}
             locale={locale}
             wines={siblingWines}
-            sourceProductId={product.id}
+            productId={product.id}
           />
         ) : null}
 
@@ -334,7 +334,7 @@ export function ProductPdpLayout({
           recommendations.similar.length > 0) ? (
           <PdpRecommendationsSection
             recommendations={recommendations}
-            sourceProductId={product.id}
+            productId={product.id}
           />
         ) : null}
       </PageLayoutServer>

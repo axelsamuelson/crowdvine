@@ -22,7 +22,7 @@ interface WinePdpHeroBoxProps {
   /** Show case-purchase help (?) in bottom-right of the white box. */
   showCaseHelp?: boolean;
   /** Current PDP product id for case-help analytics. */
-  sourceProductId?: string;
+  productId?: string;
   className?: string;
 }
 
@@ -40,7 +40,7 @@ export function WinePdpHeroBox({
   compareAtPrice,
   topLeftBadges,
   showCaseHelp = false,
-  sourceProductId,
+  productId,
   className,
 }: WinePdpHeroBoxProps) {
   const lead = leadText?.trim();
@@ -100,10 +100,7 @@ export function WinePdpHeroBox({
           {compareAtPrice}
           {/* Inline with price so the title box stays tight when there is no lead copy. */}
           {showCaseHelp ? (
-            <CasePurchaseHelpTrigger
-              variant="plain"
-              sourceProductId={sourceProductId}
-            />
+            <CasePurchaseHelpTrigger variant="plain" productId={productId} />
           ) : null}
         </div>
 

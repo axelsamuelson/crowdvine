@@ -21,7 +21,7 @@ export function PalletStatusBar({
   sourceType,
   showDirectBoxPromise = false,
   showSharedPalletPromise = false,
-  sourceProductId,
+  productId,
 }: {
   sourceType?: string | null;
   /** Pass from server via isDirectBoxCheckoutEnabled() — env is not on the client. */
@@ -29,7 +29,7 @@ export function PalletStatusBar({
   /** PACT wine PDP: shared-pallet delivery line next to direct-box row. */
   showSharedPalletPromise?: boolean;
   /** Current PDP product id for delivery-row click analytics. */
-  sourceProductId?: string;
+  productId?: string;
 }) {
   const { t, context } = useTranslations();
   const isDirtywineSite = useB2BModeServerHint();
@@ -65,7 +65,7 @@ export function PalletStatusBar({
           locale={context.locale}
           sourceType={sourceType}
           enabled={showDirectBoxPromise}
-          sourceProductId={sourceProductId}
+          productId={productId}
         />
       )}
       {showSharedPalletPromise && !isDirtywineSite ? (
@@ -74,7 +74,7 @@ export function PalletStatusBar({
           showSeller={false}
           showWithdrawal={false}
           showSharedPallet
-          sourceProductId={sourceProductId}
+          productId={productId}
         />
       ) : null}
       {!isDirtywineSite ? (
@@ -83,10 +83,10 @@ export function PalletStatusBar({
             href={homeDeliveryGuidePath(context.locale)}
             className="underline underline-offset-4 hover:text-foreground"
             onClick={() => {
-              if (!sourceProductId) return;
+              if (!productId) return;
               trackPdpDeliveryInfoClick({
                 element: "home_delivery_guide",
-                sourceProductId,
+                productId,
               });
             }}
           >

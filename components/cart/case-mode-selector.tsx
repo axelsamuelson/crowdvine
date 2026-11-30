@@ -25,7 +25,7 @@ export interface CaseModeSelectorProps {
   /** Ref on the primary CTA for sticky-bar IntersectionObserver. */
   ctaRef?: Ref<HTMLButtonElement>;
   /** When set (PDP), fire pdp_delivery_info_click on ×6 same/mixed rows. */
-  sourceProductId?: string;
+  productId?: string;
 }
 
 /**
@@ -41,7 +41,7 @@ export function CaseModeSelector({
   ctaAside,
   className,
   ctaRef,
-  sourceProductId,
+  productId,
 }: CaseModeSelectorProps) {
   const { t } = useTranslations();
   const ctaLabel = label ?? t("shop.addCase");
@@ -49,10 +49,10 @@ export function CaseModeSelector({
     "flex-1 min-w-0 rounded-md px-2 py-2 text-center text-xs font-medium leading-none transition-colors sm:text-sm";
 
   const selectMode = (next: CaseMode) => {
-    if (sourceProductId) {
+    if (productId) {
       trackPdpDeliveryInfoClick({
         element: next === "same" ? "case_same" : "case_mixed",
-        sourceProductId,
+        productId,
       });
     }
     onModeChange(next);
