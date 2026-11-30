@@ -292,7 +292,12 @@ export function MenuBGrapesAllView({
           </button>
           <h2 className="text-base font-semibold uppercase tracking-[-0.24px]">
             {t("nav.allGrapes")}{" "}
-            <span className="ml-1.5 font-medium text-[#6b6b6b]">{count}</span>
+            <span
+              className="ml-1.5 font-medium text-[#6b6b6b]"
+              data-testid="menu-b-grape-visible-count"
+            >
+              {count}
+            </span>
           </h2>
           {colorFilter}
           <label className={cn("flex h-9 w-[340px] items-center gap-2 border bg-[#f7f7f7] px-2.5", hasColorData ? "ml-0" : "ml-auto", RULE)}>

@@ -89,6 +89,55 @@ type PactPanel =
   | "all-grapes"
   | "locale";
 
+/**
+ * Stable module-level shell. Must not be declared inside MobileMenu — a new
+ * component identity each render remounts children and resets A–Ö filter state
+ * when the heading count updates via onVisibleCountChange.
+ */
+function SubpageShell({
+  id,
+  title,
+  children,
+  active,
+  backLabel,
+  onBack,
+  zClass = "z-[65]",
+}: {
+  id: string;
+  title: ReactNode;
+  children: ReactNode;
+  active: boolean;
+  backLabel: string;
+  onBack: () => void;
+  zClass?: string;
+}) {
+  return (
+    <div
+      id={id}
+      data-testid={`mobile-menu-panel-${id}`}
+      className={cn(
+        "fixed inset-x-0 bottom-0 top-[var(--top-spacing)] flex flex-col border-y border-[#0A0A0A] bg-background",
+        zClass,
+        active ? "visible" : "invisible pointer-events-none",
+      )}
+      aria-hidden={!active}
+    >
+      <button
+        type="button"
+        className={cn(ROW_SM, "sticky top-0 z-10 shrink-0 border-b bg-background px-4")}
+        onClick={onBack}
+      >
+        <span>‹ {backLabel}</span>
+      </button>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <h2 className={SUB_TITLE}>{title}</h2>
+        <div className="mx-4 mt-2 h-[3px] bg-[#0A0A0A]" aria-hidden />
+        {children}
+      </div>
+    </div>
+  );
+}
+
 function chooseCountry(countryCode: string) {
   void fetch("/api/ship-to", {
     method: "POST",
@@ -247,52 +296,9 @@ export function MobileMenu({
     menuButtonRef.current?.focus();
   }
 
-  function SubpageShell({
-    id,
-    title,
-    children,
-    active,
-    backLabel,
-    onBack,
-    zClass = "z-[65]",
-  }: {
-    id: string;
-    title: ReactNode;
-    children: ReactNode;
-    active: boolean;
-    backLabel?: string;
-    onBack?: () => void;
-    zClass?: string;
-  }) {
-    return (
-      <div
-        id={id}
-        data-testid={`mobile-menu-panel-${id}`}
-        className={cn(
-          "fixed inset-x-0 bottom-0 top-[var(--top-spacing)] flex flex-col border-y border-[#0A0A0A] bg-background",
-          zClass,
-          active ? "visible" : "invisible pointer-events-none",
-        )}
-        aria-hidden={!active}
-      >
-        <button
-          type="button"
-          className={cn(ROW_SM, "sticky top-0 z-10 shrink-0 border-b bg-background px-4")}
-          onClick={onBack ?? backToRoot}
-        >
-          <span>‹ {backLabel ?? t("common.back")}</span>
-        </button>
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <h2 className={SUB_TITLE}>{title}</h2>
-          <div className="mx-4 mt-2 h-[3px] bg-[#0A0A0A]" aria-hidden />
-          {children}
-        </div>
-      </div>
-    );
-  }
-
   const tVars = (key: string, vars?: Record<string, string | number>) =>
     translate(locale, key, vars);
+  const backLabelDefault = t("common.back");
 
   return (
     <>
@@ -615,6 +621,8 @@ export function MobileMenu({
             id="style"
             title={t("nav.style")}
             active={isOpen && pactPanel === "style"}
+            backLabel={backLabelDefault}
+            onBack={backToRoot}
           >
             <ul className="px-4 pb-8">
               {styleLinks.map((link) => (
@@ -646,6 +654,8 @@ export function MobileMenu({
             id="region"
             title={t("nav.region")}
             active={isOpen && pactPanel === "region"}
+            backLabel={backLabelDefault}
+            onBack={backToRoot}
           >
             <ul className="px-4 pb-8">
               {regionLinks.map((link) => (
@@ -669,6 +679,8 @@ export function MobileMenu({
             id="grape"
             title={t("nav.grape")}
             active={isOpen && pactPanel === "grape"}
+            backLabel={backLabelDefault}
+            onBack={backToRoot}
           >
             <ul className="px-4 pb-8">
               {grapeLinks.map((link) => (
@@ -705,6 +717,8 @@ export function MobileMenu({
             id="producers"
             title={t("nav.producers")}
             active={isOpen && pactPanel === "producers"}
+            backLabel={backLabelDefault}
+            onBack={backToRoot}
           >
             <ul className="px-4 pb-8">
               {producerLinks.map((p) => (
@@ -745,7 +759,10 @@ export function MobileMenu({
             title={
               <>
                 {t("nav.allGrapes")}{" "}
-                <span className="ml-2 font-medium text-[#8a8a8a]">
+                <span
+                  className="ml-2 font-medium text-[#8a8a8a]"
+                  data-testid="menu-b-grape-visible-count"
+                >
                   {grapeHeadingCount}
                 </span>
               </>
@@ -793,6 +810,8 @@ export function MobileMenu({
             id="locale"
             title={t("shopping.landAndLanguage")}
             active={isOpen && pactPanel === "locale"}
+            backLabel={backLabelDefault}
+            onBack={backToRoot}
           >
             <div className="px-4 pb-10">
               <p className={cn(LABEL, "mt-0")}>{t("shopping.deliverTo")}</p>
