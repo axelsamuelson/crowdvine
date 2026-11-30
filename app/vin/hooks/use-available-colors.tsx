@@ -13,6 +13,7 @@ const allColors: (Color | [Color, Color])[] = [
   { name: "Red", value: COLOR_MAP["red"] },
   { name: "White", value: COLOR_MAP["white"] },
   { name: "Orange", value: COLOR_MAP["orange"] },
+  { name: "Rose", value: COLOR_MAP["rose"] },
   // Blend colors with dual display
   [
     { name: "Red", value: COLOR_MAP["red"] },

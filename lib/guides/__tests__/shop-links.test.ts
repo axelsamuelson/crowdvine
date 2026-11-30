@@ -54,7 +54,8 @@ describe("guide shop links config", () => {
     expect(isGuideShopLinkNoindexTarget("/vin/mousserande-naturvin")).toBe(
       true,
     );
-    expect(isGuideShopLinkNoindexTarget("/wine/rose-natural-wine")).toBe(true);
+    expect(isGuideShopLinkNoindexTarget("/wine/rose-natural-wine")).toBe(false);
+    expect(isGuideShopLinkNoindexTarget("/vin/rose-naturvin")).toBe(false);
     expect(isGuideShopLinkNoindexTarget("/vin/glouglou")).toBe(true);
     expect(isGuideShopLinkNoindexTarget("/wine/georgia-natural-wine")).toBe(
       true,

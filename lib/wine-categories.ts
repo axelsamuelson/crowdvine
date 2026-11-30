@@ -343,6 +343,7 @@ export const WINE_CATEGORY_EN_ALIASES: Record<string, string> = {
   red: "red-natural-wine",
   white: "white-natural-wine",
   orange: "orange-natural-wine",
+  rose: "rose-natural-wine",
 };
 
 /** Short color slugs → canonical category slug (SV). */
@@ -350,6 +351,7 @@ export const WINE_CATEGORY_SV_ALIASES: Record<string, string> = {
   rott: "rott-naturvin",
   vitt: "vitt-naturvin",
   orange: "orange-naturvin",
+  rose: "rose-naturvin",
 };
 
 export function getWineCategoryEnCanonicalSlug(slug: string): string {

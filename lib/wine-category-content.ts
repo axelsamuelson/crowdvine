@@ -414,6 +414,106 @@ export const WINE_CATEGORY_CONTENT_OVERRIDES: Record<
       ],
     },
   },
+  "rose-naturvin": {
+    sv: {
+      title: "Rosé naturvin: köp rosé naturvin online",
+      metaDescription:
+        "Köp rosé naturvin online från små producenter, på Grenache, Cinsault och Syrah. Hemleverans i Sverige när pallen stänger.",
+      description:
+        "Rosé naturvin görs med låg intervention: ekologiskt odlade druvor, spontanjäsning med druvornas egen jäst och lite eller inget tillsatt svavel. Här hittar du rosé naturvin från små producenter i Frankrike, många från Languedoc, på druvor som Grenache, Cinsault och Syrah. Många är ofiltrerade och kan vara lätt grumliga, det är inte ett fel. Vi levererar i hela Sverige, på delad pall eller direkt hem. Läs mer i [Vad är naturvin?](/guider/vad-ar-naturvin)",
+      contentHeading: "Om rosé naturvin",
+      longDescription:
+        "Rosé naturvin är oftast det mest lättillgängliga uttrycket av naturvin: friskt, saftigt och gjort för att drickas kylt. Utan tillsatt svavel och utan filtrering får de bleka druvorna behålla frukt och syra, ofta med en drickbarhet som konventionell rosé saknar. Många flaskor vinifieras med kort skalkontakt eller pressas direkt, så färgen blir blekrosa till lax och tanninerna hålls låga.\n\nI Languedoc görs rosé naturvin framför allt på Grenache, Cinsault och Syrah — ibland med Mourvèdre. Stilarna spänner från lätta, törstsläckande cuvéer till mer strukturerade flaskor med mineralitet från höjdlägen och skiffer. Gemensamt är ekologisk eller biodynamisk odling, vild jäsning och få eller inga tillsatser.\n\nPå varje produktsida ser du producent, region, druvor och hur vinet är odlat. ",
+      tastingProfile: [
+        "Friskt, saftigt och ofta lätt kyldbart",
+        "Röda bär, citrus och örter",
+        "Låg eller ingen tillsatt svavel",
+        "Kort skalkontakt eller direktpress",
+        "Serveras kylt, runt 8–12°C",
+      ],
+      foodPairing:
+        "Rosé naturvin är utpräglat matvänligt. Passar chark, grillad fisk, sallader, pizza och medelhavsmat — gärna till hela bordet på sommaren. Servera kylt vid 8–12°C.",
+      aboutText:
+        "Rosé naturvin från små producenter, med druvor som Grenache, Cinsault och Syrah.",
+      faq: [
+        {
+          question: "Vad är rosé naturvin?",
+          answer:
+            "Rosé naturvin är rosévin gjort av ekologiskt eller biodynamiskt odlade druvor, jäst med vilda jästsvampar och med få eller inga tillsatser i källaren. Ingen tillsatt jäst, inget socker, ingen filtrering — på sin höjd en liten mängd svavel vid buteljering. Resultatet är ett levande vin som smakar av sin plats och årgång.",
+        },
+        {
+          question: "Hur skiljer sig rosé naturvin från vanlig rosé?",
+          answer:
+            "Konventionell rosé får innehålla tillsatser som odlad jäst, socker, syra och högre halter svavel, och filtreras ofta för klarhet. Rosé naturvin görs med minimal påverkan — druvan och platsen ska komma till uttryck utan att maskeras av tillsatser eller teknik.",
+        },
+        {
+          question: "Hur serverar man rosé naturvin?",
+          answer:
+            "Servera kylt vid 8–12°C. Eftersom vinerna ofta är ofiltrerade kan lite fällning förekomma — häll försiktigt. Öppna gärna en stund innan, så att doften hinner öppna sig.",
+        },
+        {
+          question: "Vilka druvor används i rosé naturvin från Languedoc?",
+          answer:
+            "De vanligaste är Grenache, Cinsault och Syrah, ibland med Mourvèdre. Cinsault ger lätta, saftiga viner; Grenache ger röd frukt och värme; Syrah bidrar med struktur. Många roséer är blandningar av flera druvor.",
+        },
+        {
+          question: "Håller rosé naturvin länge?",
+          answer:
+            "De flesta rosé naturviner är gjorda för att drickas unga och färska, inom ett till två år. Några mer strukturerade cuvéer kan utvecklas något längre, men friskhet är poängen.",
+        },
+      ],
+    },
+  },
+  "rose-natural-wine": {
+    en: {
+      title: "Rosé Natural Wine Online | PACT Wines",
+      metaDescription:
+        "Buy rosé natural wine online. Grenache, Cinsault and Syrah — home delivery. Buy online and the wine is delivered to your door when the pallet closes.",
+      description:
+        "Rosé natural wine is made with low intervention: organically grown grapes, spontaneous fermentation with the grapes' own yeast and little or no added sulphur. Here you will find rosé natural wine from small producers in France, many from Languedoc, on grapes such as Grenache, Cinsault and Syrah. Many are unfiltered and can be lightly cloudy — that is not a fault. We deliver across Sweden, on a shared pallet or directly home. Read more in [What is natural wine?](/guides/what-is-natural-wine)",
+      contentHeading: "About rosé natural wine",
+      longDescription:
+        "Rosé natural wine is often the most approachable expression of natural wine: fresh, juicy and made to be drunk chilled. Without added sulphur and without filtration, the pale grapes keep fruit and acidity — often with a drinkability that conventional rosé lacks. Many bottles are vinified with short skin contact or pressed directly, so the colour stays pale pink to salmon and tannins stay low.\n\nIn Languedoc, rosé natural wine is made mainly from Grenache, Cinsault and Syrah — sometimes with Mourvèdre. Styles range from light, thirst-quenching cuvées to more structured bottles with minerality from altitude and schist. What they share: organic or biodynamic farming, wild fermentation and few or no additives.\n\nEach product page shows the producer, region, grapes and how the wine is farmed. ",
+      tastingProfile: [
+        "Fresh, juicy and often chillable",
+        "Red berries, citrus and herbs",
+        "Low or no added sulphur",
+        "Short skin contact or direct press",
+        "Serve chilled, around 8–12°C",
+      ],
+      foodPairing:
+        "Rosé natural wine is highly food-friendly. It suits charcuterie, grilled fish, salads, pizza and Mediterranean food — ideal for the whole table in summer. Serve chilled at 8–12°C.",
+      aboutText:
+        "Rosé natural wine from small producers, with grapes such as Grenache, Cinsault and Syrah.",
+      faq: [
+        {
+          question: "What is rosé natural wine?",
+          answer:
+            "Rosé natural wine is rosé made from organically or biodynamically farmed grapes, fermented with wild yeasts and with few or no additives in the cellar. No added yeast, no sugar, no filtration — at most a small amount of sulphur at bottling. The result is a living wine that tastes of its place and vintage.",
+        },
+        {
+          question: "How does rosé natural wine differ from regular rosé?",
+          answer:
+            "Conventional rosé can contain additives such as cultured yeast, sugar, acid and higher levels of sulphur, and is often filtered for clarity. Rosé natural wine is made with minimal intervention — the grape and place should come through without being masked by additives or technology.",
+        },
+        {
+          question: "How should you serve rosé natural wine?",
+          answer:
+            "Serve chilled at 8–12°C. Because the wines are often unfiltered, a little sediment may appear — pour carefully. Open a little ahead so the aromas can open up.",
+        },
+        {
+          question: "Which grapes are used in rosé natural wine from Languedoc?",
+          answer:
+            "The most common are Grenache, Cinsault and Syrah, sometimes with Mourvèdre. Cinsault gives light, juicy wines; Grenache gives red fruit and warmth; Syrah adds structure. Many rosés are blends of several grapes.",
+        },
+        {
+          question: "Does rosé natural wine age well?",
+          answer:
+            "Most rosé natural wines are made to be drunk young and fresh, within one to two years. A few more structured cuvées can develop a little longer, but freshness is the point.",
+        },
+      ],
+    },
+  },
   "orange-naturvin": {
     sv: {
       h1: "Orange vin",

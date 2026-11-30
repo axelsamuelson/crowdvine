@@ -258,6 +258,7 @@ describe("sparkling and pet nat categories", () => {
       "/vin/rott-naturvin",
       "/vin/vitt-naturvin",
       "/vin/orange-naturvin",
+      "/vin/rose-naturvin",
       "/vin/mousserande-vin",
       "/vin/pet-nat",
     ];
@@ -266,6 +267,7 @@ describe("sparkling and pet nat categories", () => {
       "/wine/red-natural-wine",
       "/wine/white-natural-wine",
       "/wine/orange-natural-wine",
+      "/wine/rose-natural-wine",
       "/wine/sparkling-wine",
       "/wine/pet-nat",
     ];
@@ -275,6 +277,7 @@ describe("sparkling and pet nat categories", () => {
       "/vin/rott-naturvin",
       "/vin/vitt-naturvin",
       "/vin/orange-naturvin",
+      "/vin/rose-naturvin",
       "/vin/mousserande-vin",
       "/vin/pet-nat",
     ]);
@@ -282,6 +285,7 @@ describe("sparkling and pet nat categories", () => {
       "Rött",
       "Vitt",
       "Orange",
+      "Rosé",
       "Mousserande",
       "Pet nat",
     ]);
@@ -291,6 +295,7 @@ describe("sparkling and pet nat categories", () => {
       "/wine/red-natural-wine",
       "/wine/white-natural-wine",
       "/wine/orange-natural-wine",
+      "/wine/rose-natural-wine",
       "/wine/sparkling-wine",
       "/wine/pet-nat",
     ]);
@@ -298,6 +303,7 @@ describe("sparkling and pet nat categories", () => {
       "Red",
       "White",
       "Orange",
+      "Rosé",
       "Sparkling",
       "Pet nat",
     ]);
