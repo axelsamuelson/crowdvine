@@ -32,6 +32,10 @@ import {
   type B2BWineAvailability,
 } from "@/lib/b2b-pallet-stock";
 import { applyB2BPalletShippedSortIfNeeded } from "@/lib/b2b-pallet-shipped-sort";
+import {
+  grapeVarietiesInclude,
+  parseGrapeVarietyParts,
+} from "@/lib/grape-match";
 import { filterProductsByFarming } from "@/lib/shop/farming-filter";
 
 async function resolveProductDisplayCurrency(params?: {
@@ -389,9 +393,8 @@ function applyWineCatalogFilters<Q extends WineCatalogQuery>(
       q = q.contains("tags", [tag]) as Q;
     }
   }
-  if (filters?.filterGrape) {
-    q = q.ilike("grape_varieties", `%${filters.filterGrape}%`) as Q;
-  }
+  // Grape filter is applied in TS after fetch (exact part match + synonyms).
+  // Do not use SQL ilike — substring matches e.g. Grenache Blanc as Grenache.
   if (filters?.filterCountryCode) {
     q = q.eq("producers.country_code", filters.filterCountryCode) as Q;
   }
@@ -424,7 +427,7 @@ export async function fetchProductsData(params?: {
   filterIsNatural?: boolean;
   /** Match wines.farming (e.g. natural, organic_certified). */
   filterFarming?: string[];
-  /** Case-insensitive match on grape_varieties. */
+  /** Exact grape part match after normalize/canonicalize (see grape-match). */
   filterGrape?: string;
   /** Match producers.country_code (ISO), e.g. "FR". Requires producers!inner. */
   filterCountryCode?: string;
@@ -442,9 +445,11 @@ export async function fetchProductsData(params?: {
   // Missing host / omitted flag must stay B2C so pact pages never hide wines.
   const isB2BSite = params?.isB2BSite ?? false;
   const wineLocale: WineLocale = params?.locale ?? "sv";
-  // Hidden wines are removed after stock is known, so the SQL read has to
-  // include the whole live catalog before the caller's limit is applied.
-  const sqlLimit = isB2BSite ? Math.max(limit, 5000) : limit;
+  // Hidden wines / exact grape match run after the SQL limit, so the read
+  // must cover the live catalog before the caller's limit is applied.
+  const needsBroadPool =
+    isB2BSite || Boolean(params?.filterGrape);
+  const sqlLimit = needsBroadPool ? Math.max(limit, 5000) : limit;
   const { displayCurrencyCode, sekToDisplayRate } =
     await resolveProductDisplayCurrency(params);
 
@@ -649,7 +654,16 @@ export async function fetchProductsData(params?: {
     }
   }
 
-  const rawData = (result.data ?? []) as any[];
+  const fetchedRows = (result.data ?? []) as any[];
+  // Exact grape match in TS (split + normalize + synonyms). Broad SQL pool above.
+  const rawData = params?.filterGrape
+    ? fetchedRows.filter((row) =>
+        grapeVarietiesInclude(
+          row.grape_varieties as string | null | undefined,
+          params.filterGrape!,
+        ),
+      )
+    : fetchedRows;
   const currencies = [
     ...new Set(
       rawData
@@ -712,9 +726,7 @@ export async function fetchProductsData(params?: {
   const products = rawData.map((i: any) => {
     const grapeVarieties = Array.isArray(i.grape_varieties)
       ? i.grape_varieties
-      : i.grape_varieties
-        ? i.grape_varieties.split(",").map((g: string) => g.trim())
-        : [];
+      : parseGrapeVarietyParts(i.grape_varieties);
     const colorName = i.color_name || i.color;
 
     const wineImages = wineImagesMap.get(i.id) || [];
@@ -1188,9 +1200,7 @@ export async function fetchCollectionProductsData(
   const collectionProducts = collData.map((i: any) => {
     const grapeVarieties = Array.isArray(i.grape_varieties)
       ? i.grape_varieties
-      : i.grape_varieties
-        ? i.grape_varieties.split(",").map((g: string) => g.trim())
-        : [];
+      : parseGrapeVarietyParts(i.grape_varieties);
     const colorName = i.color;
     const b2bStockFromPallets = collB2bStockMap.get(i.id);
     const b2bStock =
@@ -1350,14 +1360,15 @@ export async function catalogHasProducts(filters?: {
   isB2BSite?: boolean;
 }): Promise<boolean> {
   if (supabaseBuildUsesPlaceholder()) return false;
-  // Organic matching runs in JS after the SQL limit. limit 1 often returns
-  // one unverified row, so the organic category looks empty even when the
-  // shop page (default limit 200) lists verified wines. The filter href
-  // and sitemap use this check.
+  // Organic / grape matching runs in JS after the SQL limit. limit 1 often
+  // returns a non-matching row, so the category looks empty even when the
+  // shop page (default limit 200) lists matches. The filter href and sitemap
+  // use this check.
   const organicPool = filters?.filterFarming?.includes("organic_certified");
+  const grapePool = Boolean(filters?.filterGrape);
   const rows = await fetchProductsData({
     ...filters,
-    limit: organicPool ? 200 : 1,
+    limit: organicPool || grapePool ? 200 : 1,
     isB2BSite: filters?.isB2BSite ?? false,
   });
   return rows.length > 0;
@@ -1378,7 +1389,9 @@ export async function catalogLiveCount(
 ): Promise<number> {
   if (supabaseBuildUsesPlaceholder()) return 0;
   const organicPool = filters?.filterFarming?.includes("organic_certified");
-  const readLimit = organicPool ? Math.max(limit, 200) : limit;
+  const grapePool = Boolean(filters?.filterGrape);
+  const readLimit =
+    organicPool || grapePool ? Math.max(limit, 200) : limit;
   const rows = await fetchProductsData({
     ...filters,
     limit: readLimit,

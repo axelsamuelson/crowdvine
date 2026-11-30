@@ -8,6 +8,7 @@ import {
   resolveProducerBox,
   type ProducerBoxWineRow,
 } from "@/lib/producer-boxes/match";
+import { grapeVarietiesInclude } from "@/lib/grape-match";
 import type { WineCategoryFilter } from "@/lib/wine-category-types";
 import { countLiveWinesByRegionValue } from "@/lib/wine-regions";
 
@@ -52,8 +53,9 @@ export function wineMatchesMenuFilter(
     if (!filter.tags.every((tag) => tags.has(tag))) return false;
   }
   if (filter.filterGrape) {
-    const hay = (wine.grape_varieties ?? "").toLowerCase();
-    if (!hay.includes(filter.filterGrape.toLowerCase())) return false;
+    if (!grapeVarietiesInclude(wine.grape_varieties, filter.filterGrape)) {
+      return false;
+    }
   }
   if (filter.wineRegion && wine.region !== filter.wineRegion) return false;
   if (filter.farming?.length || filter.isNatural === true) return false;
