@@ -1,7 +1,9 @@
 "use client";
 
+import { useCallback } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { ProductCard } from "@/app/vin/components/product-card";
+import { VisibleOnceTracker } from "@/components/analytics/visible-once-tracker";
 import {
   Carousel,
   CarouselContent,
@@ -9,6 +11,11 @@ import {
   CarouselNext,
   CarouselPrevious,
 } from "@/components/ui/carousel";
+import {
+  trackPdpRecoClick,
+  trackPdpRecoView,
+  type PdpRecoSection,
+} from "@/lib/analytics/pdp-click-events";
 import type {
   PdpRecommendation,
   PdpRecommendationsResult,
@@ -18,6 +25,8 @@ import { cn } from "@/lib/utils";
 
 interface PdpRecommendationsSectionProps {
   recommendations: PdpRecommendationsResult;
+  /** Current PDP product id (same as product_viewed.productId). */
+  productId?: string;
   className?: string;
 }
 
@@ -29,13 +38,27 @@ const carouselArrowClassName = cn(
 function RecommendationCarouselRow({
   title,
   items,
+  section,
+  productId,
 }: {
   title: string;
   items: PdpRecommendation[];
+  section: PdpRecoSection;
+  productId?: string;
 }) {
+  const onVisible = useCallback(() => {
+    if (!productId) return;
+    trackPdpRecoView({
+      section,
+      surface: "carousel",
+      itemCount: items.length,
+      productId,
+    });
+  }, [items.length, productId, section]);
+
   if (items.length === 0) return null;
 
-  return (
+  const body = (
     <div className="space-y-3">
       <h3 className="px-sides text-xs font-medium uppercase tracking-[0.12em] text-foreground/70">
         {title}
@@ -56,6 +79,20 @@ function RecommendationCarouselRow({
             <CarouselItem
               key={recommendation.product.id}
               className="basis-1/2 pl-0 md:basis-1/4"
+              onClickCapture={(event) => {
+                if (!productId) return;
+                const target = event.target as HTMLElement | null;
+                // Only product-link navigations — not ATC / controls on the card.
+                if (!target?.closest?.("a[href]")) return;
+                trackPdpRecoClick({
+                  section,
+                  surface: "carousel",
+                  clickedProductId: recommendation.product.id,
+                  // 0-based index within this carousel.
+                  position: index,
+                  productId,
+                });
+              }}
             >
               <ProductCard
                 product={recommendation.product}
@@ -77,10 +114,23 @@ function RecommendationCarouselRow({
       </Carousel>
     </div>
   );
+
+  if (!productId) return body;
+
+  return (
+    <VisibleOnceTracker
+      onceKey={`pdp_reco_view:${section}:carousel:${productId}`}
+      onVisible={onVisible}
+      threshold={0.5}
+    >
+      {body}
+    </VisibleOnceTracker>
+  );
 }
 
 export function PdpRecommendationsSection({
   recommendations,
+  productId,
   className,
 }: PdpRecommendationsSectionProps) {
   const { t } = useTranslations();
@@ -101,10 +151,14 @@ export function PdpRecommendationsSection({
       <RecommendationCarouselRow
         title={t("product.pdp.reasonSameProducer")}
         items={sameProducer}
+        section="more_from_producer"
+        productId={productId}
       />
       <RecommendationCarouselRow
         title={t("product.pdp.reasonSimilar")}
         items={similar}
+        section="similar"
+        productId={productId}
       />
     </div>
   );

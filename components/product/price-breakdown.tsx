@@ -7,6 +7,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { trackPdpPriceClick } from "@/lib/analytics/pdp-click-events";
 import {
   calculateListCompositionPercentages,
   calculatePercentages,
@@ -97,6 +98,8 @@ export interface PriceBreakdownProps {
   variant?: "popover" | "inline";
   /** B2B exkl. moms should round like admin/PLP (147.01 → 147), not ceil to 148. */
   roundMoney?: "ceil" | "round";
+  /** When set, opening the popover fires pdp_price_click (price_info_icon). */
+  productId?: string;
 }
 
 /** When margin is 0, give it a small visible share; rest of bar reflects true value proportions */
@@ -395,6 +398,7 @@ export function PriceBreakdown({
   listTotalInclVat,
   variant = "popover",
   roundMoney = "ceil",
+  productId,
 }: PriceBreakdownProps) {
   const { t } = useTranslations();
   const [isOpen, setIsOpen] = useState(false);
@@ -461,7 +465,18 @@ export function PriceBreakdown({
   }
 
   return (
-    <Popover open={isOpen} onOpenChange={setIsOpen}>
+    <Popover
+      open={isOpen}
+      onOpenChange={(open) => {
+        setIsOpen(open);
+        if (open && productId) {
+          trackPdpPriceClick({
+            element: "price_info_icon",
+            productId,
+          });
+        }
+      }}
+    >
       <PopoverTrigger asChild>
         <button
           className="inline-flex items-center gap-1.5 rounded-full border border-foreground/20 px-2.5 py-1 text-xs text-foreground/70 hover:bg-foreground/5 transition-colors"

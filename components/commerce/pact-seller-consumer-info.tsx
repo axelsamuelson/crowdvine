@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 
 import {
@@ -5,6 +7,7 @@ import {
   TERMS_SECTION_WITHDRAWAL_ID,
   termsSectionHref,
 } from "@/lib/commerce/terms-section-href";
+import { trackPdpDeliveryInfoClick } from "@/lib/analytics/pdp-click-events";
 import type { AppLocale } from "@/lib/i18n/locale";
 import { translate } from "@/lib/i18n/messages";
 import { cn } from "@/lib/utils";
@@ -20,6 +23,7 @@ export function PactSellerConsumerInfo({
   showWithdrawal = true,
   showSharedPallet = true,
   compact = false,
+  productId,
 }: {
   locale?: AppLocale;
   className?: string;
@@ -27,6 +31,8 @@ export function PactSellerConsumerInfo({
   showWithdrawal?: boolean;
   showSharedPallet?: boolean;
   compact?: boolean;
+  /** When set (PDP), fire pdp_delivery_info_click on row clicks. */
+  productId?: string;
 }) {
   const textClass = cn(
     "text-muted-foreground",
@@ -36,6 +42,13 @@ export function PactSellerConsumerInfo({
     textClass,
     "underline underline-offset-4 hover:text-foreground",
   );
+
+  const track = (
+    element: "seller" | "withdrawal" | "shared_pallet",
+  ) => {
+    if (!productId) return;
+    trackPdpDeliveryInfoClick({ element, productId });
+  };
 
   return (
     <div
@@ -48,6 +61,7 @@ export function PactSellerConsumerInfo({
             href={termsSectionHref(locale, TERMS_SECTION_SELLER_ID)}
             className={linkClass}
             data-testid="pact-seller-line"
+            onClick={() => track("seller")}
           >
             {translate(locale, "commerce.sellerLine")}
           </Link>
@@ -59,13 +73,18 @@ export function PactSellerConsumerInfo({
             href={termsSectionHref(locale, TERMS_SECTION_WITHDRAWAL_ID)}
             className={linkClass}
             data-testid="pact-withdrawal-line"
+            onClick={() => track("withdrawal")}
           >
             {translate(locale, "commerce.withdrawalLine")}
           </Link>
         </p>
       ) : null}
       {showSharedPallet ? (
-        <p className={textClass} data-testid="pact-shared-pallet-line">
+        <p
+          className={textClass}
+          data-testid="pact-shared-pallet-line"
+          onClick={() => track("shared_pallet")}
+        >
           {translate(locale, "commerce.sharedPalletDelivery")}
         </p>
       ) : null}

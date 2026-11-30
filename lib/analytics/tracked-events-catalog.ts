@@ -280,6 +280,34 @@ export const TRACKED_USER_EVENTS_CATALOG: TrackedEventCatalogEntry[] = [
       "Six-bottle minimum rule copy was shown. Metadata: surface one of pdp_info | first_add | cart. No PII.",
     sources: ["client"],
   },
+  {
+    eventType: "pdp_reco_view",
+    category: "navigation",
+    description:
+      "PDP recommendation section ≥50% visible (once per section+surface per page view). Metadata: section (more_from_producer|similar), surface (sibling_list|carousel), item_count, productId (source wine). No PII.",
+    sources: ["client"],
+  },
+  {
+    eventType: "pdp_reco_click",
+    category: "navigation",
+    description:
+      "PDP recommendation card click. Metadata: section (more_from_producer|similar), surface (sibling_list|carousel), clickedProductId, position (0-based), productId (source wine). No PII.",
+    sources: ["client"],
+  },
+  {
+    eventType: "pdp_delivery_info_click",
+    category: "engagement",
+    description:
+      "PDP delivery-info, case-mode, or boxes-howto click. Metadata: element (seller|withdrawal|shared_pallet|direct_box|home_delivery_guide|min_six|case_same|case_mixed|boxes_howto), productId. No PII.",
+    sources: ["client"],
+  },
+  {
+    eventType: "pdp_price_click",
+    category: "engagement",
+    description:
+      "PDP price or price-info control clicked. Metadata: element (price|price_info_icon), productId. No PII.",
+    sources: ["client"],
+  },
   // checkout
   {
     eventType: "checkout_started",

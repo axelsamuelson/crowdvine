@@ -173,6 +173,7 @@ export function ProductPdpLayout({
                       product.productType === "wine" &&
                       Boolean(product.producerId)
                     }
+                    productId={product.id}
                     price={
                       <>
                         <noscript>
@@ -204,10 +205,15 @@ export function ProductPdpLayout({
                     {/* Info block below buy / ×6 selector: 6-bottle rule + seller/consumer + delivery (PACT). */}
                     {product.productType === "wine" ? (
                       <>
-                        <MinSixBottlesHint locale={locale} trackSurface="pdp_info" />
+                        <MinSixBottlesHint
+                          locale={locale}
+                          trackSurface="pdp_info"
+                          productId={product.id}
+                        />
                         <PactSellerConsumerInfo
                           locale={locale}
                           showSharedPallet={false}
+                          productId={product.id}
                         />
                       </>
                     ) : null}
@@ -234,6 +240,7 @@ export function ProductPdpLayout({
                       sourceType={product.sourceType}
                       showDirectBoxPromise={isDirectBoxCheckoutEnabled()}
                       showSharedPalletPromise={product.productType === "wine"}
+                      productId={product.id}
                     />
                     {product.productType === "wine" &&
                     (
@@ -317,6 +324,7 @@ export function ProductPdpLayout({
             producerName={shownProducerName}
             locale={locale}
             wines={siblingWines}
+            productId={product.id}
           />
         ) : null}
 
@@ -324,7 +332,10 @@ export function ProductPdpLayout({
         recommendations &&
         (recommendations.sameProducer.length > 0 ||
           recommendations.similar.length > 0) ? (
-          <PdpRecommendationsSection recommendations={recommendations} />
+          <PdpRecommendationsSection
+            recommendations={recommendations}
+            productId={product.id}
+          />
         ) : null}
       </PageLayoutServer>
     </CartSourceProviderConditional>

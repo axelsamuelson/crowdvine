@@ -2,6 +2,7 @@
 
 import { PriceBreakdown } from "./price-breakdown";
 import { WineEnrichmentCollapsible } from "@/components/product/wine-enrichment-collapsible";
+import { trackPdpPriceClick } from "@/lib/analytics/pdp-click-events";
 import { useProductPrice } from "@/lib/hooks/use-product-price";
 import { useMembershipDiscountPercent } from "@/lib/hooks/use-membership-discount-percent";
 import { Product } from "@/lib/shopify/types";
@@ -44,7 +45,17 @@ export function ProductPriceInfoBox({ product }: ProductPriceInfoBoxProps) {
       : breakdown.total;
 
   return (
-    <WineEnrichmentCollapsible title={t("product.pdp.priceBreakdown")}>
+    <WineEnrichmentCollapsible
+      title={t("product.pdp.priceBreakdown")}
+      onOpenChange={(open) => {
+        if (open) {
+          trackPdpPriceClick({
+            element: "price_info_icon",
+            productId: product.id,
+          });
+        }
+      }}
+    >
       <PriceBreakdown
         costAmount={breakdown.cost}
         alcoholTax={breakdown.alcoholTax}

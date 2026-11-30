@@ -851,6 +851,9 @@ export function AddToCartCase({
         pending={mode === "same" && isSamePending}
         ctaAside={ctaAside}
         ctaRef={mainCtaRef}
+        productId={
+          analyticsSource === "product" ? product.id : undefined
+        }
         label={
           !resolvedVariant
             ? t("product.selectOne")

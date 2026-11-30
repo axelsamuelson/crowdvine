@@ -151,7 +151,91 @@ describe("validateFirstPartyEventPayload", () => {
       expect(result.event.event_metadata).not.toHaveProperty("name");
     }
   });
+
+  it("accepts PDP click/view measurement events (no PII)", () => {
+    const cases = [
+      {
+        event_type: "pdp_reco_view" as const,
+        event_category: "navigation" as const,
+        event_metadata: {
+          section: "similar",
+          surface: "carousel",
+          item_count: 4,
+          productId: "w0",
+          email: "strip@example.com",
+        },
+        expected: {
+          section: "similar",
+          surface: "carousel",
+          item_count: 4,
+          productId: "w0",
+        },
+      },
+      {
+        event_type: "pdp_reco_click" as const,
+        event_category: "navigation" as const,
+        event_metadata: {
+          section: "more_from_producer",
+          surface: "sibling_list",
+          clickedProductId: "w1",
+          position: 0,
+          productId: "w0",
+          email: "strip@example.com",
+        },
+        expected: {
+          section: "more_from_producer",
+          surface: "sibling_list",
+          clickedProductId: "w1",
+          position: 0,
+          productId: "w0",
+        },
+      },
+      {
+        event_type: "pdp_delivery_info_click" as const,
+        event_category: "engagement" as const,
+        event_metadata: {
+          element: "case_mixed",
+          productId: "w0",
+          name: "PII",
+        },
+        expected: { element: "case_mixed", productId: "w0" },
+      },
+      {
+        event_type: "pdp_delivery_info_click" as const,
+        event_category: "engagement" as const,
+        event_metadata: {
+          element: "boxes_howto",
+          productId: "w0",
+        },
+        expected: { element: "boxes_howto", productId: "w0" },
+      },
+      {
+        event_type: "pdp_price_click" as const,
+        event_category: "engagement" as const,
+        event_metadata: {
+          element: "price_info_icon",
+          productId: "w0",
+        },
+        expected: { element: "price_info_icon", productId: "w0" },
+      },
+    ];
+
+    for (const c of cases) {
+      const result = validateFirstPartyEventPayload({
+        ...base,
+        event_type: c.event_type,
+        event_category: c.event_category,
+        event_metadata: c.event_metadata,
+      });
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.event.event_metadata).toEqual(c.expected);
+      expect(result.event.event_metadata).not.toHaveProperty("email");
+      expect(result.event.event_metadata).not.toHaveProperty("name");
+    }
+  });
 });
+
 
 describe("withServerSiteMetadata", () => {
   it("overwrites client site and drops host", () => {

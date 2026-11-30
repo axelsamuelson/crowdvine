@@ -8,6 +8,7 @@ import { DirectBoxDeliveryPromise } from "@/components/commerce/direct-box-deliv
 import { PactSellerConsumerInfo } from "@/components/commerce/pact-seller-consumer-info";
 import { usePalletZoneStatus } from "@/components/pdp/pallet-zone-status-provider";
 import { AnalyticsTracker } from "@/lib/analytics/event-tracker";
+import { trackPdpDeliveryInfoClick } from "@/lib/analytics/pdp-click-events";
 import { useB2BModeServerHint } from "@/lib/context/b2b-mode-context";
 import { homeDeliveryGuidePath } from "@/lib/guides/home-delivery-guide";
 import { useTranslations } from "@/lib/hooks/use-translations";
@@ -20,12 +21,15 @@ export function PalletStatusBar({
   sourceType,
   showDirectBoxPromise = false,
   showSharedPalletPromise = false,
+  productId,
 }: {
   sourceType?: string | null;
   /** Pass from server via isDirectBoxCheckoutEnabled() — env is not on the client. */
   showDirectBoxPromise?: boolean;
   /** PACT wine PDP: shared-pallet delivery line next to direct-box row. */
   showSharedPalletPromise?: boolean;
+  /** Current PDP product id for delivery-row click analytics. */
+  productId?: string;
 }) {
   const { t, context } = useTranslations();
   const isDirtywineSite = useB2BModeServerHint();
@@ -61,6 +65,7 @@ export function PalletStatusBar({
           locale={context.locale}
           sourceType={sourceType}
           enabled={showDirectBoxPromise}
+          productId={productId}
         />
       )}
       {showSharedPalletPromise && !isDirtywineSite ? (
@@ -69,6 +74,7 @@ export function PalletStatusBar({
           showSeller={false}
           showWithdrawal={false}
           showSharedPallet
+          productId={productId}
         />
       ) : null}
       {!isDirtywineSite ? (
@@ -76,6 +82,13 @@ export function PalletStatusBar({
           <Link
             href={homeDeliveryGuidePath(context.locale)}
             className="underline underline-offset-4 hover:text-foreground"
+            onClick={() => {
+              if (!productId) return;
+              trackPdpDeliveryInfoClick({
+                element: "home_delivery_guide",
+                productId,
+              });
+            }}
           >
             {t("product.pdp.homeDeliveryGuideLink")}
           </Link>
