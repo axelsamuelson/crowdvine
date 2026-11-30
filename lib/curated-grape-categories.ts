@@ -11,13 +11,7 @@ export function isCuratedGrape(grape: string): boolean {
   return grape.toLowerCase().trim() in CURATED_GRAPE_SLUGS;
 }
 
-export function parseGrapeVarieties(raw: string | null | undefined): string[] {
-  if (!raw?.trim()) return [];
-  return raw
-    .split(/[,;]/)
-    .map((g) => g.trim())
-    .filter(Boolean);
-}
+export { parseGrapeVarietyParts as parseGrapeVarieties } from "@/lib/grape-match";
 
 /** Deduplicate case-insensitively; preserve first-seen display casing. */
 export function uniqueGrapesPreserveCasing(grapes: string[]): string[] {

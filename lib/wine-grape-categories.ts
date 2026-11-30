@@ -1,3 +1,4 @@
+import { parseGrapeVarietyParts } from "@/lib/grape-match";
 import { generateProducerSlug } from "@/lib/producer-handle";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { mergeWineCategoryContent } from "@/lib/wine-category-content";
@@ -15,14 +16,6 @@ import {
 
 export function grapeNameToSlug(grapeName: string): string {
   return generateProducerSlug(grapeName);
-}
-
-function parseGrapeVarieties(raw: string | null | undefined): string[] {
-  if (!raw?.trim()) return [];
-  return raw
-    .split(/[,;]/)
-    .map((g) => g.trim())
-    .filter(Boolean);
 }
 
 export function buildDynamicGrapeCategory(
@@ -125,7 +118,7 @@ async function findGrapeNameBySlug(slug: string): Promise<string | null> {
 
   const names = new Set<string>();
   for (const row of wines ?? []) {
-    parseGrapeVarieties(row.grape_varieties as string).forEach((n) =>
+    parseGrapeVarietyParts(row.grape_varieties as string).forEach((n) =>
       names.add(n),
     );
   }
