@@ -37,13 +37,13 @@ export const NEW_WINES_LISTING_PATH: string | null = null;
 
 const HEADINGS: Record<AppLocale, Record<MegaMenuColumn["id"], string>> = {
   sv: {
-    colour: "Färg och stil",
+    colour: "FÄRG OCH STIL",
     region: "Region",
     grape: "Druva",
     explore: "Utforska",
   },
   en: {
-    colour: "Colour and style",
+    colour: "COLOUR AND STYLE",
     region: "Region",
     grape: "Grape",
     explore: "Explore",

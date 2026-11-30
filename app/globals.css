@@ -320,10 +320,10 @@
   }
 }
 
-/* PACT mobile header is a single row (MENY · logo · cart); picker is in the drawer. */
+/* PACT mobile header is a single 56px row (MENY · logo · cart). */
 @media (max-width: 767px) {
   html:not([data-b2b="true"]) {
-    --top-spacing: 4rem;
+    --top-spacing: 3.5rem;
   }
 }
 

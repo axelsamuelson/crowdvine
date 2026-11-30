@@ -18,7 +18,11 @@
     "footerRegion": "Region & currency",
     "selectRegion": "Select region",
     "reservationCount": "{count} reservations",
-    "pricesConvertedFromSek": "Prices shown in {currency}; converted from SEK at checkout."
+    "pricesConvertedFromSek": "Prices shown in {currency}; converted from SEK at checkout.",
+    "deliverTo": "Ship to",
+    "pricesShownForCountry": "Prices are shown in {currency} for {country}.",
+    "pricesShownForSelectedCountry": "Prices are shown in {currency} for the selected country.",
+    "landAndLanguage": "Country and language"
   },
   "waitlist": {
     "intro": "PACT delivers to Sweden today. Leave your email and we'll let you know if we start delivering to {country}. No payment, no commitment.",
@@ -50,7 +54,21 @@
     "shopSubmenu": "Open categories",
     "producer": "producer",
     "admin": "admin",
-    "guides": "Guides"
+    "guides": "Guides",
+    "style": "STYLE",
+    "region": "Region",
+    "grape": "Grape",
+    "producers": "Producers",
+    "more": "More",
+    "boxes": "Natural wine box",
+    "styleRed": "Red",
+    "styleWhite": "White",
+    "styleOrange": "Orange",
+    "styleSparkling": "Sparkling",
+    "stylePetNat": "Pet nat",
+    "logoHome": "PACT Wines home",
+    "openShoppingContext": "Open country and language",
+    "closeShoppingContext": "Close country and language"
   },
   "home": {
     "heroShopCta": "All wines",

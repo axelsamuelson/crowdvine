@@ -18,7 +18,11 @@
     "footerRegion": "Region & valuta",
     "selectRegion": "Välj region",
     "reservationCount": "{count} reservationer",
-    "pricesConvertedFromSek": "Priser visas i {currency}; omräknat från SEK vid köp."
+    "pricesConvertedFromSek": "Priser visas i {currency}; omräknat från SEK vid köp.",
+    "deliverTo": "Leverera till",
+    "pricesShownForCountry": "Priser visas i {currency} för {country}.",
+    "pricesShownForSelectedCountry": "Priser visas i {currency} för valt land.",
+    "landAndLanguage": "Land och språk"
   },
   "waitlist": {
     "intro": "PACT levererar till Sverige i dag. Lämna din e-post så hör vi av oss om vi börjar leverera till {country}. Ingen betalning, inget åtagande.",
@@ -50,7 +54,21 @@
     "shopSubmenu": "Öppna kategorier",
     "producer": "Producent",
     "admin": "Admin",
-    "guides": "Guider"
+    "guides": "Guider",
+    "style": "STIL",
+    "region": "Region",
+    "grape": "Druva",
+    "producers": "Producenter",
+    "more": "Mer",
+    "boxes": "Naturvinslåda",
+    "styleRed": "Rött",
+    "styleWhite": "Vitt",
+    "styleOrange": "Orange",
+    "styleSparkling": "Mousserande",
+    "stylePetNat": "Pet nat",
+    "logoHome": "PACT Wines startsida",
+    "openShoppingContext": "Öppna land och språk",
+    "closeShoppingContext": "Stäng land och språk"
   },
   "home": {
     "heroShopCta": "Alla viner",

@@ -43,27 +43,29 @@ export function Header({
   const { t } = useTranslations();
   const paths = useLocalizedPaths();
   const pathname = usePathname();
-  // Dirty Wine: omit Guider — those routes 301 to pactwines.com (CORS on prefetch).
   const shopLinks =
     paths.locale === "en" ? shopSubmenu.en : shopSubmenu.sv;
   const shopColumns =
     paths.locale === "en" ? shopMega.en : shopMega.sv;
   const imageTiles = visibleMegaMenuImageTiles(paths.locale);
-  const navItems: NavItem[] = [
-    { label: t("nav.home"), href: paths.home },
-    { label: t("nav.shopAll"), href: paths.shop },
-    ...(!isDirtywineSite
-      ? [
-          { label: t("nav.guides"), href: paths.guides } satisfies NavItem,
-          // Same link as mobile OM OSS (/om-oss or /about by locale).
-          { label: t("common.about"), href: paths.about } satisfies NavItem,
-        ]
-      : []),
-  ];
+
+  // PACT v4: no HEM — shop / guides / about only.
+  // Dirty Wine keeps home in the list.
+  const navItems: NavItem[] = isDirtywineSite
+    ? [
+        { label: t("nav.home"), href: paths.home },
+        { label: t("nav.shopAll"), href: paths.shop },
+      ]
+    : [
+        { label: t("nav.shopAll"), href: paths.shop },
+        { label: t("nav.guides"), href: paths.guides },
+        { label: t("common.about"), href: paths.about },
+      ];
+
   const { role } = useUserRole();
   const { showPortalToggle, isB2BOnly, loading } = usePortalAccess();
   const { isAdmin } = useAdminStatus();
-  // B2B-only users: redirect from pactwines.com to dirtywine.se
+
   useEffect(() => {
     if (loading || !isB2BOnly || typeof window === "undefined") return;
     const host = window.location.hostname.toLowerCase();
@@ -73,25 +75,70 @@ export function Header({
     }
   }, [loading, isB2BOnly, pathname]);
 
+  function renderNavList(items: NavItem[]) {
+    return items.map((item) => {
+      const active =
+        item.href === paths.home
+          ? pathname === paths.home
+          : pathname === item.href ||
+            pathname?.startsWith(item.href + "/");
+      if (item.href === paths.shop && !isDirtywineSite) {
+        return (
+          <ShopMegaMenu
+            key={item.href}
+            href={item.href}
+            label={item.label}
+            columns={shopColumns}
+            imageTiles={imageTiles}
+            active={active}
+            submenuLabel={t("nav.shopSubmenu")}
+          />
+        );
+      }
+      if (item.href === paths.shop) {
+        return (
+          <ShopNavSubmenu
+            key={item.href}
+            href={item.href}
+            label={item.label}
+            links={shopLinks}
+            active={active}
+            isDirtywineSite={isDirtywineSite}
+            submenuLabel={t("nav.shopSubmenu")}
+          />
+        );
+      }
+      return (
+        <li key={item.href}>
+          <Link
+            href={item.href}
+            className={cn(
+              "font-semibold text-base transition-colors duration-200",
+              isDirtywineSite ? "normal-case" : "uppercase",
+              active ? "text-foreground" : "text-foreground/50",
+            )}
+            prefetch
+          >
+            {item.label}
+          </Link>
+        </li>
+      );
+    });
+  }
+
   return (
     <header
       className={cn(
-        "fixed top-0 left-0 z-50 w-full p-sides",
-        // PACT only: solid header (no transparent / overlay chrome over PDP gallery).
-        // Dirty Wine keeps its existing (non-solid) chrome unchanged.
-        !isDirtywineSite && "bg-background border-b border-border/40",
-        // Dirtywine mobile: flex + absolutely centered logo (max 24px) so the wide
-        // wordmark cannot shove the cart off-screen. Desktop matches previous 12-col grid.
-        // pactwines.com keeps the original 3-col / 12-col grid unchanged.
+        "fixed top-0 left-0 z-50 w-full",
+        // PACT: height locks to --top-spacing so pt-top-spacing / sticky offsets match
+        // the real bar (incl. 1px border via border-box). Horizontal padding only.
+        !isDirtywineSite &&
+          "box-border h-[var(--top-spacing)] border-b border-border/40 bg-background px-sides",
         isDirtywineSite
-          ? "flex items-center justify-between md:grid md:grid-cols-12 md:gap-sides md:items-start"
-          : "grid grid-cols-3 items-start md:grid-cols-12 md:gap-sides",
+          ? "flex items-center justify-between p-sides md:grid md:grid-cols-12 md:items-start md:gap-sides"
+          : "grid grid-cols-3 items-center md:flex md:items-center md:justify-between md:gap-sides",
       )}
     >
-      {/*
-        Stack the mobile menu above the header cart (nav z-10) so open-panel
-        «Stäng»/Close is never covered by the cart badge. Same for PACT + Dirty Wine.
-      */}
       <div className="relative z-[60] block flex-none md:hidden">
         <MobileMenu
           popularCollections={popularCollections}
@@ -100,139 +147,111 @@ export function Header({
           isDirtywineSite={isDirtywineSite}
         />
       </div>
-      <Link
+
+      {/* Logo: plain <a href> for SSR/SEO (Margaux). */}
+      <a
         href={paths.home}
+        aria-label={t("nav.logoHome")}
         className={cn(
-          "relative z-[70] md:col-span-3 xl:col-span-2 flex shrink-0 justify-center md:justify-start",
+          "relative z-[70] flex shrink-0 justify-center md:justify-start",
           isDirtywineSite &&
             "absolute left-1/2 top-1/2 z-0 -translate-x-1/2 -translate-y-1/2 md:static md:translate-x-0 md:translate-y-0 md:top-auto md:left-auto",
         )}
-        prefetch
       >
         <LogoSvg
           className={cn(
             "w-auto",
             isDirtywineSite
-              ? // Mobile ≤24px; desktop ≤28px (was ~36–48px via h-12).
-                "h-6 max-h-6 max-w-[min(160px,46vw)] md:h-7 md:max-h-7 md:max-w-none"
-              : "h-8 md:h-12",
+              ? "h-6 max-h-6 max-w-[min(160px,46vw)] md:h-7 md:max-h-7 md:max-w-none"
+              : "h-8 md:h-10",
           )}
           initialLogos={initialLogos}
         />
-      </Link>
-      <nav className="relative z-10 flex gap-2 justify-end items-center md:col-span-9 xl:col-span-10">
-        <div className="items-center gap-5 py-0.5 pr-3 bg-transparent hidden md:flex min-w-0">
-          {/* Complete order rail should stretch to the left edge of the content column */}
-          {/* Hide on checkout — progress rail overlaps dual-offer on mobile. */}
-          {pathname?.startsWith("/checkout") ? null : (
-            <CompleteOrderRailDynamic />
-          )}
-          <ul className="flex items-center gap-5 pl-3 shrink-0">
-            {navItems.map((item) => {
-              const active =
-                item.href === paths.home
-                  ? pathname === paths.home
-                  : pathname === item.href ||
-                    pathname?.startsWith(item.href + "/");
-              if (item.href === paths.shop && !isDirtywineSite) {
-                return (
-                  <ShopMegaMenu
-                    key={item.href}
-                    href={item.href}
-                    label={item.label}
-                    columns={shopColumns}
-                    imageTiles={imageTiles}
-                    active={active}
-                    submenuLabel={t("nav.shopSubmenu")}
-                  />
-                );
-              }
-              if (item.href === paths.shop) {
-                return (
-                  <ShopNavSubmenu
-                    key={item.href}
-                    href={item.href}
-                    label={item.label}
-                    links={shopLinks}
-                    active={active}
-                    isDirtywineSite={isDirtywineSite}
-                    submenuLabel={t("nav.shopSubmenu")}
-                  />
-                );
-              }
-              return (
-                <li key={item.href}>
+      </a>
+
+      {/* PACT desktop: nav immediately after logo (left cluster). */}
+      {!isDirtywineSite ? (
+        <nav className="relative z-10 hidden min-w-0 flex-1 items-center md:flex">
+          <div className="flex min-w-0 items-center gap-5">
+            {pathname?.startsWith("/checkout") ? null : (
+              <CompleteOrderRailDynamic />
+            )}
+            <ul className="flex items-center gap-5 shrink-0">
+              {renderNavList(navItems)}
+              {role === "producer" && (
+                <li>
                   <Link
-                    href={item.href}
+                    href="/producer"
                     className={cn(
-                      "font-semibold text-base transition-colors duration-200",
-                      // Dirtywine: sentence case matching mobile.
-                      // PACT keeps uppercase nav labels.
-                      isDirtywineSite ? "normal-case" : "uppercase",
-                      active ? "text-foreground" : "text-foreground/50",
+                      "font-semibold text-base uppercase transition-colors duration-200",
+                      pathname === "/producer" ||
+                        pathname?.startsWith("/producer/")
+                        ? "text-foreground"
+                        : "text-foreground/50",
                     )}
                     prefetch
                   >
-                    {item.label}
+                    {t("nav.producer")}
                   </Link>
                 </li>
-              );
-            })}
-            {role === "producer" && (
-              <li>
-                <Link
-                  href="/producer"
-                  className={cn(
-                    "font-semibold text-base transition-colors duration-200",
-                    isDirtywineSite ? "normal-case" : "uppercase",
-                    pathname === "/producer" ||
-                      pathname?.startsWith("/producer/")
-                      ? "text-foreground"
-                      : "text-foreground/50",
-                  )}
-                  prefetch
-                >
-                  {t("nav.producer")}
-                </Link>
-              </li>
+              )}
+              {isAdmin && (
+                <li>
+                  <Link
+                    href="/admin"
+                    className={cn(
+                      "font-semibold text-base uppercase transition-colors duration-200",
+                      pathname?.startsWith("/admin")
+                        ? "text-foreground"
+                        : "text-foreground/50",
+                    )}
+                    prefetch
+                  >
+                    {t("nav.admin")}
+                  </Link>
+                </li>
+              )}
+            </ul>
+            {showPortalToggle && (
+              <PortalToggle showPortalToggle={true} className="shrink-0 ml-2" />
             )}
-            {isAdmin && (
-              <li>
-                <Link
-                  href="/admin"
-                  className={cn(
-                    "font-semibold text-base transition-colors duration-200",
-                    isDirtywineSite ? "normal-case" : "uppercase",
-                    pathname?.startsWith("/admin")
-                      ? "text-foreground"
-                      : "text-foreground/50",
-                  )}
-                  prefetch
-                >
-                  {t("nav.admin")}
-                </Link>
-              </li>
-            )}
-          </ul>
-          {showPortalToggle && (
-            <PortalToggle showPortalToggle={true} className="shrink-0 ml-2" />
-          )}
-        </div>
-        {!isDirtywineSite ? (
-          <div className="hidden shrink-0 md:block">
-            <HeaderShoppingContext />
           </div>
-        ) : null}
-        {!isDirtywineSite ? (
-          <ProfileIcon
-            className="hidden md:flex"
-            label={t("common.profile")}
-            showLabel={false}
-          />
-        ) : null}
+        </nav>
+      ) : null}
+
+      {/* Right cluster: picker · profile · cart (PACT). Dirty Wine: legacy end nav. */}
+      <nav
+        className={cn(
+          "relative z-10 flex gap-2 justify-end items-center",
+          isDirtywineSite && "md:col-span-9 xl:col-span-10",
+        )}
+      >
+        {isDirtywineSite ? (
+          <div className="items-center gap-5 py-0.5 pr-3 bg-transparent hidden md:flex min-w-0">
+            {pathname?.startsWith("/checkout") ? null : (
+              <CompleteOrderRailDynamic />
+            )}
+            <ul className="flex items-center gap-5 pl-3 shrink-0">
+              {renderNavList(navItems)}
+            </ul>
+            {showPortalToggle && (
+              <PortalToggle showPortalToggle={true} className="shrink-0 ml-2" />
+            )}
+          </div>
+        ) : (
+          <>
+            <div className="hidden shrink-0 md:block">
+              <HeaderShoppingContext />
+            </div>
+            <ProfileIcon
+              className="hidden md:flex"
+              label={t("common.profile")}
+              showLabel={false}
+            />
+          </>
+        )}
         <CartModalDynamic />
       </nav>
-      {/* PACT ship-to / language picker lives in the mobile drawer (Del B), not a second header row. */}
     </header>
   );
 }
