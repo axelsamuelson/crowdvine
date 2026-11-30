@@ -2,8 +2,11 @@ import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 
-/** How many names Popular Producers shows. */
-export const POPULAR_PRODUCER_LIMIT = 5;
+/** Shared limit for popular producers and grapes in the shop menu. */
+export const POPULAR_MENU_LIMIT = 7;
+
+/** @deprecated Prefer {@link POPULAR_MENU_LIMIT}. */
+export const POPULAR_PRODUCER_LIMIT = POPULAR_MENU_LIMIT;
 
 const DEFAULT_LOOKBACK_DAYS = 30;
 
@@ -12,8 +15,19 @@ export type ProducerCtrStats = {
   impressions: number;
   /** Product detail views for that producer. */
   clicks: number;
+  /**
+   * Distinct visitors (coalesce visitor_id, session_id) on product_viewed.
+   * Used as PDP-ranking tie-break after clicks.
+   */
+  uniqueVisitors: number;
   /** Clicks / impressions. 0 when the producer has no list impressions. */
   ctr: number;
+};
+
+/** Per-id PDP ranking inputs shared by producers and grapes. */
+export type PdpViewStats = {
+  clicks: number;
+  uniqueVisitors: number;
 };
 
 export function computeProducerCtr(clicks: number, impressions: number): number {
@@ -21,22 +35,32 @@ export function computeProducerCtr(clicks: number, impressions: number): number 
   return clicks / impressions;
 }
 
+function isLikelyBotMetadata(metadata: Record<string, unknown>): boolean {
+  return metadata.likely_bot === true || metadata.likely_bot === "true";
+}
+
 /**
  * Pure JS aggregation (same rules as analytics_producer_ctr_aggregates).
  * Kept for unit tests / parity checks against the SQL RPC.
+ * Skips events tagged likely_bot.
  */
 export function aggregateProducerCtr(
   events: Array<{
     event_type: string;
     event_metadata: unknown;
+    visitor_id?: string | null;
+    session_id?: string | null;
   }>,
 ): Map<string, ProducerCtrStats> {
-  const rows = new Map<string, { impressions: number; clicks: number }>();
+  const rows = new Map<
+    string,
+    { impressions: number; clicks: number; visitorKeys: Set<string> }
+  >();
 
   const ensure = (producerId: string) => {
     let row = rows.get(producerId);
     if (!row) {
-      row = { impressions: 0, clicks: 0 };
+      row = { impressions: 0, clicks: 0, visitorKeys: new Set() };
       rows.set(producerId, row);
     }
     return row;
@@ -47,11 +71,18 @@ export function aggregateProducerCtr(
       event.event_metadata && typeof event.event_metadata === "object"
         ? (event.event_metadata as Record<string, unknown>)
         : {};
+    if (isLikelyBotMetadata(md)) continue;
 
     if (event.event_type === "product_viewed") {
       const producerId = md.producerId;
       if (typeof producerId === "string" && producerId.trim()) {
-        ensure(producerId.trim()).clicks += 1;
+        const row = ensure(producerId.trim());
+        row.clicks += 1;
+        const visitorKey =
+          (typeof event.visitor_id === "string" && event.visitor_id.trim()) ||
+          (typeof event.session_id === "string" && event.session_id.trim()) ||
+          "";
+        if (visitorKey) row.visitorKeys.add(visitorKey);
       }
       continue;
     }
@@ -71,6 +102,7 @@ export function aggregateProducerCtr(
     stats.set(producerId, {
       impressions: row.impressions,
       clicks: row.clicks,
+      uniqueVisitors: row.visitorKeys.size,
       ctr: computeProducerCtr(row.clicks, row.impressions),
     });
   }
@@ -93,9 +125,11 @@ function normalizeProducerCtrRecord(
     const row = value as Record<string, unknown>;
     const impressions = Number(row.impressions) || 0;
     const clicks = Number(row.clicks) || 0;
+    const uniqueVisitors = Number(row.uniqueVisitors) || 0;
     out[id] = {
       impressions,
       clicks,
+      uniqueVisitors,
       ctr: computeProducerCtr(clicks, impressions),
     };
   }
@@ -103,8 +137,38 @@ function normalizeProducerCtrRecord(
 }
 
 /**
+ * Rank by PDP views (clicks) desc, then unique visitors, then Swedish title.
+ * Items with no stats sort last by title. Callers pass pre-filtered lists.
+ */
+export function rankByPdpViews<T extends { id: string; title: string }>(
+  items: T[],
+  viewsById: Map<string, PdpViewStats>,
+  limit = POPULAR_MENU_LIMIT,
+): T[] {
+  return [...items]
+    .sort((a, b) => {
+      const statsA = viewsById.get(a.id);
+      const statsB = viewsById.get(b.id);
+      const hasA = Boolean(statsA);
+      const hasB = Boolean(statsB);
+      if (hasA !== hasB) return hasA ? -1 : 1;
+
+      const clicksA = statsA?.clicks ?? 0;
+      const clicksB = statsB?.clicks ?? 0;
+      if (clicksB !== clicksA) return clicksB - clicksA;
+
+      const uniqueA = statsA?.uniqueVisitors ?? 0;
+      const uniqueB = statsB?.uniqueVisitors ?? 0;
+      if (uniqueB !== uniqueA) return uniqueB - uniqueA;
+
+      return a.title.localeCompare(b.title, "sv");
+    })
+    .slice(0, limit);
+}
+
+/**
  * Highest CTR first. Ties break on clicks, then impressions, then title.
- * Producers with no list impressions stay at CTR 0 and sort after anyone with data.
+ * Kept for legacy callers / tests; menu ranking uses {@link rankByPdpViews}.
  */
 export function pickTopCollectionsByCtr<
   T extends { id: string; handle: string; title: string },
@@ -144,7 +208,7 @@ const PRODUCER_CTR_TIMEOUT_MS = 8_000;
  * Fail-soft on RPC errors and on a hung request. Aborting the socket lets the
  * cache callback settle, so SSG does not wait out a statement that never
  * returns. Popular-producer order then falls back to title sort.
- * Snapshot RPC (migration 318) keeps the happy path a cheap jsonb read.
+ * Snapshot RPC (migration 318+) keeps the happy path a cheap jsonb read.
  */
 async function loadProducerCtrRecord(): Promise<Record<string, ProducerCtrStats>> {
   const controller = new AbortController();
@@ -173,7 +237,7 @@ async function loadProducerCtrRecord(): Promise<Record<string, ProducerCtrStats>
 
 const getCachedProducerCtrRecord = unstable_cache(
   loadProducerCtrRecord,
-  ["producer-ctr-30d-rpc"],
+  ["producer-ctr-30d-rpc-nobot"],
   { revalidate: 3600 },
 );
 
@@ -201,7 +265,17 @@ export const getProducerCtrById = cache(
 
 export async function pickPopularProducerCollections<
   T extends { id: string; handle: string; title: string },
->(collections: T[], limit = POPULAR_PRODUCER_LIMIT): Promise<T[]> {
+>(collections: T[], limit = POPULAR_MENU_LIMIT): Promise<T[]> {
+  const producers = collections.filter(
+    (collection) => collection.handle !== "wine-boxes",
+  );
   const stats = await getProducerCtrById();
-  return pickTopCollectionsByCtr(collections, stats, limit);
+  const viewsById = new Map<string, PdpViewStats>();
+  for (const [id, row] of stats) {
+    viewsById.set(id, {
+      clicks: row.clicks,
+      uniqueVisitors: row.uniqueVisitors,
+    });
+  }
+  return rankByPdpViews(producers, viewsById, limit);
 }

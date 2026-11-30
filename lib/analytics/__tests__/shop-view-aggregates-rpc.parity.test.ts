@@ -125,13 +125,19 @@ describe.skipIf(!isTestDb || !serviceKey)(
 
       const rpc = data as Record<
         string,
-        { impressions: number; clicks: number; ctr: number }
+        {
+          impressions: number;
+          clicks: number;
+          uniqueVisitors: number;
+          ctr: number;
+        }
       >;
 
       for (const id of [producerA, producerB]) {
         const expected = js.get(id)!;
         expect(rpc[id]?.impressions).toBe(expected.impressions);
         expect(rpc[id]?.clicks).toBe(expected.clicks);
+        expect(rpc[id]?.uniqueVisitors).toBe(expected.uniqueVisitors);
         expect(rpc[id]?.ctr).toBeCloseTo(expected.ctr, 10);
       }
     });
@@ -145,13 +151,19 @@ describe.skipIf(!isTestDb || !serviceKey)(
 
       const rpc = data as Record<
         string,
-        { plpViews: number; pdpViews: number; conversionRate: number }
+        {
+          plpViews: number;
+          pdpViews: number;
+          uniqueVisitors: number;
+          conversionRate: number;
+        }
       >;
 
       for (const id of [wine1, wine2]) {
         const expected = js.get(id)!;
         expect(rpc[id]?.plpViews).toBe(expected.plpViews);
         expect(rpc[id]?.pdpViews).toBe(expected.pdpViews);
+        expect(rpc[id]?.uniqueVisitors).toBe(expected.uniqueVisitors);
         expect(rpc[id]?.conversionRate).toBeCloseTo(expected.conversionRate, 10);
       }
     });

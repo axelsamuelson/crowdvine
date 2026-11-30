@@ -1,4 +1,9 @@
 import type { AppLocale } from "@/lib/i18n/locale";
+import { pickPopularGrapes } from "@/lib/analytics/grape-pdp-rank";
+import {
+  getCachedProductViewStatsByWineId,
+  productViewStatsFromRecord,
+} from "@/lib/analytics/product-view-stats";
 import {
   countWinesForFilter,
   getShopMenuCatalog,
@@ -11,6 +16,7 @@ import {
   isThinDynamicGrapeCategory,
 } from "@/lib/seo/noindex-robots";
 import { indexableRegionLinksFromCounts } from "@/lib/shop/indexable-region-links";
+import { getCategoryUrlForGrape } from "@/lib/wine-categories";
 import { getWineCategoryEn, getWineCategorySv } from "@/lib/wine-categories";
 import {
   WINE_REGIONS,
@@ -67,22 +73,16 @@ const COLOUR_SLUGS = {
   ],
 } as const;
 
-const GRAPE_SLUGS = {
-  sv: [
-    { slug: "carignan-naturvin", label: "Carignan" },
-    { slug: "grenache", label: "Grenache" },
-    { slug: "syrah", label: "Syrah" },
-    { slug: "cinsault", label: "Cinsault" },
-    { slug: "grenache-blanc", label: "Grenache Blanc" },
-  ],
-  en: [
-    { slug: "carignan-natural-wine", label: "Carignan" },
-    { slug: "grenache", label: "Grenache" },
-    { slug: "syrah", label: "Syrah" },
-    { slug: "cinsault", label: "Cinsault" },
-    { slug: "grenache-blanc", label: "Grenache Blanc" },
-  ],
-} as const;
+/** Fallback grape labels when PDP stats / catalog wines are unavailable. */
+const FALLBACK_GRAPE_NAMES = [
+  "Grenache",
+  "Carignan",
+  "Cinsault",
+  "Syrah",
+  "Gamay",
+  "Grenache Blanc",
+  "Roussanne",
+] as const;
 
 const EXPLORE_BOX = {
   sv: { href: PRODUCER_BOXES_PATH.sv, label: "Naturvinslåda" },
@@ -110,12 +110,18 @@ function categoryIsListed(
   locale: AppLocale,
   slug: string,
   catalog: ShopMenuCatalog | null,
+  options?: { allowThinDynamicGrape?: boolean },
 ): boolean {
   if (isNoindexCategorySlug(slug, locale)) return false;
   const category =
     locale === "sv" ? getWineCategorySv(slug) : getWineCategoryEn(slug);
   if (!category) return false;
-  if (isThinDynamicGrapeCategory(category)) return false;
+  if (
+    !options?.allowThinDynamicGrape &&
+    isThinDynamicGrapeCategory(category)
+  ) {
+    return false;
+  }
   if (!catalog) return true;
   return countWinesForFilter(catalog.wines, category.filter) > 0;
 }
@@ -155,13 +161,42 @@ function regionLinks(
   return rankMegaMenuRegions(ranked);
 }
 
+function grapeHasSellableWine(
+  grapeName: string,
+  catalog: ShopMenuCatalog | null,
+): boolean {
+  if (!catalog) return true;
+  return catalog.wines.some(
+    (wine) =>
+      wine.available_for_sale !== false &&
+      countWinesForFilter([wine], { filterGrape: grapeName }) > 0,
+  );
+}
+
+/** Build grape mega-menu links from ranked grape names. */
+export function grapeLinksFromNames(
+  locale: AppLocale,
+  grapeNames: readonly string[],
+  catalog: ShopMenuCatalog | null,
+): MegaMenuLink[] {
+  return grapeNames
+    .filter((name) => grapeHasSellableWine(name, catalog))
+    .map((name) => ({
+      href: getCategoryUrlForGrape(name, locale),
+      label: name,
+    }));
+}
+
 export function columnsFromCatalog(
   locale: AppLocale,
   catalog: ShopMenuCatalog | null,
+  options?: { grapeLinks?: MegaMenuLink[] },
 ): MegaMenuColumn[] {
   const shopLive = catalog ? catalog.shopLive : true;
   const colour = listedLinks(locale, COLOUR_SLUGS[locale], catalog);
-  const grapes = listedLinks(locale, GRAPE_SLUGS[locale], catalog);
+  const grapes =
+    options?.grapeLinks ??
+    grapeLinksFromNames(locale, FALLBACK_GRAPE_NAMES, catalog);
   const regions = regionLinks(locale, catalog);
   const boxesLive = catalog ? catalog.boxesLive : true;
 
@@ -185,14 +220,44 @@ export function columnsFromCatalog(
   return columns.filter((column) => column.links.length > 0);
 }
 
+async function loadPopularGrapeNames(
+  catalog: ShopMenuCatalog | null,
+): Promise<string[]> {
+  if (!catalog?.wines.length) {
+    return [...FALLBACK_GRAPE_NAMES];
+  }
+  try {
+    const record = await getCachedProductViewStatsByWineId();
+    const views = productViewStatsFromRecord(record);
+    const ranked = pickPopularGrapes(
+      catalog.wines.map((wine) => ({
+        id: wine.id,
+        grape_varieties: wine.grape_varieties,
+        available_for_sale: wine.available_for_sale,
+      })),
+      views,
+    );
+    if (ranked.length === 0) return [...FALLBACK_GRAPE_NAMES];
+    return ranked.map((grape) => grape.title);
+  } catch (error) {
+    console.error("[shop-mega] grape rank", error);
+    return [...FALLBACK_GRAPE_NAMES];
+  }
+}
+
 /** Header mega menu. Empty or noindex categories are omitted. */
 export async function getShopMegaMenu(): Promise<{
   sv: MegaMenuColumn[];
   en: MegaMenuColumn[];
 }> {
   const catalog = await getShopMenuCatalog();
+  const grapeNames = await loadPopularGrapeNames(catalog);
   return {
-    sv: columnsFromCatalog("sv", catalog),
-    en: columnsFromCatalog("en", catalog),
+    sv: columnsFromCatalog("sv", catalog, {
+      grapeLinks: grapeLinksFromNames("sv", grapeNames, catalog),
+    }),
+    en: columnsFromCatalog("en", catalog, {
+      grapeLinks: grapeLinksFromNames("en", grapeNames, catalog),
+    }),
   };
 }

@@ -7,6 +7,7 @@ import {
 import {
   NEW_WINES_LISTING_PATH,
   columnsFromCatalog,
+  grapeLinksFromNames,
   rankMegaMenuRegions,
 } from "@/lib/nav/shop-mega-menu";
 import { countWinesForFilter } from "@/lib/nav/shop-menu-catalog";
@@ -73,20 +74,58 @@ describe("shop mega menu", () => {
   it("drops an empty colour and keeps a grape that the catalog lists", () => {
     const red = getWineCategorySv("rott-naturvin");
     const white = getWineCategorySv("vitt-naturvin");
-    expect(red && countWinesForFilter([{ color: "Red", grape_varieties: "Carignan", tags: [], region: "Languedoc" }], red.filter)).toBe(1);
-    expect(white && countWinesForFilter([{ color: "Red", grape_varieties: "Carignan", tags: [], region: "Languedoc" }], white.filter)).toBe(0);
+    expect(
+      red &&
+        countWinesForFilter(
+          [
+            {
+              id: "1",
+              color: "Red",
+              grape_varieties: "Carignan",
+              tags: [],
+              region: "Languedoc",
+              available_for_sale: true,
+            },
+          ],
+          red.filter,
+        ),
+    ).toBe(1);
+    expect(
+      white &&
+        countWinesForFilter(
+          [
+            {
+              id: "1",
+              color: "Red",
+              grape_varieties: "Carignan",
+              tags: [],
+              region: "Languedoc",
+              available_for_sale: true,
+            },
+          ],
+          white.filter,
+        ),
+    ).toBe(0);
 
-    const columns = columnsFromCatalog("sv", {
+    const catalog = {
       shopLive: true,
       boxesLive: false,
       regionCounts: { Languedoc: 4 },
       wines: [
         {
+          id: "1",
           color: "Red",
           grape_varieties: "Grenache, Grenache Blanc",
           tags: ["sparkling"],
           region: "Languedoc",
+          available_for_sale: true,
         },
+      ],
+    };
+    const columns = columnsFromCatalog("sv", catalog, {
+      grapeLinks: [
+        { href: "/vin/grenache", label: "Grenache" },
+        { href: "/vin/grenache-blanc", label: "Grenache Blanc" },
       ],
     });
     const hrefs = columns.flatMap((column) => column.links.map((link) => link.href));
@@ -101,23 +140,53 @@ describe("shop mega menu", () => {
   });
 
   it("does not treat Grenache Blanc as Grenache in the mega menu", () => {
-    const columns = columnsFromCatalog("sv", {
-      shopLive: true,
-      boxesLive: false,
-      regionCounts: { Languedoc: 1 },
-      wines: [
-        {
-          color: "White",
-          grape_varieties: "Grenache Blanc",
-          tags: [],
-          region: "Languedoc",
-        },
-      ],
-    });
+    const columns = columnsFromCatalog(
+      "sv",
+      {
+        shopLive: true,
+        boxesLive: false,
+        regionCounts: { Languedoc: 1 },
+        wines: [
+          {
+            id: "1",
+            color: "White",
+            grape_varieties: "Grenache Blanc",
+            tags: [],
+            region: "Languedoc",
+            available_for_sale: true,
+          },
+        ],
+      },
+      {
+        grapeLinks: [{ href: "/vin/grenache-blanc", label: "Grenache Blanc" }],
+      },
+    );
     const hrefs = columns.flatMap((column) =>
       column.links.map((link) => link.href),
     );
     expect(hrefs).toContain("/vin/grenache-blanc");
     expect(hrefs).not.toContain("/vin/grenache");
+  });
+
+  it("links Carignan via the static natural-wine slug when ranked", () => {
+    const links = grapeLinksFromNames("sv", ["Carignan", "Gamay"], {
+      shopLive: true,
+      boxesLive: false,
+      regionCounts: {},
+      wines: [
+        {
+          id: "1",
+          color: "Red",
+          grape_varieties: "Carignan, Gamay",
+          tags: [],
+          region: "Languedoc",
+          available_for_sale: true,
+        },
+      ],
+    });
+    expect(links).toEqual([
+      { href: "/vin/carignan-naturvin", label: "Carignan" },
+      { href: "/vin/gamay", label: "Gamay" },
+    ]);
   });
 });
