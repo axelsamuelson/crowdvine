@@ -1,6 +1,7 @@
 {
   "shopping": {
     "shoppingIn": "Shopping in",
+    "country": "Country",
     "currency": "Currency",
     "language": "Language",
     "english": "English",

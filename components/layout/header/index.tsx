@@ -232,11 +232,7 @@ export function Header({
         ) : null}
         <CartModalDynamic />
       </nav>
-      {!isDirtywineSite ? (
-        <div className="col-span-3 flex w-full basis-full flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-2 md:hidden">
-          <HeaderShoppingContext className="w-full justify-between" />
-        </div>
-      ) : null}
+      {/* PACT ship-to / language picker lives in the mobile drawer (Del B), not a second header row. */}
     </header>
   );
 }

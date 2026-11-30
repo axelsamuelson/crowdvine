@@ -1,6 +1,7 @@
 {
   "shopping": {
     "shoppingIn": "Handlar i",
+    "country": "Land",
     "currency": "Valuta",
     "language": "Språk",
     "english": "Engelska",

@@ -18,6 +18,7 @@ import { useLocalizedPaths } from "@/lib/hooks/use-localized-paths";
 import type { MegaMenuColumn } from "@/lib/nav/shop-mega-menu";
 import type { ShopNavLink } from "@/lib/nav/shop-submenu";
 import { ShopMegaColumns } from "./shop-mega-panel";
+import { HeaderShoppingContext } from "@/components/market/header-shopping-context";
 import { cn } from "@/lib/utils";
 
 /** Same 1px black rule as mega / mobile level-2 (no light-gray zebra remnant). */
@@ -454,10 +455,14 @@ export function MobileMenu({
           <div
             ref={footerRef}
             className={cn(
-              "absolute inset-x-0 bottom-0 z-20 border-t bg-background px-4 pt-6 pb-4",
+              "absolute inset-x-0 bottom-0 z-20 border-t bg-background px-4 pt-4 pb-4",
               PACT_RULE,
             )}
           >
+            {/* Del B: land/valuta/språk picker moves out of the header into the drawer. */}
+            <div className="mb-4" data-testid="mobile-menu-shopping-context">
+              <HeaderShoppingContext className="w-full" placement="drawer" />
+            </div>
             <div className="mb-4">
               <p className="text-[14px] font-normal leading-tight text-[#737373]">
                 {t("home.tagline")}
