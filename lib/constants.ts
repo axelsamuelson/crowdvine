@@ -31,7 +31,8 @@ export const isDevelopment = process.env.NODE_ENV === "development";
 export const COLOR_MAP: Record<string, string> = {
   // Wine-inspired colors
   red: "#CE0000", // Classic wine red
-  rose: "#D4A5A5", // Rosé wine color
+  // Light salmon rosé (Buvez'en bottle tone); must stay above any later map keys.
+  rose: "#F3B9A8",
   "light-red": "#A05252", // Lighter wine red
   "dark-red": "#4A1A1F", // Dark burgundy
 
@@ -88,7 +89,7 @@ export const COLOR_MAP: Record<string, string> = {
   indigo: "#6366F1",
   violet: "#8B5CF6",
   lime: "#84CC16",
-  rose: "#F43F5E",
+  // Do not redefine `rose` here — shop colour chips use the wine rose above.
   fuchsia: "#D946EF",
   slate: "#64748B",
   neutral: "#737373",

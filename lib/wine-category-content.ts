@@ -466,15 +466,12 @@ export const WINE_CATEGORY_CONTENT_OVERRIDES: Record<
   },
   "rose-natural-wine": {
     en: {
+      h1: "Rosé natural wine",
       title: "Rosé Natural Wine Online | PACT Wines",
       metaDescription:
         "Buy rosé natural wine online. Grenache, Cinsault and Syrah — home delivery. Buy online and the wine is delivered to your door when the pallet closes.",
       description:
-        "Rosé natural wine is made with low intervention: organically grown grapes, spontaneous fermentation with the grapes' own yeast and little or no added sulphur. Here you will find rosé natural wine from small producers in France, many from Languedoc, on grapes such as Grenache, Cinsault and Syrah. Many are unfiltered and can be lightly cloudy — that is not a fault. We deliver across Sweden, on a shared pallet or directly home.",
-      descriptionLink: {
-        label: "What is natural wine?",
-        href: "/guides/what-is-natural-wine",
-      },
+        "Rosé natural wine is made with low intervention: organically grown grapes, spontaneous fermentation with the grapes' own yeast and little or no added sulphur. Here you will find rosé natural wine from small producers in France, many from Languedoc, on grapes such as Grenache, Cinsault and Syrah. Many are unfiltered and can be lightly cloudy — that is not a fault. We deliver across Sweden, on a shared pallet or directly home. Read more in [What is natural wine?](/guides/what-is-natural-wine)",
       contentHeading: "About rosé natural wine",
       longDescription:
         "Rosé natural wine is often the most approachable expression of natural wine: fresh, juicy and made to be drunk chilled. Without added sulphur and without filtration, the pale grapes keep fruit and acidity — often with a drinkability that conventional rosé lacks. Many bottles are vinified with short skin contact or pressed directly, so the colour stays pale pink to salmon and tannins stay low.\n\nIn Languedoc, rosé natural wine is made mainly from Grenache, Cinsault and Syrah — sometimes with Mourvèdre. Styles range from light, thirst-quenching cuvées to more structured bottles with minerality from altitude and schist. What they share: organic or biodynamic farming, wild fermentation and few or no additives.\n\nEach product page shows the producer, region, grapes and how the wine is farmed. ",

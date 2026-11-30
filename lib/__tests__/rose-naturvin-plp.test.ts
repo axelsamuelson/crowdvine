@@ -24,8 +24,13 @@ import {
   GENERATED_WINE_CATEGORIES_SV,
   LEGACY_SHOP_REDIRECT_SLUGS,
 } from "@/lib/wine-shop-filter-categories";
+import { COLOR_MAP } from "@/lib/constants";
 
 describe("rosé colour PLP", () => {
+  it("uses a light salmon rose chip colour, not saturated raspberry", () => {
+    expect(COLOR_MAP.rose).toBe("#F3B9A8");
+  });
+
   it("generates rose-naturvin / rose-natural-wine as primary natural hubs", () => {
     const sv = findShopFilterCategory(
       "sv",
@@ -76,13 +81,13 @@ describe("rosé colour PLP", () => {
       "[Vad är naturvin?](/guider/vad-ar-naturvin)",
     );
     expect(sv.description).not.toMatch(/bara Stockholm|bara i Stockholm/i);
+    expect(en.h1).toBe("Rosé natural wine");
     expect(en.title).toBe("Rosé Natural Wine Online | PACT Wines");
     expect(en.metaDescription).toContain("Buy rosé natural wine online");
-    expect(en.description).not.toMatch(/\]\(/);
-    expect(en.descriptionLink).toEqual({
-      label: "What is natural wine?",
-      href: "/guides/what-is-natural-wine",
-    });
+    expect(en.description).toContain(
+      "[What is natural wine?](/guides/what-is-natural-wine)",
+    );
+    expect(en.descriptionLink).toBeUndefined();
 
     expect(sv.title.length).toBeGreaterThan(20);
     expect(sv.metaDescription!.length).toBeGreaterThan(60);
