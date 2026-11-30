@@ -170,8 +170,8 @@ describe("exit-feedback helpers", () => {
   });
 
   it("3) soft dismiss lasts at least 30 days via localStorage timestamp", () => {
-    // Anchor to Date.now() so the calendar date cannot expire the window
-    // before shouldSuppressExitFeedbackUi reads localStorage.
+    // Relative to Date.now() — a fixed calendar date expires and flakes once
+    // EXIT_FEEDBACK_DISMISS_DAYS elapses (broke 2026-11-30 for 2026-10-31).
     const now = Date.now();
     markExitFeedbackDismissed(now, EXIT_FEEDBACK_DISMISS_DAYS);
     const until = localStorage.getItem(EXIT_FEEDBACK_DISMISS_UNTIL_KEY);
