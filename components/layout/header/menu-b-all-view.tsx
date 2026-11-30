@@ -7,6 +7,11 @@ import type {
   MenuProducerEntry,
 } from "@/lib/nav/menu-b-types";
 import { grapeHref } from "@/lib/nav/menu-b-types";
+import {
+  buildColumnMajorCells,
+  groupByLetter,
+  type MenuBLayoutSource,
+} from "@/lib/nav/menu-b-column-layout";
 import { cn } from "@/lib/utils";
 import type { AppLocale } from "@/lib/i18n/locale";
 
@@ -16,6 +21,16 @@ const RULE = "border-[#0A0A0A]";
 const SEARCH_INPUT =
   "min-w-0 flex-1 bg-transparent outline-none [&::-webkit-search-cancel-button]:hidden";
 
+/** Prototype `.dp` / megapanel `.col a`: black fill on hover only (not a “selected” state). */
+const DESKTOP_ROW =
+  "group flex h-12 min-w-0 flex-col justify-center gap-0.5 border-b px-4 hover:bg-[#0A0A0A] hover:text-[#f0f0f0] focus-visible:bg-[#0A0A0A] focus-visible:text-[#f0f0f0] focus-visible:outline-none";
+
+const DESKTOP_CELL =
+  "box-border h-12 min-w-0 border-b border-[#0A0A0A]";
+
+const DESKTOP_LETTER =
+  "flex items-end px-4 pb-2 text-base font-semibold leading-none";
+
 function wineCountLabel(
   count: number,
   locale: AppLocale,
@@ -23,6 +38,24 @@ function wineCountLabel(
 ): string {
   if (count === 1) return t("nav.wineCountOne");
   return t("nav.wineCountMany", { count });
+}
+
+function sourcesFromGroups(
+  groups: { letter: string; items: { key: string }[] }[],
+  idPrefix: string,
+): MenuBLayoutSource[] {
+  const sources: MenuBLayoutSource[] = [];
+  for (const g of groups) {
+    sources.push({
+      kind: "letter",
+      letter: g.letter,
+      id: `${idPrefix}${g.letter}`,
+    });
+    for (const item of g.items) {
+      sources.push({ kind: "row", letter: g.letter, key: item.key });
+    }
+  }
+  return sources;
 }
 
 export function MenuBProducersAllView({
@@ -58,7 +91,25 @@ export function MenuBProducersAllView({
     return [...set].sort((a, b) => a.localeCompare(b, "sv"));
   }, [filtered]);
 
-  // Same rule as grapes / prototype: heading count = visible filtered rows.
+  const groups = useMemo(() => groupByLetter(filtered), [filtered]);
+
+  const byId = useMemo(() => {
+    const m = new Map<string, MenuProducerEntry>();
+    for (const p of filtered) m.set(p.id, p);
+    return m;
+  }, [filtered]);
+
+  const { cells, rows } = useMemo(() => {
+    const sources = sourcesFromGroups(
+      groups.map((g) => ({
+        letter: g.letter,
+        items: g.items.map((p) => ({ key: p.id })),
+      })),
+      "menu-b-p-",
+    );
+    return buildColumnMajorCells(sources);
+  }, [groups]);
+
   const count = filtered.length;
 
   useEffect(() => {
@@ -118,25 +169,60 @@ export function MenuBProducersAllView({
               {t("nav.noProducersMatch", { query: q })}
             </p>
           ) : (
-            <div className="grid grid-cols-4">
-              {filtered.map((p) => (
-                <a
-                  key={p.id}
-                  id={`menu-b-p-${p.letter}`}
-                  href={`${shopPrefix}/${p.handle}`}
-                  className={cn(
-                    "flex h-12 min-w-0 flex-col justify-center gap-0.5 border-b px-4 hover:bg-[#0A0A0A] hover:text-[#f0f0f0]",
-                    RULE,
-                  )}
-                >
-                  <span className="truncate text-sm font-medium tracking-[-0.01em]">{p.title}</span>
-                  <span className="truncate text-xs text-[#6b6b6b] group-hover:text-[#bdbdbd]">
-                    {[p.region, wineCountLabel(p.wineCount, locale, t)]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </span>
-                </a>
-              ))}
+            <div
+              className="grid grid-cols-4 grid-flow-col"
+              style={{ gridTemplateRows: `repeat(${rows}, 48px)` }}
+              data-testid="menu-b-producers-grid"
+            >
+              {cells.map((cell, i) => {
+                if (cell.kind === "letter") {
+                  return (
+                    <h3
+                      key={`l-${cell.id}`}
+                      id={cell.id}
+                      className={cn(DESKTOP_CELL, DESKTOP_LETTER)}
+                    >
+                      {cell.letter}
+                    </h3>
+                  );
+                }
+                if (cell.kind === "continue") {
+                  return (
+                    <div
+                      key={`c-${i}-${cell.letter}`}
+                      aria-hidden
+                      className={cn(DESKTOP_CELL, DESKTOP_LETTER, "text-[#a3a3a3]")}
+                    >
+                      {cell.letter}
+                    </div>
+                  );
+                }
+                if (cell.kind === "spacer" || cell.kind === "fill") {
+                  return (
+                    <div
+                      key={`${cell.kind}-${i}`}
+                      aria-hidden
+                      className={DESKTOP_CELL}
+                    />
+                  );
+                }
+                const p = byId.get(cell.key);
+                if (!p) return null;
+                return (
+                  <a
+                    key={p.id}
+                    href={`${shopPrefix}/${p.handle}`}
+                    className={cn(DESKTOP_CELL, DESKTOP_ROW)}
+                  >
+                    <span className="truncate text-sm font-medium tracking-[-0.01em]">{p.title}</span>
+                    <span className="truncate text-xs text-[#6b6b6b] group-hover:text-[#bdbdbd] group-focus-visible:text-[#bdbdbd]">
+                      {[p.region, wineCountLabel(p.wineCount, locale, t)]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                  </a>
+                );
+              })}
             </div>
           )}
           <a
@@ -154,7 +240,7 @@ export function MenuBProducersAllView({
     );
   }
 
-  // Mobile
+  // Mobile — letter section headers (`.lh`) between groups; A–Ö index kept above.
   return (
     <div data-testid="menu-b-producers-all-mobile">
       <label className={cn("mx-4 mt-4 flex h-[46px] items-center gap-2.5 border bg-[#f7f7f7] px-3", RULE)}>
@@ -184,21 +270,33 @@ export function MenuBProducersAllView({
       {filtered.length === 0 ? (
         <p className="mx-4 mt-6 text-sm text-[#555555]">{t("nav.noProducersMatch", { query: q })}</p>
       ) : (
-        filtered.map((p) => (
-          <a
-            key={p.id}
-            id={`m-p-${p.letter}`}
-            href={`${shopPrefix}/${p.handle}`}
-            className={cn("mx-4 flex min-h-[60px] items-center justify-between gap-3.5 border-b py-2.5", RULE)}
-          >
-            <span className="flex min-w-0 flex-col gap-1">
-              <span className="text-[15px] font-semibold uppercase tracking-[0.04em]">{p.title}</span>
-              <span className="text-xs text-[#6b6b6b]">
-                {[p.region, wineCountLabel(p.wineCount, locale, t)].filter(Boolean).join(" · ")}
-              </span>
-            </span>
-            <span aria-hidden className="text-lg">→</span>
-          </a>
+        groups.map((g) => (
+          <section key={g.letter}>
+            <h3
+              id={`m-p-${g.letter}`}
+              className={cn(
+                "sticky top-0 z-[2] mx-4 border-b bg-background pb-[7px] pt-[22px] text-xl font-semibold",
+                RULE,
+              )}
+            >
+              {g.letter}
+            </h3>
+            {g.items.map((p) => (
+              <a
+                key={p.id}
+                href={`${shopPrefix}/${p.handle}`}
+                className={cn("mx-4 flex min-h-[60px] items-center justify-between gap-3.5 border-b py-2.5", RULE)}
+              >
+                <span className="flex min-w-0 flex-col gap-1">
+                  <span className="text-[15px] font-semibold uppercase tracking-[0.04em]">{p.title}</span>
+                  <span className="text-xs text-[#6b6b6b]">
+                    {[p.region, wineCountLabel(p.wineCount, locale, t)].filter(Boolean).join(" · ")}
+                  </span>
+                </span>
+                <span aria-hidden className="text-lg">→</span>
+              </a>
+            ))}
+          </section>
         ))
       )}
       <a
@@ -254,7 +352,25 @@ export function MenuBGrapesAllView({
     return [...set].sort((a, b) => a.localeCompare(b, "sv"));
   }, [filtered]);
 
-  // Same rule as prototyp desktop.js / mobil.js: hn.textContent = visible count.
+  const groups = useMemo(() => groupByLetter(filtered), [filtered]);
+
+  const byName = useMemo(() => {
+    const m = new Map<string, MenuGrapeEntry>();
+    for (const g of filtered) m.set(g.name, g);
+    return m;
+  }, [filtered]);
+
+  const { cells, rows } = useMemo(() => {
+    const sources = sourcesFromGroups(
+      groups.map((g) => ({
+        letter: g.letter,
+        items: g.items.map((grape) => ({ key: grape.name })),
+      })),
+      "menu-b-g-",
+    );
+    return buildColumnMajorCells(sources);
+  }, [groups]);
+
   const count = filtered.length;
 
   useEffect(() => {
@@ -292,6 +408,7 @@ export function MenuBGrapesAllView({
                 variant === "desktop" ? "min-w-[84px]" : "",
                 opt.id !== "" && "border-l border-[#0A0A0A]",
                 pressed ? "bg-[#0A0A0A] text-[#f0f0f0]" : "bg-[#f7f7f7] text-[#0A0A0A]",
+                !pressed && "hover:underline hover:underline-offset-[3px]",
               )}
             >
               {pressed ? <span aria-hidden>✓</span> : null}
@@ -348,23 +465,58 @@ export function MenuBGrapesAllView({
           {filtered.length === 0 ? (
             <p className="px-4 py-6 text-sm text-[#555555]">{t("nav.noGrapesMatch", { query: q })}</p>
           ) : (
-            <div className="grid grid-cols-4">
-              {filtered.map((g) => (
-                <a
-                  key={g.name}
-                  id={`menu-b-g-${g.letter}`}
-                  href={grapeHref(g, locale)}
-                  className={cn(
-                    "flex h-12 min-w-0 flex-col justify-center gap-0.5 border-b px-4 hover:bg-[#0A0A0A] hover:text-[#f0f0f0]",
-                    RULE,
-                  )}
-                >
-                  <span className="truncate text-sm font-medium tracking-[-0.01em]">{g.name}</span>
-                  <span className="truncate text-xs text-[#6b6b6b]">
-                    {wineCountLabel(g.wineCount, locale, t)}
-                  </span>
-                </a>
-              ))}
+            <div
+              className="grid grid-cols-4 grid-flow-col"
+              style={{ gridTemplateRows: `repeat(${rows}, 48px)` }}
+              data-testid="menu-b-grapes-grid"
+            >
+              {cells.map((cell, i) => {
+                if (cell.kind === "letter") {
+                  return (
+                    <h3
+                      key={`l-${cell.id}`}
+                      id={cell.id}
+                      className={cn(DESKTOP_CELL, DESKTOP_LETTER)}
+                    >
+                      {cell.letter}
+                    </h3>
+                  );
+                }
+                if (cell.kind === "continue") {
+                  return (
+                    <div
+                      key={`c-${i}-${cell.letter}`}
+                      aria-hidden
+                      className={cn(DESKTOP_CELL, DESKTOP_LETTER, "text-[#a3a3a3]")}
+                    >
+                      {cell.letter}
+                    </div>
+                  );
+                }
+                if (cell.kind === "spacer" || cell.kind === "fill") {
+                  return (
+                    <div
+                      key={`${cell.kind}-${i}`}
+                      aria-hidden
+                      className={DESKTOP_CELL}
+                    />
+                  );
+                }
+                const g = byName.get(cell.key);
+                if (!g) return null;
+                return (
+                  <a
+                    key={g.name}
+                    href={grapeHref(g, locale)}
+                    className={cn(DESKTOP_CELL, DESKTOP_ROW)}
+                  >
+                    <span className="truncate text-sm font-medium tracking-[-0.01em]">{g.name}</span>
+                    <span className="truncate text-xs text-[#6b6b6b] group-hover:text-[#bdbdbd] group-focus-visible:text-[#bdbdbd]">
+                      {wineCountLabel(g.wineCount, locale, t)}
+                    </span>
+                  </a>
+                );
+              })}
             </div>
           )}
           <a
@@ -412,19 +564,31 @@ export function MenuBGrapesAllView({
       {filtered.length === 0 ? (
         <p className="mx-4 mt-6 text-sm text-[#555555]">{t("nav.noGrapesMatch", { query: q })}</p>
       ) : (
-        filtered.map((g) => (
-          <a
-            key={g.name}
-            id={`m-g-${g.letter}`}
-            href={grapeHref(g, locale)}
-            className={cn("mx-4 flex min-h-[60px] items-center justify-between gap-3.5 border-b py-2.5", RULE)}
-          >
-            <span className="flex min-w-0 flex-col gap-1">
-              <span className="text-[15px] font-semibold uppercase tracking-[0.04em]">{g.name}</span>
-              <span className="text-xs text-[#6b6b6b]">{wineCountLabel(g.wineCount, locale, t)}</span>
-            </span>
-            <span aria-hidden className="text-lg">→</span>
-          </a>
+        groups.map((g) => (
+          <section key={g.letter}>
+            <h3
+              id={`m-g-${g.letter}`}
+              className={cn(
+                "sticky top-0 z-[2] mx-4 border-b bg-background pb-[7px] pt-[22px] text-xl font-semibold",
+                RULE,
+              )}
+            >
+              {g.letter}
+            </h3>
+            {g.items.map((grape) => (
+              <a
+                key={grape.name}
+                href={grapeHref(grape, locale)}
+                className={cn("mx-4 flex min-h-[60px] items-center justify-between gap-3.5 border-b py-2.5", RULE)}
+              >
+                <span className="flex min-w-0 flex-col gap-1">
+                  <span className="text-[15px] font-semibold uppercase tracking-[0.04em]">{grape.name}</span>
+                  <span className="text-xs text-[#6b6b6b]">{wineCountLabel(grape.wineCount, locale, t)}</span>
+                </span>
+                <span aria-hidden className="text-lg">→</span>
+              </a>
+            ))}
+          </section>
         ))
       )}
       <a

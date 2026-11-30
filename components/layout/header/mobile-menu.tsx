@@ -3,7 +3,6 @@
 import {
   useEffect,
   useId,
-  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -166,10 +165,8 @@ export function MobileMenu({
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const shopButtonRef = useRef<HTMLButtonElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const footerRef = useRef<HTMLDivElement>(null);
   const [shopOpen, setShopOpen] = useState(false);
   const [pactPanel, setPactPanel] = useState<PactPanel>("root");
-  const [footerHeight, setFooterHeight] = useState(0);
   const [showScrollFade, setShowScrollFade] = useState(false);
   const [ship, setShip] = useState<string | null>(null);
   const [geo, setGeo] = useState<string | null>(null);
@@ -258,17 +255,6 @@ export function MobileMenu({
     return () => document.removeEventListener("keydown", onKey);
   }, [isOpen, shopOpen, closeMobileMenu, isDirtywineSite, pactPanel]);
 
-  useLayoutEffect(() => {
-    if (!isOpen || isDirtywineSite) return;
-    const footer = footerRef.current;
-    if (!footer) return;
-    const measure = () => setFooterHeight(footer.getBoundingClientRect().height);
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(footer);
-    return () => ro.disconnect();
-  }, [isOpen, isDirtywineSite, showPortalToggle]);
-
   useEffect(() => {
     if (!isOpen || isDirtywineSite) {
       setShowScrollFade(false);
@@ -287,7 +273,7 @@ export function MobileMenu({
       el.removeEventListener("scroll", updateFade);
       window.removeEventListener("resize", updateFade);
     };
-  }, [isOpen, isDirtywineSite, footerHeight, popularCollections.length, pactPanel]);
+  }, [isOpen, isDirtywineSite, popularCollections.length, pactPanel]);
 
   const pactShell = !isDirtywineSite;
 
@@ -453,8 +439,7 @@ export function MobileMenu({
           <div className="relative min-h-0 flex-1">
             <div
               ref={scrollRef}
-              className="h-full overflow-y-auto px-4"
-              style={{ paddingBottom: Math.max(footerHeight, 1) }}
+              className="h-full overflow-y-auto px-4 pb-8"
             >
               <nav
                 className="mb-0 flex flex-col"
@@ -527,6 +512,7 @@ export function MobileMenu({
                 >
                   <span>{t("common.profile")}</span>
                 </a>
+                {/* Contact only under Profil (Axel); not in the old sticky footer. */}
                 <div className={cn("flex justify-between border-t pt-[18px] text-xs text-[#737373]", PACT_RULE)}>
                   <a href="mailto:customer@pactwines.com">customer@pactwines.com</a>
                   <a
@@ -537,10 +523,6 @@ export function MobileMenu({
                     {t("nav.instagram")}
                   </a>
                 </div>
-
-                <MobileShoppingContextRow
-                  onOpen={() => openPanel("locale")}
-                />
 
                 {(isAdmin || role === "producer") && (
                   <div className={cn("mt-6 flex flex-col border-b", PACT_RULE)}>
@@ -573,25 +555,23 @@ export function MobileMenu({
               <div
                 data-testid="mobile-menu-scroll-fade"
                 aria-hidden
-                className="pointer-events-none absolute inset-x-0 z-10 h-16 bg-gradient-to-t from-background to-transparent"
-                style={{ bottom: footerHeight }}
+                className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-16 bg-gradient-to-t from-background to-transparent"
               />
             ) : null}
           </div>
 
+          {/* Prototype `.locbar`: always visible without scroll. */}
           <div
-            ref={footerRef}
             className={cn(
-              "absolute inset-x-0 bottom-0 z-20 border-t bg-background px-4 pt-6 pb-4",
+              "shrink-0 border-t bg-background pb-[env(safe-area-inset-bottom)]",
               PACT_RULE,
             )}
+            data-testid="mobile-menu-locbar"
           >
-            <div className="mb-4">
-              <p className="text-[14px] font-normal leading-tight text-[#737373]">
-                {t("home.tagline")}
-              </p>
-            </div>
-            <SidebarLinks className="w-full gap-2" />
+            <MobileShoppingContextRow
+              className="h-[52px] border-t-0 border-b-0 px-4"
+              onOpen={() => openPanel("locale")}
+            />
           </div>
         </div>
       )}
