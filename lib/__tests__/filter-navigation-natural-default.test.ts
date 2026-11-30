@@ -36,6 +36,22 @@ describe("natural wine as shop default", () => {
         nextColorUi: "Orange",
       }),
     ).toBe("/wine/orange-natural-wine");
+
+    expect(
+      resolveShopFilterNavigationUrl({
+        locale: "sv",
+        currentPath: "/vin",
+        nextColorUi: "Rose",
+      }),
+    ).toBe("/vin/rose-naturvin");
+
+    expect(
+      resolveShopFilterNavigationUrl({
+        locale: "en",
+        currentPath: "/wine",
+        nextColorUi: "Rose",
+      }),
+    ).toBe("/wine/rose-natural-wine");
   });
 
   it("keeps organic/biodynamic as real filters on color pages", () => {
@@ -128,7 +144,7 @@ describe("natural wine as shop default", () => {
     expect(getWineCategorySv("naturvin")?.slug).toBe("naturvin");
   });
 
-  it("shows PDP color links for Red/White/Orange regardless of farming", () => {
+  it("shows PDP color links for Red/White/Orange/Rose regardless of farming", () => {
     expect(
       resolveNaturalWineColorCategoryLink("en", {
         color: "Red",
@@ -142,6 +158,20 @@ describe("natural wine as shop default", () => {
         farming: "biodynamic_certified",
       })?.href,
     ).toBe("/vin/orange-naturvin");
+
+    expect(
+      resolveNaturalWineColorCategoryLink("en", {
+        color: "Rose",
+        farming: "natural",
+      })?.href,
+    ).toBe("/wine/rose-natural-wine");
+
+    expect(
+      resolveNaturalWineColorCategoryLink("sv", {
+        color: "Rose",
+        farming: "organic_certified",
+      })?.href,
+    ).toBe("/vin/rose-naturvin");
 
     expect(
       resolveNaturalWineColorCategoryLink("en", {

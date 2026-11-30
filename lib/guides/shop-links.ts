@@ -43,7 +43,7 @@ export function sentenceCaseAnchor(anchor: string): string {
 /**
  * Shop paths that must not appear as guide → shop targets (noindex / thin /
  * wrong-locale slugs). Includes explicit paths plus pet-nat / sparkling /
- * rose / glouglou / georgia category slugs.
+ * glouglou / georgia category slugs. Rosé colour hubs are indexable PLPs.
  */
 export const GUIDE_SHOP_LINK_NOINDEX_TARGETS = [
   "/vin/naturvin-champagne",
@@ -61,8 +61,6 @@ const NOINDEX_SLUG_FRAGMENTS = [
   "petnat",
   "sparkling",
   "mousserande",
-  "rose",
-  "rosé",
   "glouglou",
   "glou-glou",
   "georgia",
