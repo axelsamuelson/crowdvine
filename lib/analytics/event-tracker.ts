@@ -78,6 +78,10 @@ export type EventType =
   | "sticky_atc_shown"
   | "sticky_atc_clicked"
   | "six_pack_rule_viewed"
+  | "pdp_reco_click"
+  | "pdp_delivery_info_click"
+  | "pdp_boxes_howto_click"
+  | "pdp_price_click"
   | "why_modal_opened"
   // Welcome modal (post-login)
   | "welcome_shown"

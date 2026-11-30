@@ -151,6 +151,70 @@ describe("validateFirstPartyEventPayload", () => {
       expect(result.event.event_metadata).not.toHaveProperty("name");
     }
   });
+
+  it("accepts PDP click measurement events (no PII)", () => {
+    const cases = [
+      {
+        event_type: "pdp_reco_click" as const,
+        event_category: "navigation" as const,
+        event_metadata: {
+          section: "more_from_producer",
+          clicked_product_id: "w1",
+          position: 0,
+          source_product_id: "w0",
+          email: "strip@example.com",
+        },
+        expected: {
+          section: "more_from_producer",
+          clicked_product_id: "w1",
+          position: 0,
+          source_product_id: "w0",
+        },
+      },
+      {
+        event_type: "pdp_delivery_info_click" as const,
+        event_category: "engagement" as const,
+        event_metadata: {
+          element: "case_mixed",
+          source_product_id: "w0",
+          name: "PII",
+        },
+        expected: { element: "case_mixed", source_product_id: "w0" },
+      },
+      {
+        event_type: "pdp_boxes_howto_click" as const,
+        event_category: "engagement" as const,
+        event_metadata: {
+          element: "boxes_howto",
+          source_product_id: "w0",
+        },
+        expected: { element: "boxes_howto", source_product_id: "w0" },
+      },
+      {
+        event_type: "pdp_price_click" as const,
+        event_category: "engagement" as const,
+        event_metadata: {
+          element: "price_info_icon",
+          source_product_id: "w0",
+        },
+        expected: { element: "price_info_icon", source_product_id: "w0" },
+      },
+    ];
+
+    for (const c of cases) {
+      const result = validateFirstPartyEventPayload({
+        ...base,
+        event_type: c.event_type,
+        event_category: c.event_category,
+        event_metadata: c.event_metadata,
+      });
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.event.event_metadata).toEqual(c.expected);
+      expect(result.event.event_metadata).not.toHaveProperty("email");
+      expect(result.event.event_metadata).not.toHaveProperty("name");
+    }
+  });
 });
 
 describe("withServerSiteMetadata", () => {

@@ -2,6 +2,7 @@
 
 import { ProductPriceDisplay } from "@/app/product/[handle]/components/product-price-display";
 import { PriceViewTracker } from "@/components/analytics/price-view-tracker";
+import { trackPdpPriceClick } from "@/lib/analytics/pdp-click-events";
 import { getProductListPriceSek } from "@/lib/price-breakdown";
 import type { Product } from "@/lib/shopify/types";
 
@@ -23,11 +24,20 @@ export function ProductHeroPrice({ product, className }: ProductHeroPriceProps) 
       }
       currency={product.priceRange.minVariantPrice.currencyCode}
     >
-      <ProductPriceDisplay
-        product={product}
-        className={className}
-        showMembershipBadge={false}
-      />
+      <span
+        onClick={() =>
+          trackPdpPriceClick({
+            element: "price",
+            sourceProductId: product.id,
+          })
+        }
+      >
+        <ProductPriceDisplay
+          product={product}
+          className={className}
+          showMembershipBadge={false}
+        />
+      </span>
     </PriceViewTracker>
   );
 }

@@ -67,6 +67,8 @@ type Props = {
   emptyMessage: string;
   /** When true, skip color group headers entirely (e.g. short sibling lists). */
   hideColorGroups?: boolean;
+  /** Fired on row link click (does not prevent navigation). */
+  onWineClick?: (wine: ProducerWineListItem, position: number) => void;
 };
 
 function colorGroupKey(color: string | null | undefined): ColorGroupKey {
@@ -113,13 +115,17 @@ function formatWineListPrice(priceSek: number, locale: AppLocale): string {
 function WineRows({
   wines,
   locale,
+  onWineClick,
+  positionOffset = 0,
 }: {
   wines: ProducerWineListItem[];
   locale: AppLocale;
+  onWineClick?: (wine: ProducerWineListItem, position: number) => void;
+  positionOffset?: number;
 }) {
   return (
     <ul className="divide-y divide-border border-t border-border">
-      {wines.map((wine) => {
+      {wines.map((wine, index) => {
         const blurb = (wine.summary ?? wine.description ?? "").trim() || null;
         const href = productPublicPath(wine.handle, locale);
 
@@ -128,6 +134,7 @@ function WineRows({
             <Link
               href={href}
               className="group flex min-h-11 items-center justify-between gap-4 py-3 text-foreground no-underline transition-colors hover:bg-muted/40"
+              onClick={() => onWineClick?.(wine, positionOffset + index)}
             >
               <div className="min-w-0 flex-1">
                 <p className="font-medium tracking-[-0.01em] text-foreground">
@@ -165,6 +172,7 @@ export function ProducerWineList({
   locale,
   emptyMessage,
   hideColorGroups = false,
+  onWineClick,
 }: Props) {
   if (wines.length === 0) {
     return <p className="text-sm text-muted-foreground">{emptyMessage}</p>;
@@ -175,31 +183,43 @@ export function ProducerWineList({
 
   if (!showColorChips) {
     const flat = groups.flatMap((group) => group.wines);
-    return <WineRows wines={flat} locale={locale} />;
+    return (
+      <WineRows wines={flat} locale={locale} onWineClick={onWineClick} />
+    );
   }
 
+  let offset = 0;
   return (
     <div className="space-y-8">
-      {groups.map((group) => (
-        <section key={group.key}>
-          <div className="mb-3 flex items-center gap-2 border-b border-border pb-2">
-            <span
-              className={cn(
-                "h-2.5 w-2.5 shrink-0 rounded-full",
-                wineColorDotClass(group.key === "rose" ? "rose" : group.key),
-              )}
-              aria-hidden
+      {groups.map((group) => {
+        const positionOffset = offset;
+        offset += group.wines.length;
+        return (
+          <section key={group.key}>
+            <div className="mb-3 flex items-center gap-2 border-b border-border pb-2">
+              <span
+                className={cn(
+                  "h-2.5 w-2.5 shrink-0 rounded-full",
+                  wineColorDotClass(group.key === "rose" ? "rose" : group.key),
+                )}
+                aria-hidden
+              />
+              <h3 className="text-sm font-semibold tracking-wide text-foreground">
+                {COLOR_GROUP_LABELS[group.key][locale]}
+              </h3>
+              <span className="text-xs text-muted-foreground">
+                {group.wines.length}
+              </span>
+            </div>
+            <WineRows
+              wines={group.wines}
+              locale={locale}
+              onWineClick={onWineClick}
+              positionOffset={positionOffset}
             />
-            <h3 className="text-sm font-semibold tracking-wide text-foreground">
-              {COLOR_GROUP_LABELS[group.key][locale]}
-            </h3>
-            <span className="text-xs text-muted-foreground">
-              {group.wines.length}
-            </span>
-          </div>
-          <WineRows wines={group.wines} locale={locale} />
-        </section>
-      ))}
+          </section>
+        );
+      })}
     </div>
   );
 }

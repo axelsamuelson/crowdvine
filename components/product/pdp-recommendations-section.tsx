@@ -9,6 +9,10 @@ import {
   CarouselNext,
   CarouselPrevious,
 } from "@/components/ui/carousel";
+import {
+  trackPdpRecoClick,
+  type PdpRecoSection,
+} from "@/lib/analytics/pdp-click-events";
 import type {
   PdpRecommendation,
   PdpRecommendationsResult,
@@ -18,6 +22,8 @@ import { cn } from "@/lib/utils";
 
 interface PdpRecommendationsSectionProps {
   recommendations: PdpRecommendationsResult;
+  /** Current PDP product id for analytics (source_product_id). */
+  sourceProductId?: string;
   className?: string;
 }
 
@@ -29,9 +35,13 @@ const carouselArrowClassName = cn(
 function RecommendationCarouselRow({
   title,
   items,
+  section,
+  sourceProductId,
 }: {
   title: string;
   items: PdpRecommendation[];
+  section: PdpRecoSection;
+  sourceProductId?: string;
 }) {
   if (items.length === 0) return null;
 
@@ -56,6 +66,18 @@ function RecommendationCarouselRow({
             <CarouselItem
               key={recommendation.product.id}
               className="basis-1/2 pl-0 md:basis-1/4"
+              onClickCapture={(event) => {
+                if (!sourceProductId) return;
+                const target = event.target as HTMLElement | null;
+                // Only product-link navigations — not ATC / controls on the card.
+                if (!target?.closest?.("a[href]")) return;
+                trackPdpRecoClick({
+                  section,
+                  clickedProductId: recommendation.product.id,
+                  position: index,
+                  sourceProductId,
+                });
+              }}
             >
               <ProductCard
                 product={recommendation.product}
@@ -81,6 +103,7 @@ function RecommendationCarouselRow({
 
 export function PdpRecommendationsSection({
   recommendations,
+  sourceProductId,
   className,
 }: PdpRecommendationsSectionProps) {
   const { t } = useTranslations();
@@ -101,10 +124,14 @@ export function PdpRecommendationsSection({
       <RecommendationCarouselRow
         title={t("product.pdp.reasonSameProducer")}
         items={sameProducer}
+        section="more_from_producer"
+        sourceProductId={sourceProductId}
       />
       <RecommendationCarouselRow
         title={t("product.pdp.reasonSimilar")}
         items={similar}
+        section="similar"
+        sourceProductId={sourceProductId}
       />
     </div>
   );

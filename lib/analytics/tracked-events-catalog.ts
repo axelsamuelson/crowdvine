@@ -280,6 +280,34 @@ export const TRACKED_USER_EVENTS_CATALOG: TrackedEventCatalogEntry[] = [
       "Six-bottle minimum rule copy was shown. Metadata: surface one of pdp_info | first_add | cart. No PII.",
     sources: ["client"],
   },
+  {
+    eventType: "pdp_reco_click",
+    category: "navigation",
+    description:
+      "PDP recommendation card click (Fler viner från… / Liknande vin / Samma producent). Metadata: section (more_from_producer|similar), clicked_product_id, position, source_product_id. No PII.",
+    sources: ["client"],
+  },
+  {
+    eventType: "pdp_delivery_info_click",
+    category: "engagement",
+    description:
+      "PDP delivery-info or case-mode row click. Metadata: element (seller|withdrawal|shared_pallet|direct_box|home_delivery_guide|min_six|case_same|case_mixed), source_product_id. No PII.",
+    sources: ["client"],
+  },
+  {
+    eventType: "pdp_boxes_howto_click",
+    category: "engagement",
+    description:
+      "PDP “Så fungerar lådor” / case-purchase help (?) clicked. Metadata: element (boxes_howto), source_product_id. No PII.",
+    sources: ["client"],
+  },
+  {
+    eventType: "pdp_price_click",
+    category: "engagement",
+    description:
+      "PDP price or price-info control clicked. Metadata: element (price|price_info_icon), source_product_id. No PII.",
+    sources: ["client"],
+  },
   // checkout
   {
     eventType: "checkout_started",

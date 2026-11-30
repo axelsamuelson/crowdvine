@@ -26,6 +26,8 @@ interface WineEnrichmentCollapsibleProps {
   children: ReactNode;
   className?: string;
   defaultOpen?: boolean;
+  /** Optional open-state listener (analytics); does not change UI. */
+  onOpenChange?: (open: boolean) => void;
 }
 
 export function WineEnrichmentCollapsible({
@@ -33,6 +35,7 @@ export function WineEnrichmentCollapsible({
   children,
   className,
   defaultOpen = false,
+  onOpenChange,
 }: WineEnrichmentCollapsibleProps) {
   const [open, setOpen] = useState(defaultOpen);
   const reduceMotion = useReducedMotion();
@@ -40,7 +43,10 @@ export function WineEnrichmentCollapsible({
   return (
     <Collapsible
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={(next) => {
+        setOpen(next);
+        onOpenChange?.(next);
+      }}
       className={cn(
         "w-full overflow-hidden",
         WINE_ENRICHMENT_LINE_FRAME_CLASS,

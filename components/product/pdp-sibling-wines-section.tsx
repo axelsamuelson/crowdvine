@@ -1,7 +1,10 @@
+"use client";
+
 import {
   ProducerWineList,
   type ProducerWineListItem,
 } from "@/components/producer/producer-wine-list";
+import { trackPdpRecoClick } from "@/lib/analytics/pdp-click-events";
 import type { AppLocale } from "@/lib/i18n/locale";
 import type { Product } from "@/lib/shopify/types";
 import { cn } from "@/lib/utils";
@@ -10,6 +13,8 @@ interface PdpSiblingWinesSectionProps {
   producerName: string;
   locale: AppLocale;
   wines: Product[];
+  /** Current PDP product id for analytics (source_product_id). */
+  sourceProductId?: string;
   className?: string;
 }
 
@@ -45,6 +50,7 @@ export function PdpSiblingWinesSection({
   producerName,
   locale,
   wines,
+  sourceProductId,
   className,
 }: PdpSiblingWinesSectionProps) {
   if (wines.length === 0 || !producerName.trim()) return null;
@@ -66,6 +72,18 @@ export function PdpSiblingWinesSection({
         locale={locale}
         emptyMessage={emptyMessage}
         hideColorGroups
+        onWineClick={
+          sourceProductId
+            ? (wine, position) => {
+                trackPdpRecoClick({
+                  section: "more_from_producer",
+                  clickedProductId: wine.id,
+                  position,
+                  sourceProductId,
+                });
+              }
+            : undefined
+        }
       />
     </section>
   );

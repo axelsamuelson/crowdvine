@@ -5,6 +5,7 @@ import {
   isProducerSourcedWine,
 } from "@/lib/commerce/direct-box-delivery";
 import { isDirectBoxCheckoutEnabled } from "@/lib/commerce/fulfillment-channel";
+import { PdpTrackDeliveryClick } from "@/components/analytics/pdp-track-click";
 import { cn } from "@/lib/utils";
 
 /**
@@ -18,6 +19,7 @@ export function DirectBoxDeliveryPromise({
   compact = false,
   sourceType,
   enabled,
+  sourceProductId,
 }: {
   locale?: AppLocale;
   className?: string;
@@ -25,6 +27,8 @@ export function DirectBoxDeliveryPromise({
   sourceType?: string | null;
   /** Override; defaults to DIRECT_BOX_CHECKOUT_ENABLED. */
   enabled?: boolean;
+  /** When set (PDP), fire pdp_delivery_info_click on row click. */
+  sourceProductId?: string;
 }) {
   const show =
     enabled !== undefined ? enabled : isDirectBoxCheckoutEnabled();
@@ -32,17 +36,23 @@ export function DirectBoxDeliveryPromise({
   if (!isProducerSourcedWine(sourceType)) return null;
 
   const promise = translate(locale, DIRECT_BOX_DELIVERY_MESSAGE_KEY);
-
-  return (
-    <div className={cn("min-w-0", className)}>
-      <p
-        className={cn(
-          "text-muted-foreground",
-          compact ? "text-[10px] leading-tight md:text-xs" : "text-sm",
-        )}
-      >
-        {promise}
-      </p>
-    </div>
+  const textClass = cn(
+    "text-muted-foreground",
+    compact ? "text-[10px] leading-tight md:text-xs" : "text-sm",
   );
+
+  const text = sourceProductId ? (
+    <PdpTrackDeliveryClick
+      as="p"
+      className={textClass}
+      element="direct_box"
+      sourceProductId={sourceProductId}
+    >
+      {promise}
+    </PdpTrackDeliveryClick>
+  ) : (
+    <p className={textClass}>{promise}</p>
+  );
+
+  return <div className={cn("min-w-0", className)}>{text}</div>;
 }

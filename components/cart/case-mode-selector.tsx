@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import type { ReactNode, Ref } from "react";
 import { Button } from "@/components/ui/button";
 import { Loader } from "@/components/ui/loader";
+import { trackPdpDeliveryInfoClick } from "@/lib/analytics/pdp-click-events";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "@/lib/hooks/use-translations";
 
@@ -23,6 +24,8 @@ export interface CaseModeSelectorProps {
   className?: string;
   /** Ref on the primary CTA for sticky-bar IntersectionObserver. */
   ctaRef?: Ref<HTMLButtonElement>;
+  /** When set (PDP), fire pdp_delivery_info_click on ×6 same/mixed rows. */
+  sourceProductId?: string;
 }
 
 /**
@@ -38,11 +41,22 @@ export function CaseModeSelector({
   ctaAside,
   className,
   ctaRef,
+  sourceProductId,
 }: CaseModeSelectorProps) {
   const { t } = useTranslations();
   const ctaLabel = label ?? t("shop.addCase");
   const segmentBase =
     "flex-1 min-w-0 rounded-md px-2 py-2 text-center text-xs font-medium leading-none transition-colors sm:text-sm";
+
+  const selectMode = (next: CaseMode) => {
+    if (sourceProductId) {
+      trackPdpDeliveryInfoClick({
+        element: next === "same" ? "case_same" : "case_mixed",
+        sourceProductId,
+      });
+    }
+    onModeChange(next);
+  };
 
   return (
     <div className={cn("flex w-full flex-col gap-2", className)}>
@@ -83,7 +97,7 @@ export function CaseModeSelector({
       >
         <button
           type="button"
-          onClick={() => onModeChange("same")}
+          onClick={() => selectMode("same")}
           className={cn(
             segmentBase,
             mode === "same"
@@ -95,7 +109,7 @@ export function CaseModeSelector({
         </button>
         <button
           type="button"
-          onClick={() => onModeChange("mixed")}
+          onClick={() => selectMode("mixed")}
           className={cn(
             segmentBase,
             mode === "mixed"

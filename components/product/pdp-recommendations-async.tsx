@@ -47,12 +47,16 @@ async function PdpRecommendationsBody({
           producerName={product.producerName}
           locale={locale}
           wines={siblingWines}
+          sourceProductId={product.id}
         />
       ) : null}
 
       {recommendations.sameProducer.length > 0 ||
       recommendations.similar.length > 0 ? (
-        <PdpRecommendationsSection recommendations={recommendations} />
+        <PdpRecommendationsSection
+          recommendations={recommendations}
+          sourceProductId={product.id}
+        />
       ) : null}
     </>
   );

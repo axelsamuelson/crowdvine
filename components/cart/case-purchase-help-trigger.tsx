@@ -6,19 +6,29 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { trackPdpBoxesHowtoClick } from "@/lib/analytics/pdp-click-events";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "@/lib/hooks/use-translations";
 
 export function CasePurchaseHelpTrigger({
   className,
   variant = "default",
+  sourceProductId,
 }: {
   className?: string;
   variant?: "default" | "plain";
+  /** When set (PDP), fire pdp_boxes_howto_click on open. */
+  sourceProductId?: string;
 }) {
   const { t } = useTranslations();
   return (
-    <Popover>
+    <Popover
+      onOpenChange={(open) => {
+        if (open && sourceProductId) {
+          trackPdpBoxesHowtoClick({ sourceProductId });
+        }
+      }}
+    >
       <PopoverTrigger asChild>
         <button
           type="button"
