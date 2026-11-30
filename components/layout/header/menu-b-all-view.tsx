@@ -21,9 +21,12 @@ const RULE = "border-[#0A0A0A]";
 const SEARCH_INPUT =
   "min-w-0 flex-1 bg-transparent outline-none [&::-webkit-search-cancel-button]:hidden";
 
-/** Prototype `.dp` / megapanel `.col a`: black fill on hover only (not a “selected” state). */
+/**
+ * A–Ö row hover: soft wash only. Black fill is reserved for “vald”
+ * (e.g. colour segment aria-pressed) — never for hover/focus/active.
+ */
 const DESKTOP_ROW =
-  "group flex h-12 min-w-0 flex-col justify-center gap-0.5 border-b px-4 hover:bg-[#0A0A0A] hover:text-[#f0f0f0] focus-visible:bg-[#0A0A0A] focus-visible:text-[#f0f0f0] focus-visible:outline-none";
+  "group flex h-12 min-w-0 flex-col justify-center gap-0.5 border-b px-4 hover:bg-[rgba(10,10,10,0.06)] active:bg-[rgba(10,10,10,0.06)] focus-visible:bg-[rgba(10,10,10,0.06)] focus-visible:outline-none";
 
 const DESKTOP_CELL =
   "box-border h-12 min-w-0 border-b border-[#0A0A0A]";
@@ -215,7 +218,7 @@ export function MenuBProducersAllView({
                     className={cn(DESKTOP_CELL, DESKTOP_ROW)}
                   >
                     <span className="truncate text-sm font-medium tracking-[-0.01em]">{p.title}</span>
-                    <span className="truncate text-xs text-[#6b6b6b] group-hover:text-[#bdbdbd] group-focus-visible:text-[#bdbdbd]">
+                    <span className="truncate text-xs text-[#6b6b6b]">
                       {[p.region, wineCountLabel(p.wineCount, locale, t)]
                         .filter(Boolean)
                         .join(" · ")}
@@ -511,7 +514,7 @@ export function MenuBGrapesAllView({
                     className={cn(DESKTOP_CELL, DESKTOP_ROW)}
                   >
                     <span className="truncate text-sm font-medium tracking-[-0.01em]">{g.name}</span>
-                    <span className="truncate text-xs text-[#6b6b6b] group-hover:text-[#bdbdbd] group-focus-visible:text-[#bdbdbd]">
+                    <span className="truncate text-xs text-[#6b6b6b]">
                       {wineCountLabel(g.wineCount, locale, t)}
                     </span>
                   </a>
