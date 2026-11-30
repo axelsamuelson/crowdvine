@@ -37,7 +37,7 @@ describe("PACT mobile menu redesign", () => {
     expect(menuSrc).toMatch(/data-testid="mobile-menu-nav-pact"/);
     expect(menuSrc).toMatch(/text-\[15px\] font-medium uppercase tracking-\[0\.02em\] text-\[#0A0A0A\]/);
     expect(menuSrc).toMatch(/h-14/);
-    expect(menuSrc).toMatch(/border-\[rgba\(10,10,10,0\.10\)\]/);
+    expect(menuSrc).toMatch(/border-\[#0A0A0A\]/);
     expect(menuSrc).toMatch(/underline decoration-1 underline-offset-4/);
     expect(menuSrc).toMatch(/active:bg-\[rgba\(10,10,10,0\.04\)\]/);
     expect(menuSrc).not.toMatch(/icon: User/);
@@ -68,9 +68,8 @@ describe("PACT mobile menu redesign", () => {
     expect(sv.common.shop).toBe("Butik");
     expect(en.common.shop).toBe("Shop");
     expect(menuSrc).toMatch(/data-testid="mobile-menu-nav-admin"/);
-    expect(menuSrc).toMatch(
-      /mt-6 flex flex-col border-b border-\[rgba\(10,10,10,0\.10\)\]/,
-    );
+    expect(menuSrc).toMatch(/mt-6 flex flex-col border-b/);
+    expect(menuSrc).toMatch(/PACT_RULE = "border-\[#0A0A0A\]"/);
     expect(menuSrc).toMatch(/text-\[#737373\]/);
   });
 

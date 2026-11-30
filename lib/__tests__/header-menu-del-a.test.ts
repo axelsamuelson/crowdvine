@@ -54,17 +54,29 @@ describe("header menu del A", () => {
     expect(megaSrc).toMatch(/z-40/);
   });
 
+  it("unmounts the scrim when closed and closes on mega link click + route change", () => {
+    // Conditional mount — no leftover dim layer after mouseleave/Escape/nav.
+    expect(megaSrc).toMatch(
+      /\{open \? \([\s\S]*?data-testid="shop-mega-scrim"[\s\S]*?\) : null\}/,
+    );
+    expect(megaSrc).toMatch(/target\?\.closest\("a\[href\]"\)/);
+    expect(megaSrc).toMatch(/\}, \[pathname\]\)/);
+    expect(megaSrc).toMatch(/data-mega-open=\{open \? "true" : "false"\}/);
+  });
+
   it("closes the mega menu on Escape and returns focus to the opener", () => {
     expect(megaSrc).toMatch(/event\.key !== "Escape"/);
     expect(megaSrc).toMatch(/buttonRef\.current\?\.focus\(\)/);
   });
 
-  it("drops zebra banding; empty cells have no border or muted fill", () => {
+  it("uses identical 1px #0A0A0A row rules (no zebra / no light-gray alternation)", () => {
     expect(panelSrc).not.toMatch(/bg-muted/);
     expect(panelSrc).not.toMatch(/function band/);
-    expect(panelSrc).toMatch(/border-b border-\[#0A0A0A\]/);
-    expect(panelSrc).toMatch(/Empty cells under shorter columns/);
-    expect(panelSrc).toMatch(/return null;/);
+    expect(panelSrc).not.toMatch(/rgba\(10,10,10,0\.10\)/);
+    expect(panelSrc).toMatch(/MEGA_RULE = "border-\[#0A0A0A\]"/);
+    expect(panelSrc).toMatch(/flex min-w-0 flex-col bg-background/);
+    expect(menuSrc).toMatch(/PACT_RULE = "border-\[#0A0A0A\]"/);
+    expect(menuSrc).not.toMatch(/border-\[rgba\(10,10,10,0\.10\)\]/);
   });
 
   it("removes Guider/Guides from the Utforska mega column", () => {

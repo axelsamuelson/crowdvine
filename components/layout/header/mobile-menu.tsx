@@ -20,14 +20,21 @@ import type { ShopNavLink } from "@/lib/nav/shop-submenu";
 import { ShopMegaColumns } from "./shop-mega-panel";
 import { cn } from "@/lib/utils";
 
+/** Same 1px black rule as mega / mobile level-2 (no light-gray zebra remnant). */
+const PACT_RULE = "border-[#0A0A0A]";
+
 /** PACT mobile nav row — desktop header uppercase nav + Inès tokens. */
-const PACT_NAV_ROW =
-  "flex h-14 w-full items-center border-t border-[rgba(10,10,10,0.10)] text-[15px] font-medium uppercase tracking-[0.02em] text-[#0A0A0A] active:bg-[rgba(10,10,10,0.04)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/70 focus-visible:ring-offset-4 focus-visible:ring-offset-foreground/20";
+const PACT_NAV_ROW = cn(
+  "flex h-14 w-full items-center border-t text-[15px] font-medium uppercase tracking-[0.02em] text-[#0A0A0A] active:bg-[rgba(10,10,10,0.04)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/70 focus-visible:ring-offset-4 focus-visible:ring-offset-foreground/20",
+  PACT_RULE,
+);
 
 const PACT_NAV_CURRENT = "underline decoration-1 underline-offset-4";
 
-const PACT_NAV_SECONDARY =
-  "flex h-14 w-full items-center border-t border-[rgba(10,10,10,0.10)] text-[15px] font-medium uppercase tracking-[0.02em] text-[#737373] active:bg-[rgba(10,10,10,0.04)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/70 focus-visible:ring-offset-4 focus-visible:ring-offset-foreground/20";
+const PACT_NAV_SECONDARY = cn(
+  "flex h-14 w-full items-center border-t text-[15px] font-medium uppercase tracking-[0.02em] text-[#737373] active:bg-[rgba(10,10,10,0.04)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/70 focus-visible:ring-offset-4 focus-visible:ring-offset-foreground/20",
+  PACT_RULE,
+);
 
 function isNavCurrent(pathname: string | null, href: string, homeHref: string) {
   if (!pathname) return false;
@@ -296,7 +303,7 @@ export function MobileMenu({
           </div>
 
           {showPortalToggle && (
-            <div className="shrink-0 border-b border-[rgba(10,10,10,0.10)] px-4 py-3">
+            <div className={cn("shrink-0 border-b px-4 py-3", PACT_RULE)}>
               <PortalToggle showPortalToggle={true} />
             </div>
           )}
@@ -361,7 +368,10 @@ export function MobileMenu({
                                 <a
                                   href={link.href}
                                   onClick={closeMobileMenu}
-                                  className="flex h-11 w-full items-center border-t border-[rgba(10,10,10,0.10)] pl-4 text-[13px] font-medium uppercase tracking-[0.02em] text-[#0A0A0A]"
+                                  className={cn(
+                                    "flex h-11 w-full items-center border-t pl-4 text-[13px] font-medium uppercase tracking-[0.02em] text-[#0A0A0A]",
+                                    PACT_RULE,
+                                  )}
                                 >
                                   {link.label}
                                 </a>
@@ -390,7 +400,7 @@ export function MobileMenu({
                 })}
                 {(isAdmin || role === "producer") && (
                   <div
-                    className="mt-6 flex flex-col border-b border-[rgba(10,10,10,0.10)]"
+                    className={cn("mt-6 flex flex-col border-b", PACT_RULE)}
                     data-testid="mobile-menu-nav-admin"
                   >
                     {isAdmin ? (
@@ -443,7 +453,10 @@ export function MobileMenu({
 
           <div
             ref={footerRef}
-            className="absolute inset-x-0 bottom-0 z-20 border-t border-[rgba(10,10,10,0.10)] bg-background px-4 pt-6 pb-4"
+            className={cn(
+              "absolute inset-x-0 bottom-0 z-20 border-t bg-background px-4 pt-6 pb-4",
+              PACT_RULE,
+            )}
           >
             <div className="mb-4">
               <p className="text-[14px] font-normal leading-tight text-[#737373]">

@@ -15,7 +15,8 @@ const CLOSE_DELAY_MS = 200;
 
 /**
  * Desktop shop trigger. Category anchors stay in the document while the
- * panel is closed. Visibility is CSS only.
+ * panel is closed. Visibility is CSS only. The dimming scrim mounts only
+ * while open so it cannot linger after mouseleave / Escape / navigation.
  */
 export function ShopMegaMenu({
   href,
@@ -68,7 +69,7 @@ export function ShopMegaMenu({
 
   useEffect(() => {
     closeNow();
-    // Close when the visitor navigates. closeNow is stable enough for this.
+    // Close when the visitor navigates (mega link → PLP/PDP).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname]);
 
@@ -78,7 +79,6 @@ export function ShopMegaMenu({
       const root = rootRef.current;
       const target = event.target as Node | null;
       if (!root || !target) return;
-      // Scrim is a sibling portal-like fixed layer outside root — treat as outside.
       if (root.contains(target)) return;
       closeNow();
     }
@@ -118,14 +118,17 @@ export function ShopMegaMenu({
     <li
       ref={rootRef}
       className="relative"
+      data-mega-open={open ? "true" : "false"}
       onMouseEnter={() => {
         pointerInside.current = true;
         syncOpen();
       }}
       onMouseLeave={() => {
+        // Immediate close so the scrim unmounts; fixed panel/scrim are
+        // descendants so moving onto them does not fire mouseleave.
         pointerInside.current = false;
         pinned.current = false;
-        syncOpen();
+        closeNow();
       }}
       onKeyDown={(event) => {
         if (event.key !== "Escape") return;
@@ -166,18 +169,23 @@ export function ShopMegaMenu({
           open ? "" : "pointer-events-none",
         )}
       />
-      {/* Scrim under the panel so hero CTAs/images do not show through. */}
-      <div
-        data-testid="shop-mega-scrim"
-        aria-hidden
-        className={cn(
-          "fixed inset-x-0 bottom-0 top-[calc(var(--top-spacing)+1px)] z-30 bg-[rgba(0,0,0,0.35)]",
-          open ? "visible" : "invisible pointer-events-none",
-        )}
-        onClick={closeNow}
-      />
+      {/* Mount only while open — never leave a dimming layer after close. */}
+      {open ? (
+        <div
+          data-testid="shop-mega-scrim"
+          aria-hidden
+          className="fixed inset-x-0 bottom-0 top-[calc(var(--top-spacing)+1px)] z-30 bg-[rgba(0,0,0,0.35)]"
+          onClick={closeNow}
+        />
+      ) : null}
       <div
         id={menuId}
+        // Close as soon as a mega link is activated so soft navigation
+        // cannot paint the next page under a lingering scrim.
+        onClick={(event) => {
+          const target = event.target as HTMLElement | null;
+          if (target?.closest("a[href]")) closeNow();
+        }}
         className={cn(
           "fixed inset-x-0 top-[calc(var(--top-spacing)+1px)] z-40 border-y border-[#0A0A0A] bg-background",
           open ? "visible" : "invisible pointer-events-none",
