@@ -1,6 +1,7 @@
 import type { AppLocale } from "@/lib/i18n/locale";
 import type { MegaMenuColumn, MegaMenuLink } from "@/lib/nav/shop-mega-menu";
 import { PRODUCER_BOXES_PATH } from "@/lib/producer-boxes/config";
+import { getWineCategoryEn, getWineCategorySv } from "@/lib/wine-categories";
 
 export type MobileMenuLink = {
   href: string;
@@ -9,8 +10,8 @@ export type MobileMenuLink = {
   label?: string;
 };
 
-/** Locked Stil / Style PLP targets (no Rosé). Existing category URLs only. */
-export const STYLE_PLP_LINKS: Record<
+/** Locked Stil / Style PLP targets. Rosé appended only when defined in code. */
+const STYLE_PLP_BASE: Record<
   AppLocale,
   readonly { href: string; labelKey: string }[]
 > = {
@@ -29,6 +30,30 @@ export const STYLE_PLP_LINKS: Record<
     { href: "/wine/pet-nat", labelKey: "nav.stylePetNat" },
   ],
 } as const;
+
+const ROSE_STYLE = {
+  sv: { href: "/vin/rose-naturvin", labelKey: "nav.styleRose" },
+  en: { href: "/wine/rose-natural-wine", labelKey: "nav.styleRose" },
+} as const;
+
+function roseDefinedInCode(locale: AppLocale): boolean {
+  const slug = locale === "sv" ? "rose-naturvin" : "rose-natural-wine";
+  return Boolean(
+    locale === "sv" ? getWineCategorySv(slug) : getWineCategoryEn(slug),
+  );
+}
+
+export function stylePlpLinks(locale: AppLocale): { href: string; labelKey: string }[] {
+  const base = [...STYLE_PLP_BASE[locale]];
+  if (roseDefinedInCode(locale)) {
+    // After White (index 1).
+    base.splice(2, 0, ROSE_STYLE[locale]);
+  }
+  return base;
+}
+
+/** @deprecated Prefer {@link stylePlpLinks} — kept for tests expecting the base five. */
+export const STYLE_PLP_LINKS = STYLE_PLP_BASE;
 
 export const BOX_PATH = PRODUCER_BOXES_PATH;
 

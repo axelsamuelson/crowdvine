@@ -11,10 +11,7 @@ import {
 } from "@/lib/nav/shop-menu-catalog";
 import { SHOP_ROOT_LABEL } from "@/lib/nav/shop-root-label";
 import { PRODUCER_BOXES_PATH } from "@/lib/producer-boxes/config";
-import {
-  isNoindexCategorySlug,
-  isThinDynamicGrapeCategory,
-} from "@/lib/seo/noindex-robots";
+import { isNoindexCategorySlug } from "@/lib/seo/noindex-robots";
 import { indexableRegionLinksFromCounts } from "@/lib/shop/indexable-region-links";
 import { getCategoryUrlForGrape } from "@/lib/wine-categories";
 import { getWineCategoryEn, getWineCategorySv } from "@/lib/wine-categories";
@@ -30,9 +27,15 @@ export type MegaMenuLink = {
 };
 
 export type MegaMenuColumn = {
-  id: "colour" | "region" | "grape" | "explore";
+  id: "colour" | "region" | "grape" | "producers";
   heading: string;
   links: MegaMenuLink[];
+  /** Optional trailing control that opens an in-panel directory (not a URL). */
+  allAction?: {
+    label: string;
+    countLabel: string;
+    target: "producers" | "grapes";
+  };
 };
 
 /**
@@ -43,20 +46,21 @@ export const NEW_WINES_LISTING_PATH: string | null = null;
 
 const HEADINGS: Record<AppLocale, Record<MegaMenuColumn["id"], string>> = {
   sv: {
-    colour: "FÄRG OCH STIL",
+    colour: "Färg och stil",
     region: "Region",
     grape: "Druva",
-    explore: "Utforska",
+    producers: "Producenter",
   },
   en: {
-    colour: "COLOUR AND STYLE",
+    colour: "Colour and style",
     region: "Region",
     grape: "Grape",
-    explore: "Explore",
+    producers: "Producers",
   },
 };
 
-const COLOUR_SLUGS = {
+/** Desktop colour/style rows (long labels). Rosé appended when category exists in code. */
+const COLOUR_SLUGS_DESKTOP = {
   sv: [
     { slug: "rott-naturvin", label: "Rött naturvin" },
     { slug: "vitt-naturvin", label: "Vitt naturvin" },
@@ -73,6 +77,16 @@ const COLOUR_SLUGS = {
   ],
 } as const;
 
+const ROSE_SLUG = {
+  sv: { slug: "rose-naturvin", label: "Rosé naturvin" },
+  en: { slug: "rose-natural-wine", label: "Rosé natural wine" },
+} as const;
+
+const EXPLORE_BOX = {
+  sv: { href: PRODUCER_BOXES_PATH.sv, label: "Naturvinslådor" },
+  en: { href: PRODUCER_BOXES_PATH.en, label: "Natural wine boxes" },
+} as const;
+
 /** Fallback grape labels when PDP stats / catalog wines are unavailable. */
 const FALLBACK_GRAPE_NAMES = [
   "Grenache",
@@ -84,10 +98,13 @@ const FALLBACK_GRAPE_NAMES = [
   "Roussanne",
 ] as const;
 
-const EXPLORE_BOX = {
-  sv: { href: PRODUCER_BOXES_PATH.sv, label: "Naturvinslåda" },
-  en: { href: PRODUCER_BOXES_PATH.en, label: "Natural wine box" },
-} as const;
+/** True when the Rosé PLP category is defined in code (not a runtime fetch). */
+export function roseCategoryDefinedInCode(locale: AppLocale): boolean {
+  const slug = ROSE_SLUG[locale].slug;
+  return Boolean(
+    locale === "sv" ? getWineCategorySv(slug) : getWineCategoryEn(slug),
+  );
+}
 
 export function rankMegaMenuRegions(
   links: Array<MegaMenuLink & { count: number }>,
@@ -110,18 +127,12 @@ function categoryIsListed(
   locale: AppLocale,
   slug: string,
   catalog: ShopMenuCatalog | null,
-  options?: { allowThinDynamicGrape?: boolean },
 ): boolean {
   if (isNoindexCategorySlug(slug, locale)) return false;
   const category =
     locale === "sv" ? getWineCategorySv(slug) : getWineCategoryEn(slug);
   if (!category) return false;
-  if (
-    !options?.allowThinDynamicGrape &&
-    isThinDynamicGrapeCategory(category)
-  ) {
-    return false;
-  }
+  // Thin dynamic grapes are allowed in the menu (Margaux / Meny B).
   if (!catalog) return true;
   return countWinesForFilter(catalog.wines, category.filter) > 0;
 }
@@ -137,6 +148,15 @@ function listedLinks(
       href: `${shopPrefix(locale)}/${entry.slug}`,
       label: entry.label,
     }));
+}
+
+function colourEntries(locale: AppLocale): { slug: string; label: string }[] {
+  const base = [...COLOUR_SLUGS_DESKTOP[locale]];
+  if (roseCategoryDefinedInCode(locale)) {
+    // Insert Rosé after White (index 1).
+    base.splice(2, 0, ROSE_SLUG[locale]);
+  }
+  return base;
 }
 
 function regionLinks(
@@ -190,34 +210,60 @@ export function grapeLinksFromNames(
 export function columnsFromCatalog(
   locale: AppLocale,
   catalog: ShopMenuCatalog | null,
-  options?: { grapeLinks?: MegaMenuLink[] },
+  options?: {
+    grapeLinks?: MegaMenuLink[];
+    producerLinks?: MegaMenuLink[];
+    grapeCount?: number;
+    producerCount?: number;
+  },
 ): MegaMenuColumn[] {
   const shopLive = catalog ? catalog.shopLive : true;
-  const colour = listedLinks(locale, COLOUR_SLUGS[locale], catalog);
+  const colour = listedLinks(locale, colourEntries(locale), catalog);
   const grapes =
     options?.grapeLinks ??
     grapeLinksFromNames(locale, FALLBACK_GRAPE_NAMES, catalog);
   const regions = regionLinks(locale, catalog);
   const boxesLive = catalog ? catalog.boxesLive : true;
+  const producers = options?.producerLinks ?? [];
 
   const colourLinks: MegaMenuLink[] = [
     ...(shopLive
       ? [{ href: shopPrefix(locale), label: SHOP_ROOT_LABEL[locale] }]
       : []),
     ...colour,
-  ];
-  // Guider/Guides already live in the top header — keep Utforska for shop links only.
-  const explore: MegaMenuLink[] = [
     ...(boxesLive ? [EXPLORE_BOX[locale]] : []),
   ];
+
+  const grapeCount = options?.grapeCount ?? grapes.length;
+  const producerCount = options?.producerCount ?? producers.length;
 
   const columns: MegaMenuColumn[] = [
     { id: "colour", heading: HEADINGS[locale].colour, links: colourLinks },
     { id: "region", heading: HEADINGS[locale].region, links: regions },
-    { id: "grape", heading: HEADINGS[locale].grape, links: grapes },
-    { id: "explore", heading: HEADINGS[locale].explore, links: explore },
+    {
+      id: "grape",
+      heading: HEADINGS[locale].grape,
+      links: grapes,
+      allAction: {
+        label: locale === "sv" ? "Alla druvor" : "All grapes",
+        countLabel: String(grapeCount),
+        target: "grapes",
+      },
+    },
+    {
+      id: "producers",
+      heading: HEADINGS[locale].producers,
+      links: producers,
+      allAction: {
+        label: locale === "sv" ? "Alla producenter" : "All producers",
+        countLabel: String(producerCount),
+        target: "producers",
+      },
+    },
   ];
-  return columns.filter((column) => column.links.length > 0);
+  return columns.filter(
+    (column) => column.links.length > 0 || Boolean(column.allAction),
+  );
 }
 
 async function loadPopularGrapeNames(
@@ -246,7 +292,12 @@ async function loadPopularGrapeNames(
 }
 
 /** Header mega menu. Empty or noindex categories are omitted. */
-export async function getShopMegaMenu(): Promise<{
+export async function getShopMegaMenu(options?: {
+  popularProducersSv?: MegaMenuLink[];
+  popularProducersEn?: MegaMenuLink[];
+  producerCount?: number;
+  grapeCount?: number;
+}): Promise<{
   sv: MegaMenuColumn[];
   en: MegaMenuColumn[];
 }> {
@@ -255,9 +306,15 @@ export async function getShopMegaMenu(): Promise<{
   return {
     sv: columnsFromCatalog("sv", catalog, {
       grapeLinks: grapeLinksFromNames("sv", grapeNames, catalog),
+      producerLinks: options?.popularProducersSv ?? [],
+      grapeCount: options?.grapeCount,
+      producerCount: options?.producerCount,
     }),
     en: columnsFromCatalog("en", catalog, {
       grapeLinks: grapeLinksFromNames("en", grapeNames, catalog),
+      producerLinks: options?.popularProducersEn ?? [],
+      grapeCount: options?.grapeCount,
+      producerCount: options?.producerCount,
     }),
   };
 }

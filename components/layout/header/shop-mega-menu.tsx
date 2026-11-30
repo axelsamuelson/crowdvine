@@ -6,10 +6,17 @@ import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 
 import {
+  MenuBGrapesAllView,
+  MenuBProducersAllView,
+} from "@/components/layout/header/menu-b-all-view";
+import {
   ShopMegaColumns,
   ShopMegaImageColumn,
 } from "@/components/layout/header/shop-mega-panel";
+import type { MenuBDirectory } from "@/lib/nav/menu-b-types";
 import type { MegaMenuColumn } from "@/lib/nav/shop-mega-menu";
+import { useTranslations } from "@/lib/hooks/use-translations";
+import { useLocalizedPaths } from "@/lib/hooks/use-localized-paths";
 import { cn } from "@/lib/utils";
 
 const CLOSE_DELAY_MS = 200;
@@ -17,10 +24,6 @@ const CLOSE_DELAY_MS = 200;
 /**
  * Desktop shop trigger. Category anchors stay in the document while the
  * panel is closed. Visibility is CSS only.
- *
- * The dimming scrim is portaled to document.body (not a child of the hover
- * <li>) so mouseleave still fires when the pointer leaves the trigger/panel,
- * and so the scrim cannot linger after close.
  */
 export function ShopMegaMenu({
   href,
@@ -29,6 +32,7 @@ export function ShopMegaMenu({
   imageTiles,
   active,
   submenuLabel,
+  directory,
 }: {
   href: string;
   label: string;
@@ -36,9 +40,13 @@ export function ShopMegaMenu({
   imageTiles: readonly { href: string; label: string; src: string }[];
   active: boolean;
   submenuLabel: string;
+  directory?: MenuBDirectory | null;
 }) {
   const menuId = useId();
   const pathname = usePathname();
+  const { t } = useTranslations();
+  const paths = useLocalizedPaths();
+  const locale = paths.locale === "en" ? "en" : "sv";
   const rootRef = useRef<HTMLLIElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const closeTimer = useRef<number | null>(null);
@@ -46,6 +54,7 @@ export function ShopMegaMenu({
   const pointerInside = useRef(false);
   const [open, setOpen] = useState(false);
   const [portalReady, setPortalReady] = useState(false);
+  const [allView, setAllView] = useState<"producers" | "grapes" | null>(null);
 
   function clearCloseTimer() {
     if (closeTimer.current !== null) {
@@ -59,6 +68,7 @@ export function ShopMegaMenu({
     pinned.current = false;
     pointerInside.current = false;
     setOpen(false);
+    setAllView(null);
   }
 
   function syncOpen() {
@@ -69,6 +79,7 @@ export function ShopMegaMenu({
     }
     closeTimer.current = window.setTimeout(() => {
       setOpen(false);
+      setAllView(null);
     }, CLOSE_DELAY_MS);
   }
 
@@ -78,7 +89,6 @@ export function ShopMegaMenu({
 
   useEffect(() => {
     closeNow();
-    // Close when the visitor navigates (mega link → PLP/PDP).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname]);
 
@@ -88,7 +98,6 @@ export function ShopMegaMenu({
       const root = rootRef.current;
       const target = event.target as HTMLElement | null;
       if (!root || !target) return;
-      // Scrim is portaled — treat as outside the hover root.
       if (target.closest('[data-testid="shop-mega-scrim"]')) return;
       if (root.contains(target)) return;
       closeNow();
@@ -96,6 +105,10 @@ export function ShopMegaMenu({
     function onKey(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
       event.preventDefault();
+      if (allView) {
+        setAllView(null);
+        return;
+      }
       closeNow();
       buttonRef.current?.focus();
     }
@@ -105,7 +118,7 @@ export function ShopMegaMenu({
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKey);
     };
-  }, [open]);
+  }, [open, allView]);
 
   useEffect(() => () => clearCloseTimer(), []);
 
@@ -138,6 +151,9 @@ export function ShopMegaMenu({
         )
       : null;
 
+  const translate = (key: string, vars?: Record<string, string | number>) =>
+    t(key, vars);
+
   return (
     <li
       ref={rootRef}
@@ -155,6 +171,10 @@ export function ShopMegaMenu({
       onKeyDown={(event) => {
         if (event.key !== "Escape") return;
         event.preventDefault();
+        if (allView) {
+          setAllView(null);
+          return;
+        }
         closeNow();
         buttonRef.current?.focus();
       }}
@@ -180,6 +200,7 @@ export function ShopMegaMenu({
           pointerInside.current = true;
           clearCloseTimer();
           setOpen(!open);
+          if (open) setAllView(null);
         }}
       >
         <ChevronDown className="size-3.5" aria-hidden />
@@ -194,26 +215,67 @@ export function ShopMegaMenu({
       {scrim}
       <div
         id={menuId}
-        // Close as soon as a mega link is activated so soft navigation
-        // cannot paint the next page under a lingering scrim.
         onClick={(event) => {
           const target = event.target as HTMLElement | null;
-          if (target?.closest("a[href]")) closeNow();
+          if (target?.closest("a[href]") && !target.closest("[data-jump]")) {
+            closeNow();
+          }
         }}
         className={cn(
           "fixed inset-x-0 top-[calc(var(--top-spacing)+1px)] z-40 border-y border-[#0A0A0A] bg-background",
           open ? "visible" : "invisible pointer-events-none",
         )}
       >
-        <div
-          className={cn(
-            "grid",
-            imageTiles.length > 0 && "grid-cols-[minmax(0,1fr)_16rem]",
-          )}
-        >
-          <ShopMegaColumns columns={columns} layout="grid" />
-          <ShopMegaImageColumn tiles={imageTiles} showImages={open} />
-        </div>
+        {allView === "producers" && directory ? (
+          <div id="menu-b-all-producers">
+            <MenuBProducersAllView
+              producers={directory.producers}
+              locale={locale}
+              variant="desktop"
+              onClose={() => setAllView(null)}
+              t={translate}
+              producersPath={paths.producers}
+            />
+          </div>
+        ) : allView === "grapes" && directory ? (
+          <div id="menu-b-all-grapes">
+            <MenuBGrapesAllView
+              grapes={directory.grapes}
+              locale={locale}
+              variant="desktop"
+              hasColorData={directory.hasGrapeColorData}
+              onClose={() => setAllView(null)}
+              t={translate}
+              shopPath={paths.shop}
+            />
+          </div>
+        ) : (
+          <div
+            className={cn(
+              "grid",
+              imageTiles.length > 0 && "grid-cols-[minmax(0,1fr)_16rem]",
+            )}
+          >
+            <ShopMegaColumns
+              columns={columns}
+              layout="grid"
+              onAllAction={(target) => setAllView(target)}
+            />
+            <ShopMegaImageColumn tiles={imageTiles} showImages={open} />
+          </div>
+        )}
+        <nav className="sr-only" aria-hidden="true">
+          {(directory?.producers ?? []).map((p) => (
+            <a key={p.id} href={`${locale === "en" ? "/wine" : "/vin"}/${p.handle}`}>
+              {p.title}
+            </a>
+          ))}
+          {(directory?.grapes ?? []).map((g) => (
+            <a key={g.name} href={locale === "en" ? g.hrefEn : g.hrefSv}>
+              {g.name}
+            </a>
+          ))}
+        </nav>
       </div>
     </li>
   );

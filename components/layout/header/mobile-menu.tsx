@@ -3,7 +3,6 @@
 import {
   useEffect,
   useId,
-  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -26,24 +25,18 @@ import { ShopMegaColumns } from "./shop-mega-panel";
 import { MobileShoppingContextRow } from "@/components/market/header-shopping-context";
 import {
   BOX_PATH,
-  STYLE_PLP_LINKS,
+  stylePlpLinks,
   mobileGrapeLinks,
   mobileRegionLinks,
   splitTrailingParenGroup,
   PICKER_COUNTRIES_LEFT,
   PICKER_COUNTRIES_RIGHT,
 } from "@/lib/nav/mobile-menu-v4";
-
-function RegionLinkLabel({ label }: { label: string }) {
-  const parts = splitTrailingParenGroup(label);
-  if (!parts) return <>{label}</>;
-  return (
-    <>
-      {parts.lead}
-      <span className="whitespace-nowrap">{parts.paren}</span>
-    </>
-  );
-}
+import type { MenuBDirectory } from "@/lib/nav/menu-b-types";
+import {
+  MenuBGrapesAllView,
+  MenuBProducersAllView,
+} from "@/components/layout/header/menu-b-all-view";
 import {
   countryMenuLabel,
   displayCurrencyForCountry,
@@ -55,6 +48,17 @@ import {
   readShipToCookie,
 } from "@/lib/market/ship-to-client";
 import { cn } from "@/lib/utils";
+
+function RegionLinkLabel({ label }: { label: string }) {
+  const parts = splitTrailingParenGroup(label);
+  if (!parts) return <>{label}</>;
+  return (
+    <>
+      {parts.lead}
+      <span className="whitespace-nowrap">{parts.paren}</span>
+    </>
+  );
+}
 
 const PACT_RULE = "border-[#0A0A0A]";
 
@@ -80,7 +84,58 @@ type PactPanel =
   | "region"
   | "grape"
   | "producers"
+  | "all-producers"
+  | "all-grapes"
   | "locale";
+
+/**
+ * Stable module-level shell. Must not be declared inside MobileMenu — a new
+ * component identity each render remounts children and resets A–Ö filter state
+ * when the heading count updates via onVisibleCountChange.
+ */
+function SubpageShell({
+  id,
+  title,
+  children,
+  active,
+  backLabel,
+  onBack,
+  zClass = "z-[65]",
+}: {
+  id: string;
+  title: ReactNode;
+  children: ReactNode;
+  active: boolean;
+  backLabel: string;
+  onBack: () => void;
+  zClass?: string;
+}) {
+  return (
+    <div
+      id={id}
+      data-testid={`mobile-menu-panel-${id}`}
+      className={cn(
+        "fixed inset-x-0 bottom-0 top-[var(--top-spacing)] flex flex-col border-y border-[#0A0A0A] bg-background",
+        zClass,
+        active ? "visible" : "invisible pointer-events-none",
+      )}
+      aria-hidden={!active}
+    >
+      <button
+        type="button"
+        className={cn(ROW_SM, "sticky top-0 z-10 shrink-0 border-b bg-background px-4")}
+        onClick={onBack}
+      >
+        <span>‹ {backLabel}</span>
+      </button>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <h2 className={SUB_TITLE}>{title}</h2>
+        <div className="mx-4 mt-2 h-[3px] bg-[#0A0A0A]" aria-hidden />
+        {children}
+      </div>
+    </div>
+  );
+}
 
 function chooseCountry(countryCode: string) {
   void fetch("/api/ship-to", {
@@ -94,11 +149,13 @@ export function MobileMenu({
   popularCollections,
   shopLinks,
   shopColumns,
+  menuDirectory = null,
   isDirtywineSite,
 }: {
   popularCollections: { handle: string; title: string }[];
   shopLinks: readonly ShopNavLink[];
   shopColumns: readonly MegaMenuColumn[];
+  menuDirectory?: MenuBDirectory | null;
   isDirtywineSite: boolean;
 }) {
   const { t } = useTranslations();
@@ -108,13 +165,17 @@ export function MobileMenu({
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const shopButtonRef = useRef<HTMLButtonElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const footerRef = useRef<HTMLDivElement>(null);
   const [shopOpen, setShopOpen] = useState(false);
   const [pactPanel, setPactPanel] = useState<PactPanel>("root");
-  const [footerHeight, setFooterHeight] = useState(0);
   const [showScrollFade, setShowScrollFade] = useState(false);
   const [ship, setShip] = useState<string | null>(null);
   const [geo, setGeo] = useState<string | null>(null);
+  const [visibleProducerCount, setVisibleProducerCount] = useState<
+    number | null
+  >(null);
+  const [visibleGrapeCount, setVisibleGrapeCount] = useState<number | null>(
+    null,
+  );
 
   const dirtyNavItems = [
     { href: paths.shop, label: t("common.shop") },
@@ -127,12 +188,17 @@ export function MobileMenu({
   const { showPortalToggle } = usePortalAccess();
   const { isAdmin } = useAdminStatus();
   const locale = paths.locale === "en" ? "en" : "sv";
-  const styleLinks = STYLE_PLP_LINKS[locale];
+  const styleLinks = stylePlpLinks(locale);
   const regionLinks = mobileRegionLinks(shopColumns);
   const grapeLinks = mobileGrapeLinks(shopColumns);
   const producerLinks = popularCollections
     .filter((c) => c.handle !== "wine-boxes")
-    .slice(0, 12);
+    .slice(0, 7);
+  const grapeCount = menuDirectory?.grapes.length ?? grapeLinks.length;
+  const grapeHeadingCount = visibleGrapeCount ?? grapeCount;
+  const producerCount = menuDirectory?.producers.length ?? producerLinks.length;
+  const producerHeadingCount = visibleProducerCount ?? producerCount;
+  const regionCount = menuDirectory?.regionCount ?? 0;
   const countryCode = ship ?? geo ?? "SE";
   const currencyCode = displayCurrencyForCountry(countryCode);
 
@@ -169,6 +235,10 @@ export function MobileMenu({
     function onKey(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
       event.preventDefault();
+      if (!isDirtywineSite && (pactPanel === "all-producers" || pactPanel === "all-grapes")) {
+        setPactPanel(pactPanel === "all-producers" ? "producers" : "grape");
+        return;
+      }
       if (!isDirtywineSite && pactPanel !== "root") {
         setPactPanel("root");
         return;
@@ -184,17 +254,6 @@ export function MobileMenu({
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [isOpen, shopOpen, closeMobileMenu, isDirtywineSite, pactPanel]);
-
-  useLayoutEffect(() => {
-    if (!isOpen || isDirtywineSite) return;
-    const footer = footerRef.current;
-    if (!footer) return;
-    const measure = () => setFooterHeight(footer.getBoundingClientRect().height);
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(footer);
-    return () => ro.disconnect();
-  }, [isOpen, isDirtywineSite, showPortalToggle]);
 
   useEffect(() => {
     if (!isOpen || isDirtywineSite) {
@@ -214,7 +273,7 @@ export function MobileMenu({
       el.removeEventListener("scroll", updateFade);
       window.removeEventListener("resize", updateFade);
     };
-  }, [isOpen, isDirtywineSite, footerHeight, popularCollections.length, pactPanel]);
+  }, [isOpen, isDirtywineSite, popularCollections.length, pactPanel]);
 
   const pactShell = !isDirtywineSite;
 
@@ -227,42 +286,9 @@ export function MobileMenu({
     menuButtonRef.current?.focus();
   }
 
-  function SubpageShell({
-    id,
-    title,
-    children,
-    active,
-  }: {
-    id: string;
-    title: string;
-    children: ReactNode;
-    active: boolean;
-  }) {
-    return (
-      <div
-        id={id}
-        data-testid={`mobile-menu-panel-${id}`}
-        className={cn(
-          "fixed inset-x-0 bottom-0 top-[var(--top-spacing)] z-[65] flex flex-col border-y border-[#0A0A0A] bg-background",
-          active ? "visible" : "invisible pointer-events-none",
-        )}
-        aria-hidden={!active}
-      >
-        <button
-          type="button"
-          className={cn(ROW_SM, "sticky top-0 z-10 shrink-0 border-b bg-background px-4")}
-          onClick={backToRoot}
-        >
-          <span>‹ {t("common.back")}</span>
-        </button>
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <h2 className={SUB_TITLE}>{title}</h2>
-          <div className="mx-4 mt-2 h-[3px] bg-[#0A0A0A]" aria-hidden />
-          {children}
-        </div>
-      </div>
-    );
-  }
+  const tVars = (key: string, vars?: Record<string, string | number>) =>
+    translate(locale, key, vars);
+  const backLabelDefault = t("common.back");
 
   return (
     <>
@@ -413,8 +439,7 @@ export function MobileMenu({
           <div className="relative min-h-0 flex-1">
             <div
               ref={scrollRef}
-              className="h-full overflow-y-auto px-4"
-              style={{ paddingBottom: Math.max(footerHeight, 1) }}
+              className="h-full overflow-y-auto px-4 pb-8"
             >
               <nav
                 className="mb-0 flex flex-col"
@@ -467,13 +492,6 @@ export function MobileMenu({
 
                 <p className={LABEL}>{t("nav.more")}</p>
                 <a
-                  href={BOX_PATH[locale]}
-                  onClick={closeMobileMenu}
-                  className={ROW_SM}
-                >
-                  <span>{t("nav.boxes")}</span>
-                </a>
-                <a
                   href={paths.guides}
                   onClick={closeMobileMenu}
                   className={ROW_SM}
@@ -494,10 +512,17 @@ export function MobileMenu({
                 >
                   <span>{t("common.profile")}</span>
                 </a>
-
-                <MobileShoppingContextRow
-                  onOpen={() => openPanel("locale")}
-                />
+                {/* Contact only under Profil (Axel); not in the old sticky footer. */}
+                <div className={cn("flex justify-between border-t pt-[18px] text-xs text-[#737373]", PACT_RULE)}>
+                  <a href="mailto:customer@pactwines.com">customer@pactwines.com</a>
+                  <a
+                    href="https://www.instagram.com/pactwines/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {t("nav.instagram")}
+                  </a>
+                </div>
 
                 {(isAdmin || role === "producer") && (
                   <div className={cn("mt-6 flex flex-col border-b", PACT_RULE)}>
@@ -530,25 +555,23 @@ export function MobileMenu({
               <div
                 data-testid="mobile-menu-scroll-fade"
                 aria-hidden
-                className="pointer-events-none absolute inset-x-0 z-10 h-16 bg-gradient-to-t from-background to-transparent"
-                style={{ bottom: footerHeight }}
+                className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-16 bg-gradient-to-t from-background to-transparent"
               />
             ) : null}
           </div>
 
+          {/* Prototype `.locbar`: always visible without scroll. */}
           <div
-            ref={footerRef}
             className={cn(
-              "absolute inset-x-0 bottom-0 z-20 border-t bg-background px-4 pt-6 pb-4",
+              "shrink-0 border-t bg-background pb-[env(safe-area-inset-bottom)]",
               PACT_RULE,
             )}
+            data-testid="mobile-menu-locbar"
           >
-            <div className="mb-4">
-              <p className="text-[14px] font-normal leading-tight text-[#737373]">
-                {t("home.tagline")}
-              </p>
-            </div>
-            <SidebarLinks className="w-full gap-2" />
+            <MobileShoppingContextRow
+              className="h-[52px] border-t-0 border-b-0 px-4"
+              onOpen={() => openPanel("locale")}
+            />
           </div>
         </div>
       )}
@@ -582,6 +605,8 @@ export function MobileMenu({
             id="style"
             title={t("nav.style")}
             active={isOpen && pactPanel === "style"}
+            backLabel={backLabelDefault}
+            onBack={backToRoot}
           >
             <ul className="px-4 pb-8">
               {styleLinks.map((link) => (
@@ -596,6 +621,16 @@ export function MobileMenu({
                   </a>
                 </li>
               ))}
+              <li>
+                <a
+                  href={BOX_PATH[locale]}
+                  onClick={closeMobileMenu}
+                  className={cn(ROW_LG, "border-t-0 border-b")}
+                >
+                  <span>{t("nav.boxes")}</span>
+                  <span aria-hidden>→</span>
+                </a>
+              </li>
             </ul>
           </SubpageShell>
 
@@ -603,6 +638,8 @@ export function MobileMenu({
             id="region"
             title={t("nav.region")}
             active={isOpen && pactPanel === "region"}
+            backLabel={backLabelDefault}
+            onBack={backToRoot}
           >
             <ul className="px-4 pb-8">
               {regionLinks.map((link) => (
@@ -626,6 +663,8 @@ export function MobileMenu({
             id="grape"
             title={t("nav.grape")}
             active={isOpen && pactPanel === "grape"}
+            backLabel={backLabelDefault}
+            onBack={backToRoot}
           >
             <ul className="px-4 pb-8">
               {grapeLinks.map((link) => (
@@ -640,6 +679,21 @@ export function MobileMenu({
                   </a>
                 </li>
               ))}
+              <li>
+                <button
+                  type="button"
+                  className={cn(ROW_LG, "min-h-[68px] border-t-0 border-b text-left")}
+                  onClick={() => openPanel("all-grapes")}
+                >
+                  <span className="flex flex-col gap-1 py-1.5">
+                    <span>{t("nav.allGrapes")}</span>
+                    <span className="text-xs font-normal normal-case tracking-[0.02em] text-[#6b6b6b]">
+                      {tVars("nav.allGrapesCount", { count: grapeCount })}
+                    </span>
+                  </span>
+                  <span aria-hidden className="text-2xl">›</span>
+                </button>
+              </li>
             </ul>
           </SubpageShell>
 
@@ -647,6 +701,8 @@ export function MobileMenu({
             id="producers"
             title={t("nav.producers")}
             active={isOpen && pactPanel === "producers"}
+            backLabel={backLabelDefault}
+            onBack={backToRoot}
           >
             <ul className="px-4 pb-8">
               {producerLinks.map((p) => (
@@ -661,13 +717,96 @@ export function MobileMenu({
                   </a>
                 </li>
               ))}
+              <li>
+                <button
+                  type="button"
+                  className={cn(ROW_LG, "min-h-[68px] border-t-0 border-b text-left")}
+                  onClick={() => openPanel("all-producers")}
+                >
+                  <span className="flex flex-col gap-1 py-1.5">
+                    <span>{t("nav.allProducers")}</span>
+                    <span className="text-xs font-normal normal-case tracking-[0.02em] text-[#6b6b6b]">
+                      {tVars("nav.allProducersCount", {
+                        count: producerCount,
+                        regions: regionCount,
+                      })}
+                    </span>
+                  </span>
+                  <span aria-hidden className="text-2xl">›</span>
+                </button>
+              </li>
             </ul>
+          </SubpageShell>
+
+          <SubpageShell
+            id="all-grapes"
+            title={
+              <>
+                {t("nav.allGrapes")}{" "}
+                <span
+                  className="ml-2 font-medium text-[#8a8a8a]"
+                  data-testid="menu-b-grape-visible-count"
+                >
+                  {grapeHeadingCount}
+                </span>
+              </>
+            }
+            active={isOpen && pactPanel === "all-grapes"}
+            backLabel={t("nav.grape")}
+            onBack={() => openPanel("grape")}
+            zClass="z-[70]"
+          >
+            {menuDirectory ? (
+              <MenuBGrapesAllView
+                grapes={menuDirectory.grapes}
+                locale={locale}
+                variant="mobile"
+                hasColorData={menuDirectory.hasGrapeColorData}
+                onClose={() => openPanel("grape")}
+                t={tVars}
+                shopPath={paths.shop}
+                onVisibleCountChange={setVisibleGrapeCount}
+              />
+            ) : null}
+          </SubpageShell>
+
+          <SubpageShell
+            id="all-producers"
+            title={
+              <>
+                {t("nav.allProducers")}{" "}
+                <span
+                  className="ml-2 font-medium text-[#8a8a8a]"
+                  data-testid="menu-b-producer-visible-count"
+                >
+                  {producerHeadingCount}
+                </span>
+              </>
+            }
+            active={isOpen && pactPanel === "all-producers"}
+            backLabel={t("nav.producers")}
+            onBack={() => openPanel("producers")}
+            zClass="z-[70]"
+          >
+            {menuDirectory ? (
+              <MenuBProducersAllView
+                producers={menuDirectory.producers}
+                locale={locale}
+                variant="mobile"
+                onClose={() => openPanel("producers")}
+                t={tVars}
+                producersPath={paths.producers}
+                onVisibleCountChange={setVisibleProducerCount}
+              />
+            ) : null}
           </SubpageShell>
 
           <SubpageShell
             id="locale"
             title={t("shopping.landAndLanguage")}
             active={isOpen && pactPanel === "locale"}
+            backLabel={backLabelDefault}
+            onBack={backToRoot}
           >
             <div className="px-4 pb-10">
               <p className={cn(LABEL, "mt-0")}>{t("shopping.deliverTo")}</p>

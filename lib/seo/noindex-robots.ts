@@ -36,7 +36,8 @@ export function isTwoColorCategorySlug(
 
 /**
  * Dynamic grape PLPs built from grape names alone — one-line copy, no editorial.
- * Keep crawlable for internal links; do not index.
+ * Still used for content/analytics signals. Meny B + Margaux: these pages stay
+ * indexable with a self-referencing canonical (not noindex).
  */
 export function isThinDynamicGrapeCategory(category: WineCategory): boolean {
   return (
@@ -55,8 +56,9 @@ type ShopSearchParams = { [key: string]: string | string[] | undefined };
 
 /**
  * Robots for shop category / collection listings.
- * Empty product sets, thin dynamic grape PLPs, and region pages under the
- * live-wine index minimum are noindex,follow.
+ * Empty product sets and region pages under the live-wine index minimum are
+ * noindex,follow. Thin dynamic grape PLPs (Gamay, Roussanne, …) stay indexable
+ * with a self-referencing canonical (Meny B / Margaux 2026-11-30).
  */
 export function categoryPageRobots(
   slug: string,
@@ -64,6 +66,7 @@ export function categoryPageRobots(
   searchParams?: ShopSearchParams,
   options?: {
     emptyListing?: boolean;
+    /** @deprecated Ignored — thin grapes are indexable as of Meny B. */
     thinDynamicGrape?: boolean;
     /** Region PLP with fewer than WINE_REGION_INDEX_MIN_LIVE wines. */
     regionBelowIndexMinimum?: boolean;
@@ -71,10 +74,10 @@ export function categoryPageRobots(
     comboBelowIndexMinimum?: boolean;
   },
 ): NonNullable<Metadata["robots"]> | undefined {
+  void options?.thinDynamicGrape;
   if (
     isNoindexCategorySlug(slug, locale) ||
     options?.emptyListing ||
-    options?.thinDynamicGrape ||
     options?.regionBelowIndexMinimum ||
     options?.comboBelowIndexMinimum
   ) {

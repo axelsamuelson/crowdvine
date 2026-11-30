@@ -67,11 +67,20 @@ describe("PACT mobile menu redesign", () => {
     expect(menuSrc).toMatch(/type="button"/);
   });
 
-  it("tagline: not italic on PACT; EN sentence case; SV wording unchanged", () => {
-    expect(menuSrc).toMatch(
-      /text-\[14px\] font-normal leading-tight text-\[#737373\]/,
-    );
+  it("drops PACT slogan footer; keeps sticky locbar and contact under Profil", () => {
+    // Meny B / mobil-b: no tagline in the PACT drawer (Axel). Dirty Wine keeps it.
+    const pactPanel = menuSrc.match(
+      /data-testid="mobile-menu-panel-pact"[\s\S]*?data-testid="mobile-menu-locbar"/,
+    )?.[0];
+    expect(pactPanel).toBeTruthy();
+    expect(pactPanel).not.toMatch(/home\.tagline/);
+    expect(menuSrc).toMatch(/data-testid="mobile-menu-locbar"/);
+    expect(menuSrc).toMatch(/mailto:customer@pactwines\.com/);
+    expect(menuSrc).toMatch(/instagram\.com\/pactwines/);
+    // Copy still exists for other surfaces (site footer, Dirty Wine).
     expect(en.home.tagline).toBe("Producers and consumers together");
     expect(sv.home.tagline).toBe("Producenter och konsumenter tillsammans");
   });
 });
+
+

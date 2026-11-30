@@ -107,7 +107,7 @@ describe("meny v4 style + mega link structure", () => {
         links: [{ href: "/vin/syrah", label: "Syrah" }],
       },
       { id: "colour", heading: "Stil", links: [] },
-      { id: "explore", heading: "Utforska", links: [] },
+      { id: "producers", heading: "Producenter", links: [] },
     ];
     expect(mobileRegionLinks(columns)[0]?.href).toBe("/vin/naturvin-loire");
     expect(mobileGrapeLinks(columns)[0]?.href).toBe("/vin/syrah");
@@ -144,18 +144,18 @@ describe("meny v4 wiring (source)", () => {
     expect(en.nav.style).toBe("STYLE");
   });
 
-  it("locks mega colour heading to FÄRG OCH STIL / COLOUR AND STYLE", () => {
+  it("locks mega colour heading to Färg och stil / Colour and style (CSS uppercases)", () => {
     const megaSrc = readFileSync(
       resolve(process.cwd(), "lib/nav/shop-mega-menu.ts"),
       "utf8",
     );
-    expect(megaSrc).toMatch(/colour:\s*"FÄRG OCH STIL"/);
-    expect(megaSrc).toMatch(/colour:\s*"COLOUR AND STYLE"/);
+    expect(megaSrc).toMatch(/colour:\s*"Färg och stil"/);
+    expect(megaSrc).toMatch(/colour:\s*"Colour and style"/);
   });
 
   it("keeps Stil + producer anchors in SSR (sr-only) when the drawer is closed", () => {
     expect(menuSrc).toMatch(/data-testid="mobile-menu-ssr-links"/);
-    expect(menuSrc).toMatch(/STYLE_PLP_LINKS/);
+    expect(menuSrc).toMatch(/stylePlpLinks/);
     expect(menuSrc).toMatch(/shopCollection\(p\.handle\)/);
     expect(menuSrc).toMatch(/className="sr-only"/);
   });

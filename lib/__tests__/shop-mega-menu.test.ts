@@ -65,8 +65,10 @@ describe("shop mega menu", () => {
     expect(hrefs).toContain("/vin/rott-naturvin");
     expect(hrefs).toContain("/vin/carignan-naturvin");
     expect(hrefs).toContain("/vin/naturvin-languedoc");
+    // Boxes live under Färg och stil (Meny B); no separate Utforska column.
     expect(hrefs).toContain("/vin/naturvin-lada");
-    // Guider lives in the top header — not under Utforska.
+    expect(columns.some((c) => c.id === "producers")).toBe(true);
+    expect(columns.some((c) => c.id === "explore" as never)).toBe(false);
     expect(hrefs).not.toContain("/guider");
     expect(hrefs).not.toContain("/guides");
   });

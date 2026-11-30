@@ -14,6 +14,7 @@ import { PortalToggle } from "./portal-toggle";
 import { NavItem } from "@/lib/types";
 import { CompleteOrderRailDynamic } from "./complete-order-rail-dynamic";
 import { visibleMegaMenuImageTiles } from "@/lib/nav/mega-menu-images";
+import type { MenuBDirectory } from "@/lib/nav/menu-b-types";
 import type { MegaMenuColumn } from "@/lib/nav/shop-mega-menu";
 import type { ShopNavLink } from "@/lib/nav/shop-submenu";
 import type { HeaderProducerLink } from "@/lib/shop/shop-producer-link";
@@ -29,6 +30,7 @@ interface HeaderProps {
   popularCollections: HeaderProducerLink[];
   shopSubmenu: { sv: ShopNavLink[]; en: ShopNavLink[] };
   shopMega: { sv: MegaMenuColumn[]; en: MegaMenuColumn[] };
+  menuDirectory?: MenuBDirectory | null;
   isDirtywineSite: boolean;
   initialLogos?: SiteLogos;
 }
@@ -37,6 +39,7 @@ export function Header({
   popularCollections,
   shopSubmenu,
   shopMega,
+  menuDirectory = null,
   isDirtywineSite,
   initialLogos,
 }: HeaderProps) {
@@ -92,6 +95,7 @@ export function Header({
             imageTiles={imageTiles}
             active={active}
             submenuLabel={t("nav.shopSubmenu")}
+            directory={menuDirectory}
           />
         );
       }
@@ -144,6 +148,7 @@ export function Header({
           popularCollections={popularCollections}
           shopLinks={shopLinks}
           shopColumns={shopColumns}
+          menuDirectory={menuDirectory}
           isDirtywineSite={isDirtywineSite}
         />
       </div>
