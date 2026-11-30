@@ -128,8 +128,17 @@ describe("meny v4 wiring (source)", () => {
     expect(headerSrc).toMatch(/aria-label=\{t\("nav\.logoHome"\)\}/);
     expect(sv.nav.logoHome).toBe("PACT Wines startsida");
     expect(en.nav.logoHome).toBe("PACT Wines home");
-    expect(sv.nav.style).toBe("Stil");
-    expect(en.nav.style).toBe("Style");
+    expect(sv.nav.style).toBe("STIL");
+    expect(en.nav.style).toBe("STYLE");
+  });
+
+  it("locks mega colour heading to FÄRG OCH STIL / COLOUR AND STYLE", () => {
+    const megaSrc = readFileSync(
+      resolve(process.cwd(), "lib/nav/shop-mega-menu.ts"),
+      "utf8",
+    );
+    expect(megaSrc).toMatch(/colour:\s*"FÄRG OCH STIL"/);
+    expect(megaSrc).toMatch(/colour:\s*"COLOUR AND STYLE"/);
   });
 
   it("keeps Stil + producer anchors in SSR (sr-only) when the drawer is closed", () => {

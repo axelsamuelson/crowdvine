@@ -51,8 +51,8 @@ describe("PACT mobile menu redesign", () => {
     expect(menuSrc).toMatch(/t\("common\.profile"\)/);
     expect(sv.nav.shopAll).toBe("Alla naturviner");
     expect(en.nav.shopAll).toBe("All natural wines");
-    expect(sv.nav.style).toBe("Stil");
-    expect(en.nav.style).toBe("Style");
+    expect(sv.nav.style).toBe("STIL");
+    expect(en.nav.style).toBe("STYLE");
   });
 
   it("keeps Close contrast + stacking hooks", () => {
