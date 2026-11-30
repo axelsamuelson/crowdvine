@@ -55,13 +55,14 @@ describe("header menu del A", () => {
   });
 
   it("unmounts the scrim when closed and closes on mega link click + route change", () => {
-    // Conditional mount — no leftover dim layer after mouseleave/Escape/nav.
-    expect(megaSrc).toMatch(
-      /\{open \? \([\s\S]*?data-testid="shop-mega-scrim"[\s\S]*?\) : null\}/,
-    );
+    // Portaled + conditional mount — not a hover-root child, so mouseleave works.
+    expect(megaSrc).toMatch(/createPortal/);
+    expect(megaSrc).toMatch(/data-testid="shop-mega-scrim"/);
+    expect(megaSrc).toMatch(/open && portalReady/);
     expect(megaSrc).toMatch(/target\?\.closest\("a\[href\]"\)/);
     expect(megaSrc).toMatch(/\}, \[pathname\]\)/);
     expect(megaSrc).toMatch(/data-mega-open=\{open \? "true" : "false"\}/);
+    expect(megaSrc).toMatch(/onMouseLeave=\{\(\) => \{[\s\S]*?closeNow\(\)/);
   });
 
   it("closes the mega menu on Escape and returns focus to the opener", () => {
