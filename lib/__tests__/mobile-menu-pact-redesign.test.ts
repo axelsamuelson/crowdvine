@@ -61,9 +61,10 @@ describe("PACT mobile menu redesign", () => {
   });
 
   it("renders MENY/STÄNG as text-only (no gray plate) with focus ring", () => {
-    expect(menuSrc).toMatch(/variant="ghost"/);
+    expect(menuSrc).toMatch(/Text only — no fill/);
     expect(menuSrc).toMatch(/hover:bg-transparent/);
     expect(menuSrc).toMatch(/focus-visible:ring-1/);
+    expect(menuSrc).toMatch(/type="button"/);
   });
 
   it("tagline: not italic on PACT; EN sentence case; SV wording unchanged", () => {

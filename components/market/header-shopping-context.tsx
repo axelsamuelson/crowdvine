@@ -88,8 +88,8 @@ function ShoppingContextPicker({ className }: { className?: string }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
-  /** Right offset so a fixed panel stays aligned under the trigger. */
-  const [panelRight, setPanelRight] = useState(0);
+  /** Fixed panel: top = header bottom edge; right aligned to trigger. */
+  const [panelPos, setPanelPos] = useState({ top: 0, right: 0 });
   const { t } = useTranslations();
   const router = useRouter();
   const pathname = usePathname();
@@ -99,14 +99,18 @@ function ShoppingContextPicker({ className }: { className?: string }) {
 
   useLayoutEffect(() => {
     if (!open) return;
-    function syncRight() {
+    function syncPos() {
       const trigger = triggerRef.current;
-      if (!trigger) return;
-      setPanelRight(window.innerWidth - trigger.getBoundingClientRect().right);
+      const header = document.querySelector("header");
+      if (!trigger || !header) return;
+      setPanelPos({
+        top: header.getBoundingClientRect().bottom,
+        right: window.innerWidth - trigger.getBoundingClientRect().right,
+      });
     }
-    syncRight();
-    window.addEventListener("resize", syncRight);
-    return () => window.removeEventListener("resize", syncRight);
+    syncPos();
+    window.addEventListener("resize", syncPos);
+    return () => window.removeEventListener("resize", syncPos);
   }, [open]);
 
   useEffect(() => {
@@ -205,10 +209,10 @@ function ShoppingContextPicker({ className }: { className?: string }) {
           role="dialog"
           aria-label={ariaLabel}
           data-testid="shopping-context-panel"
-          style={{ right: panelRight }}
+          style={{ top: panelPos.top, right: panelPos.right }}
           className={cn(
-            // Flush under the fixed header bar (--top-spacing == header height).
-            "fixed top-[var(--top-spacing)] z-50 w-[460px] max-w-[min(100vw-2rem,460px)] border bg-background shadow-none",
+            // Flush under header bottom (incl. 1px rule); top set from header rect.
+            "fixed z-50 w-[460px] max-w-[min(100vw-2rem,460px)] border bg-background shadow-none",
             RULE,
           )}
         >

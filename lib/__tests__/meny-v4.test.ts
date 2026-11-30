@@ -167,7 +167,8 @@ describe("meny v4 wiring (source)", () => {
     expect(pickerSrc).toMatch(/shopping\.pricesShownForCountry/);
     expect(pickerSrc).toMatch(/data-testid="shopping-context-footer"/);
     expect(pickerSrc).toMatch(/✓/);
-    expect(pickerSrc).toMatch(/fixed top-\[var\(--top-spacing\)\]/);
+    expect(pickerSrc).toMatch(/fixed z-50 w-\[460px\]/);
+    expect(pickerSrc).toMatch(/header\.getBoundingClientRect\(\)\.bottom/);
     expect(pickerSrc).toMatch(/ChevronDown/);
   });
 

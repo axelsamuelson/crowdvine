@@ -266,26 +266,39 @@ export function MobileMenu({
 
   return (
     <>
-      <Button
-        ref={menuButtonRef}
-        onClick={() => (isOpen ? closeMobileMenu() : openMobileMenu())}
-        aria-expanded={isOpen}
-        aria-label={isOpen ? t("common.closeMenu") : t("common.openMenu")}
-        data-testid={isOpen ? "mobile-menu-close" : "mobile-menu-open"}
-        variant="ghost"
-        size="sm"
-        className={cn(
-          // PACT: text-only MENY/STÄNG — no gray fill/hover plate; keep keyboard focus ring.
-          "h-11 min-h-11 min-w-[56px] rounded-sm px-1 shadow-none ring-0",
-          "bg-transparent hover:bg-transparent hover:text-foreground",
-          "focus-visible:ring-1 focus-visible:ring-foreground/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-          isDirtywineSite
-            ? "normal-case md:hidden"
-            : "uppercase text-foreground md:hidden",
-        )}
-      >
-        {isOpen && pactShell ? t("common.close") : t("common.menu")}
-      </Button>
+      {pactShell ? (
+        <button
+          ref={menuButtonRef}
+          type="button"
+          onClick={() => (isOpen ? closeMobileMenu() : openMobileMenu())}
+          aria-expanded={isOpen}
+          aria-label={isOpen ? t("common.closeMenu") : t("common.openMenu")}
+          data-testid={isOpen ? "mobile-menu-close" : "mobile-menu-open"}
+          className={cn(
+            // Text only — no fill, blur, or hover plate; keyboard focus ring kept.
+            "inline-flex h-11 min-h-11 min-w-[56px] items-center justify-center rounded-sm px-1",
+            "bg-transparent text-sm font-semibold uppercase text-foreground shadow-none",
+            "hover:bg-transparent focus-visible:outline-none",
+            "focus-visible:ring-1 focus-visible:ring-foreground/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+            "md:hidden",
+          )}
+        >
+          {isOpen ? t("common.close") : t("common.menu")}
+        </button>
+      ) : (
+        <Button
+          ref={menuButtonRef}
+          onClick={() => (isOpen ? closeMobileMenu() : openMobileMenu())}
+          aria-expanded={isOpen}
+          aria-label={isOpen ? t("common.closeMenu") : t("common.openMenu")}
+          data-testid={isOpen ? "mobile-menu-close" : "mobile-menu-open"}
+          variant="secondary"
+          size="sm"
+          className="h-11 min-h-11 min-w-[56px] rounded-sm normal-case md:hidden"
+        >
+          {isOpen ? t("common.close") : t("common.menu")}
+        </Button>
+      )}
 
       <div
         className={cn(
