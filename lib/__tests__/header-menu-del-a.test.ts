@@ -90,6 +90,15 @@ describe("header menu del A", () => {
     expect(menuSrc).toMatch(/menuButtonRef\.current\?\.focus\(\)/);
   });
 
+  it("keeps mobile menu open/close callbacks stable (useCallback in provider)", () => {
+    const ctxSrc = readFileSync(
+      resolve(process.cwd(), "components/layout/header/mobile-menu-context.tsx"),
+      "utf8",
+    );
+    expect(ctxSrc).toMatch(/useCallback\(\(\) => setIsOpen\(true\), \[\]\)/);
+    expect(ctxSrc).toMatch(/useCallback\(\(\) => setIsOpen\(false\), \[\]\)/);
+  });
+
   it("shows a › affordance on ALLA NATURVINER when it opens a submenu", () => {
     expect(menuSrc).toMatch(/>\s*›\s*</);
     expect(menuSrc).toMatch(/aria-expanded=\{shopOpen\}/);
