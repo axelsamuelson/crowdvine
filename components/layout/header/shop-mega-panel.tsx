@@ -6,17 +6,20 @@ import { cn } from "@/lib/utils";
 /** Same 1px black rule as mobile level-2 (no zebra / no light-gray alternation). */
 export const MEGA_RULE = "border-[#0A0A0A]";
 
-const ROW = cn(
-  "flex min-h-12 min-w-0 items-center whitespace-normal border-b px-4 py-2 font-semibold text-sm uppercase leading-snug text-foreground no-underline",
+/** Meny B desktop: 14px medium, sentence case (prototype desktop-b). */
+const ROW_B = cn(
+  "flex min-h-12 min-w-0 items-center whitespace-normal border-b px-4 py-2 text-sm font-medium tracking-[-0.01em] text-foreground no-underline",
   MEGA_RULE,
 );
 
 export function ShopMegaColumns({
   columns,
   layout,
+  onAllAction,
 }: {
   columns: readonly MegaMenuColumn[];
   layout: "grid" | "stack";
+  onAllAction?: (target: "producers" | "grapes") => void;
 }) {
   if (layout === "stack") {
     return (
@@ -25,7 +28,7 @@ export function ShopMegaColumns({
           <section key={column.id}>
             <h2
               className={cn(
-                "flex h-12 items-center border-b bg-background px-4 font-semibold text-base uppercase text-foreground",
+                "flex h-12 items-center border-b-[3px] bg-background px-4 font-semibold text-base uppercase text-foreground",
                 MEGA_RULE,
               )}
             >
@@ -37,7 +40,7 @@ export function ShopMegaColumns({
                   <a
                     href={link.href}
                     className={cn(
-                      ROW,
+                      ROW_B,
                       "hover:bg-foreground hover:text-background",
                     )}
                   >
@@ -45,6 +48,26 @@ export function ShopMegaColumns({
                   </a>
                 </li>
               ))}
+              {column.allAction ? (
+                <li>
+                  <button
+                    type="button"
+                    className={cn(
+                      ROW_B,
+                      "w-full justify-between text-left hover:bg-foreground hover:text-background",
+                    )}
+                    onClick={() => onAllAction?.(column.allAction!.target)}
+                  >
+                    <span>{column.allAction.label}</span>
+                    <span className="flex items-center gap-2.5">
+                      <i className="not-italic text-[13px] text-[#6b6b6b]">
+                        {column.allAction.countLabel}
+                      </i>
+                      <b className="text-lg font-semibold">›</b>
+                    </span>
+                  </button>
+                </li>
+              ) : null}
             </ul>
           </section>
         ))}
@@ -52,8 +75,6 @@ export function ShopMegaColumns({
     );
   }
 
-  // One flex column per mega column so empty cells never paint gray rules
-  // or zebra fills — only real rows get the same 1px black border-b.
   return (
     <div
       className="grid bg-background"
@@ -65,7 +86,7 @@ export function ShopMegaColumns({
         <div key={column.id} className="flex min-w-0 flex-col bg-background">
           <h2
             className={cn(
-              "flex h-12 shrink-0 items-center border-b bg-background px-4 font-semibold text-base uppercase text-foreground",
+              "flex h-12 shrink-0 items-center border-b-[3px] bg-background px-4 font-semibold text-base uppercase text-foreground",
               MEGA_RULE,
             )}
           >
@@ -75,14 +96,30 @@ export function ShopMegaColumns({
             <a
               key={link.href}
               href={link.href}
-              className={cn(
-                ROW,
-                "hover:bg-foreground hover:text-background",
-              )}
+              className={cn(ROW_B, "hover:bg-foreground hover:text-background")}
             >
               {link.label}
             </a>
           ))}
+          {column.allAction ? (
+            <button
+              type="button"
+              className={cn(
+                ROW_B,
+                "w-full justify-between text-left hover:bg-foreground hover:text-background",
+              )}
+              onClick={() => onAllAction?.(column.allAction!.target)}
+              aria-controls={`menu-b-all-${column.allAction.target}`}
+            >
+              <span>{column.allAction.label}</span>
+              <span className="flex items-center gap-2.5">
+                <i className="not-italic text-[13px] text-[#6b6b6b] group-hover:text-[#bdbdbd]">
+                  {column.allAction.countLabel}
+                </i>
+                <b className="text-lg font-semibold">›</b>
+              </span>
+            </button>
+          ) : null}
         </div>
       ))}
     </div>

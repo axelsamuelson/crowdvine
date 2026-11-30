@@ -26,24 +26,18 @@ import { ShopMegaColumns } from "./shop-mega-panel";
 import { MobileShoppingContextRow } from "@/components/market/header-shopping-context";
 import {
   BOX_PATH,
-  STYLE_PLP_LINKS,
+  stylePlpLinks,
   mobileGrapeLinks,
   mobileRegionLinks,
   splitTrailingParenGroup,
   PICKER_COUNTRIES_LEFT,
   PICKER_COUNTRIES_RIGHT,
 } from "@/lib/nav/mobile-menu-v4";
-
-function RegionLinkLabel({ label }: { label: string }) {
-  const parts = splitTrailingParenGroup(label);
-  if (!parts) return <>{label}</>;
-  return (
-    <>
-      {parts.lead}
-      <span className="whitespace-nowrap">{parts.paren}</span>
-    </>
-  );
-}
+import type { MenuBDirectory } from "@/lib/nav/menu-b-directory";
+import {
+  MenuBGrapesAllView,
+  MenuBProducersAllView,
+} from "@/components/layout/header/menu-b-all-view";
 import {
   countryMenuLabel,
   displayCurrencyForCountry,
@@ -55,6 +49,17 @@ import {
   readShipToCookie,
 } from "@/lib/market/ship-to-client";
 import { cn } from "@/lib/utils";
+
+function RegionLinkLabel({ label }: { label: string }) {
+  const parts = splitTrailingParenGroup(label);
+  if (!parts) return <>{label}</>;
+  return (
+    <>
+      {parts.lead}
+      <span className="whitespace-nowrap">{parts.paren}</span>
+    </>
+  );
+}
 
 const PACT_RULE = "border-[#0A0A0A]";
 
@@ -80,6 +85,8 @@ type PactPanel =
   | "region"
   | "grape"
   | "producers"
+  | "all-producers"
+  | "all-grapes"
   | "locale";
 
 function chooseCountry(countryCode: string) {
@@ -94,11 +101,13 @@ export function MobileMenu({
   popularCollections,
   shopLinks,
   shopColumns,
+  menuDirectory = null,
   isDirtywineSite,
 }: {
   popularCollections: { handle: string; title: string }[];
   shopLinks: readonly ShopNavLink[];
   shopColumns: readonly MegaMenuColumn[];
+  menuDirectory?: MenuBDirectory | null;
   isDirtywineSite: boolean;
 }) {
   const { t } = useTranslations();
@@ -127,12 +136,15 @@ export function MobileMenu({
   const { showPortalToggle } = usePortalAccess();
   const { isAdmin } = useAdminStatus();
   const locale = paths.locale === "en" ? "en" : "sv";
-  const styleLinks = STYLE_PLP_LINKS[locale];
+  const styleLinks = stylePlpLinks(locale);
   const regionLinks = mobileRegionLinks(shopColumns);
   const grapeLinks = mobileGrapeLinks(shopColumns);
   const producerLinks = popularCollections
     .filter((c) => c.handle !== "wine-boxes")
-    .slice(0, 12);
+    .slice(0, 7);
+  const grapeCount = menuDirectory?.grapes.length ?? grapeLinks.length;
+  const producerCount = menuDirectory?.producers.length ?? producerLinks.length;
+  const regionCount = menuDirectory?.regionCount ?? 0;
   const countryCode = ship ?? geo ?? "SE";
   const currencyCode = displayCurrencyForCountry(countryCode);
 
@@ -169,6 +181,10 @@ export function MobileMenu({
     function onKey(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
       event.preventDefault();
+      if (!isDirtywineSite && (pactPanel === "all-producers" || pactPanel === "all-grapes")) {
+        setPactPanel(pactPanel === "all-producers" ? "producers" : "grape");
+        return;
+      }
       if (!isDirtywineSite && pactPanel !== "root") {
         setPactPanel("root");
         return;
@@ -232,18 +248,25 @@ export function MobileMenu({
     title,
     children,
     active,
+    backLabel,
+    onBack,
+    zClass = "z-[65]",
   }: {
     id: string;
-    title: string;
+    title: ReactNode;
     children: ReactNode;
     active: boolean;
+    backLabel?: string;
+    onBack?: () => void;
+    zClass?: string;
   }) {
     return (
       <div
         id={id}
         data-testid={`mobile-menu-panel-${id}`}
         className={cn(
-          "fixed inset-x-0 bottom-0 top-[var(--top-spacing)] z-[65] flex flex-col border-y border-[#0A0A0A] bg-background",
+          "fixed inset-x-0 bottom-0 top-[var(--top-spacing)] flex flex-col border-y border-[#0A0A0A] bg-background",
+          zClass,
           active ? "visible" : "invisible pointer-events-none",
         )}
         aria-hidden={!active}
@@ -251,9 +274,9 @@ export function MobileMenu({
         <button
           type="button"
           className={cn(ROW_SM, "sticky top-0 z-10 shrink-0 border-b bg-background px-4")}
-          onClick={backToRoot}
+          onClick={onBack ?? backToRoot}
         >
-          <span>‹ {t("common.back")}</span>
+          <span>‹ {backLabel ?? t("common.back")}</span>
         </button>
         <div className="min-h-0 flex-1 overflow-y-auto">
           <h2 className={SUB_TITLE}>{title}</h2>
@@ -263,6 +286,9 @@ export function MobileMenu({
       </div>
     );
   }
+
+  const tVars = (key: string, vars?: Record<string, string | number>) =>
+    translate(locale, key, vars);
 
   return (
     <>
@@ -467,13 +493,6 @@ export function MobileMenu({
 
                 <p className={LABEL}>{t("nav.more")}</p>
                 <a
-                  href={BOX_PATH[locale]}
-                  onClick={closeMobileMenu}
-                  className={ROW_SM}
-                >
-                  <span>{t("nav.boxes")}</span>
-                </a>
-                <a
                   href={paths.guides}
                   onClick={closeMobileMenu}
                   className={ROW_SM}
@@ -494,6 +513,16 @@ export function MobileMenu({
                 >
                   <span>{t("common.profile")}</span>
                 </a>
+                <div className={cn("flex justify-between border-t pt-[18px] text-xs text-[#737373]", PACT_RULE)}>
+                  <a href="mailto:customer@pactwines.com">customer@pactwines.com</a>
+                  <a
+                    href="https://www.instagram.com/pactwines/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {t("nav.instagram")}
+                  </a>
+                </div>
 
                 <MobileShoppingContextRow
                   onOpen={() => openPanel("locale")}
@@ -596,6 +625,16 @@ export function MobileMenu({
                   </a>
                 </li>
               ))}
+              <li>
+                <a
+                  href={BOX_PATH[locale]}
+                  onClick={closeMobileMenu}
+                  className={cn(ROW_LG, "border-t-0 border-b")}
+                >
+                  <span>{t("nav.boxes")}</span>
+                  <span aria-hidden>→</span>
+                </a>
+              </li>
             </ul>
           </SubpageShell>
 
@@ -640,6 +679,21 @@ export function MobileMenu({
                   </a>
                 </li>
               ))}
+              <li>
+                <button
+                  type="button"
+                  className={cn(ROW_LG, "min-h-[68px] border-t-0 border-b text-left")}
+                  onClick={() => openPanel("all-grapes")}
+                >
+                  <span className="flex flex-col gap-1 py-1.5">
+                    <span>{t("nav.allGrapes")}</span>
+                    <span className="text-xs font-normal normal-case tracking-[0.02em] text-[#6b6b6b]">
+                      {tVars("nav.allGrapesCount", { count: grapeCount })}
+                    </span>
+                  </span>
+                  <span aria-hidden className="text-2xl">›</span>
+                </button>
+              </li>
             </ul>
           </SubpageShell>
 
@@ -661,7 +715,71 @@ export function MobileMenu({
                   </a>
                 </li>
               ))}
+              <li>
+                <button
+                  type="button"
+                  className={cn(ROW_LG, "min-h-[68px] border-t-0 border-b text-left")}
+                  onClick={() => openPanel("all-producers")}
+                >
+                  <span className="flex flex-col gap-1 py-1.5">
+                    <span>{t("nav.allProducers")}</span>
+                    <span className="text-xs font-normal normal-case tracking-[0.02em] text-[#6b6b6b]">
+                      {tVars("nav.allProducersCount", {
+                        count: producerCount,
+                        regions: regionCount,
+                      })}
+                    </span>
+                  </span>
+                  <span aria-hidden className="text-2xl">›</span>
+                </button>
+              </li>
             </ul>
+          </SubpageShell>
+
+          <SubpageShell
+            id="all-grapes"
+            title={
+              <>
+                {t("nav.allGrapes")}{" "}
+                <span className="ml-2 font-medium text-[#8a8a8a]">{grapeCount}</span>
+              </>
+            }
+            active={isOpen && pactPanel === "all-grapes"}
+            backLabel={t("nav.grape")}
+            onBack={() => openPanel("grape")}
+            zClass="z-[70]"
+          >
+            {menuDirectory ? (
+              <MenuBGrapesAllView
+                grapes={menuDirectory.grapes}
+                locale={locale}
+                variant="mobile"
+                hasColorData={menuDirectory.hasGrapeColorData}
+                onClose={() => openPanel("grape")}
+                t={tVars}
+                shopPath={paths.shop}
+              />
+            ) : null}
+          </SubpageShell>
+
+          <SubpageShell
+            id="all-producers"
+            title={t("nav.allProducers")}
+            active={isOpen && pactPanel === "all-producers"}
+            backLabel={t("nav.producers")}
+            onBack={() => openPanel("producers")}
+            zClass="z-[70]"
+          >
+            {menuDirectory ? (
+              <MenuBProducersAllView
+                producers={menuDirectory.producers}
+                locale={locale}
+                variant="mobile"
+                onClose={() => openPanel("producers")}
+                t={tVars}
+                producersPath={paths.producers}
+              />
+            ) : null}
           </SubpageShell>
 
           <SubpageShell
