@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import type {
   MenuGrapeEntry,
@@ -204,6 +204,7 @@ export function MenuBGrapesAllView({
   onClose,
   t,
   shopPath,
+  onVisibleCountChange,
 }: {
   grapes: readonly MenuGrapeEntry[];
   locale: AppLocale;
@@ -212,6 +213,8 @@ export function MenuBGrapesAllView({
   onClose: () => void;
   t: (key: string, vars?: Record<string, string | number>) => string;
   shopPath: string;
+  /** Prototype: heading count always tracks visible (filtered) rows. */
+  onVisibleCountChange?: (count: number) => void;
 }) {
   const [q, setQ] = useState("");
   const [color, setColor] = useState<"" | "red" | "white">("");
@@ -232,7 +235,12 @@ export function MenuBGrapesAllView({
     return [...set].sort((a, b) => a.localeCompare(b, "sv"));
   }, [filtered]);
 
-  const count = color ? filtered.length : grapes.length;
+  // Same rule as prototyp desktop.js / mobil.js: hn.textContent = visible count.
+  const count = filtered.length;
+
+  useEffect(() => {
+    onVisibleCountChange?.(count);
+  }, [count, onVisibleCountChange]);
 
   const colorFilter =
     hasColorData ? (

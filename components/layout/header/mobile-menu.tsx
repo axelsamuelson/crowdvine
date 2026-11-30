@@ -124,6 +124,9 @@ export function MobileMenu({
   const [showScrollFade, setShowScrollFade] = useState(false);
   const [ship, setShip] = useState<string | null>(null);
   const [geo, setGeo] = useState<string | null>(null);
+  const [visibleGrapeCount, setVisibleGrapeCount] = useState<number | null>(
+    null,
+  );
 
   const dirtyNavItems = [
     { href: paths.shop, label: t("common.shop") },
@@ -143,6 +146,7 @@ export function MobileMenu({
     .filter((c) => c.handle !== "wine-boxes")
     .slice(0, 7);
   const grapeCount = menuDirectory?.grapes.length ?? grapeLinks.length;
+  const grapeHeadingCount = visibleGrapeCount ?? grapeCount;
   const producerCount = menuDirectory?.producers.length ?? producerLinks.length;
   const regionCount = menuDirectory?.regionCount ?? 0;
   const countryCode = ship ?? geo ?? "SE";
@@ -741,7 +745,9 @@ export function MobileMenu({
             title={
               <>
                 {t("nav.allGrapes")}{" "}
-                <span className="ml-2 font-medium text-[#8a8a8a]">{grapeCount}</span>
+                <span className="ml-2 font-medium text-[#8a8a8a]">
+                  {grapeHeadingCount}
+                </span>
               </>
             }
             active={isOpen && pactPanel === "all-grapes"}
@@ -758,6 +764,7 @@ export function MobileMenu({
                 onClose={() => openPanel("grape")}
                 t={tVars}
                 shopPath={paths.shop}
+                onVisibleCountChange={setVisibleGrapeCount}
               />
             ) : null}
           </SubpageShell>
