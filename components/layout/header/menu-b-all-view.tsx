@@ -12,6 +12,10 @@ import type { AppLocale } from "@/lib/i18n/locale";
 
 const RULE = "border-[#0A0A0A]";
 
+/** Hide Chromium's blue native clear control; RENSA is the only clear affordance. */
+const SEARCH_INPUT =
+  "min-w-0 flex-1 bg-transparent outline-none [&::-webkit-search-cancel-button]:hidden";
+
 function wineCountLabel(
   count: number,
   locale: AppLocale,
@@ -75,7 +79,7 @@ export function MenuBProducersAllView({
               onChange={(e) => setQ(e.target.value)}
               placeholder={t("nav.searchProducerOrPlace")}
               aria-label={t("nav.searchProducerOrPlace")}
-              className="min-w-0 flex-1 bg-transparent text-sm outline-none"
+              className={cn(SEARCH_INPUT, "text-sm")}
               autoComplete="off"
               spellCheck={false}
             />
@@ -145,7 +149,7 @@ export function MenuBProducersAllView({
           onChange={(e) => setQ(e.target.value)}
           placeholder={t("nav.searchProducerOrPlace")}
           aria-label={t("nav.searchProducerOrPlace")}
-          className="min-w-0 flex-1 bg-transparent text-base outline-none"
+          className={cn(SEARCH_INPUT, "text-base")}
           autoComplete="off"
           spellCheck={false}
         />
@@ -307,7 +311,7 @@ export function MenuBGrapesAllView({
               onChange={(e) => setQ(e.target.value)}
               placeholder={t("nav.searchGrape")}
               aria-label={t("nav.searchGrape")}
-              className="min-w-0 flex-1 bg-transparent text-sm outline-none"
+              className={cn(SEARCH_INPUT, "text-sm")}
               autoComplete="off"
               spellCheck={false}
             />
@@ -372,7 +376,7 @@ export function MenuBGrapesAllView({
           onChange={(e) => setQ(e.target.value)}
           placeholder={t("nav.searchGrape")}
           aria-label={t("nav.searchGrape")}
-          className="min-w-0 flex-1 bg-transparent text-base outline-none"
+          className={cn(SEARCH_INPUT, "text-base")}
           autoComplete="off"
           spellCheck={false}
         />
