@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Globe } from "lucide-react";
+import { ChevronDown, Globe } from "lucide-react";
 import {
   Popover,
   PopoverContent,
@@ -88,12 +88,26 @@ function ShoppingContextPicker({ className }: { className?: string }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
+  /** Right offset so a fixed panel stays aligned under the trigger. */
+  const [panelRight, setPanelRight] = useState(0);
   const { t } = useTranslations();
   const router = useRouter();
   const pathname = usePathname();
   const appLocale = useSurfaceLocale();
   const code = useShipGeo();
   const currencyCode = displayCurrencyForCountry(code);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    function syncRight() {
+      const trigger = triggerRef.current;
+      if (!trigger) return;
+      setPanelRight(window.innerWidth - trigger.getBoundingClientRect().right);
+    }
+    syncRight();
+    window.addEventListener("resize", syncRight);
+    return () => window.removeEventListener("resize", syncRight);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -179,9 +193,10 @@ function ShoppingContextPicker({ className }: { className?: string }) {
         onClick={() => setOpen((v) => !v)}
       >
         <span>{label}</span>
-        <span aria-hidden className="text-[10px] leading-none">
-          {open ? "⌃" : "⌄"}
-        </span>
+        <ChevronDown
+          className={cn("size-3.5 shrink-0 transition-transform", open && "rotate-180")}
+          aria-hidden
+        />
       </button>
       {open ? (
         <div
@@ -190,8 +205,10 @@ function ShoppingContextPicker({ className }: { className?: string }) {
           role="dialog"
           aria-label={ariaLabel}
           data-testid="shopping-context-panel"
+          style={{ right: panelRight }}
           className={cn(
-            "absolute right-0 top-full z-50 mt-2 w-[460px] max-w-[min(100vw-2rem,460px)] border bg-background shadow-none",
+            // Flush under the fixed header bar (--top-spacing == header height).
+            "fixed top-[var(--top-spacing)] z-50 w-[460px] max-w-[min(100vw-2rem,460px)] border bg-background shadow-none",
             RULE,
           )}
         >

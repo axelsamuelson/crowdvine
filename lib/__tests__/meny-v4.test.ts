@@ -14,6 +14,7 @@ import {
   PICKER_COUNTRIES_RIGHT,
   mobileRegionLinks,
   mobileGrapeLinks,
+  splitTrailingParenGroup,
 } from "@/lib/nav/mobile-menu-v4";
 import type { MegaMenuColumn } from "@/lib/nav/shop-mega-menu";
 
@@ -80,6 +81,17 @@ describe("meny v4 style + mega link structure", () => {
     expect(
       STYLE_PLP_LINKS.sv.some((l) => /ros[eé]/i.test(l.href)),
     ).toBe(false);
+  });
+
+  it("keeps trailing (Sud-Ouest) as a nowrap unit without changing the string", () => {
+    const label = "Sydvästra Frankrike (Sud-Ouest)";
+    const parts = splitTrailingParenGroup(label);
+    expect(parts).toEqual({
+      lead: "Sydvästra Frankrike ",
+      paren: "(Sud-Ouest)",
+    });
+    expect(`${parts!.lead}${parts!.paren}`).toBe(label);
+    expect(splitTrailingParenGroup("Languedoc")).toBeNull();
   });
 
   it("reuses mega region/grape hrefs for mobile subpages", () => {
@@ -155,6 +167,13 @@ describe("meny v4 wiring (source)", () => {
     expect(pickerSrc).toMatch(/shopping\.pricesShownForCountry/);
     expect(pickerSrc).toMatch(/data-testid="shopping-context-footer"/);
     expect(pickerSrc).toMatch(/✓/);
+    expect(pickerSrc).toMatch(/fixed top-\[var\(--top-spacing\)\]/);
+    expect(pickerSrc).toMatch(/ChevronDown/);
+  });
+
+  it("locks PACT header height to --top-spacing (content offset match)", () => {
+    expect(headerSrc).toMatch(/h-\[var\(--top-spacing\)\]/);
+    expect(headerSrc).toMatch(/box-border/);
   });
 
   it("wires mobile L1 rows (→ vs ›) and Land och språk subpage", () => {

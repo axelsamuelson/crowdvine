@@ -129,10 +129,13 @@ export function Header({
   return (
     <header
       className={cn(
-        "fixed top-0 left-0 z-50 w-full p-sides",
-        !isDirtywineSite && "bg-background border-b border-border/40",
+        "fixed top-0 left-0 z-50 w-full",
+        // PACT: height locks to --top-spacing so pt-top-spacing / sticky offsets match
+        // the real bar (incl. 1px border via border-box). Horizontal padding only.
+        !isDirtywineSite &&
+          "box-border h-[var(--top-spacing)] border-b border-border/40 bg-background px-sides",
         isDirtywineSite
-          ? "flex items-center justify-between md:grid md:grid-cols-12 md:gap-sides md:items-start"
+          ? "flex items-center justify-between p-sides md:grid md:grid-cols-12 md:items-start md:gap-sides"
           : "grid grid-cols-3 items-center md:flex md:items-center md:justify-between md:gap-sides",
       )}
     >

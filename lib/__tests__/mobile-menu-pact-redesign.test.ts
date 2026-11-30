@@ -60,6 +60,12 @@ describe("PACT mobile menu redesign", () => {
     expect(menuSrc).toMatch(/fixed inset-x-0 bottom-0 top-\[var\(--top-spacing\)\] z-\[60\]/);
   });
 
+  it("renders MENY/STÄNG as text-only (no gray plate) with focus ring", () => {
+    expect(menuSrc).toMatch(/variant="ghost"/);
+    expect(menuSrc).toMatch(/hover:bg-transparent/);
+    expect(menuSrc).toMatch(/focus-visible:ring-1/);
+  });
+
   it("tagline: not italic on PACT; EN sentence case; SV wording unchanged", () => {
     expect(menuSrc).toMatch(
       /text-\[14px\] font-normal leading-tight text-\[#737373\]/,

@@ -62,6 +62,18 @@ export function mobileRegionLinks(
   return megaColumnLinks(columns, "region");
 }
 
+/**
+ * Keep a trailing "(…)" group on one line (e.g. Sydvästra Frankrike + (Sud-Ouest)).
+ * Returns plain parts for a nowrap span — does not change the visible/SSR string.
+ */
+export function splitTrailingParenGroup(
+  label: string,
+): { lead: string; paren: string } | null {
+  const match = label.match(/^(.*?)(\s*)(\([^)]+\))\s*$/u);
+  if (!match || !match[1]?.trim() || !match[3]) return null;
+  return { lead: `${match[1]}${match[2] ?? ""}`, paren: match[3] };
+}
+
 export function mobileGrapeLinks(
   columns: readonly MegaMenuColumn[],
 ): MegaMenuLink[] {

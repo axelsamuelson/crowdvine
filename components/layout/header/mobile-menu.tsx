@@ -29,9 +29,21 @@ import {
   STYLE_PLP_LINKS,
   mobileGrapeLinks,
   mobileRegionLinks,
+  splitTrailingParenGroup,
   PICKER_COUNTRIES_LEFT,
   PICKER_COUNTRIES_RIGHT,
 } from "@/lib/nav/mobile-menu-v4";
+
+function RegionLinkLabel({ label }: { label: string }) {
+  const parts = splitTrailingParenGroup(label);
+  if (!parts) return <>{label}</>;
+  return (
+    <>
+      {parts.lead}
+      <span className="whitespace-nowrap">{parts.paren}</span>
+    </>
+  );
+}
 import {
   countryMenuLabel,
   displayCurrencyForCountry,
@@ -260,13 +272,17 @@ export function MobileMenu({
         aria-expanded={isOpen}
         aria-label={isOpen ? t("common.closeMenu") : t("common.openMenu")}
         data-testid={isOpen ? "mobile-menu-close" : "mobile-menu-open"}
-        variant="secondary"
+        variant="ghost"
         size="sm"
-        className={
+        className={cn(
+          // PACT: text-only MENY/STÄNG — no gray fill/hover plate; keep keyboard focus ring.
+          "h-11 min-h-11 min-w-[56px] rounded-sm px-1 shadow-none ring-0",
+          "bg-transparent hover:bg-transparent hover:text-foreground",
+          "focus-visible:ring-1 focus-visible:ring-foreground/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
           isDirtywineSite
-            ? "h-11 min-h-11 min-w-[56px] rounded-sm normal-case md:hidden"
-            : "h-11 min-h-11 min-w-[56px] rounded-sm uppercase md:hidden"
-        }
+            ? "normal-case md:hidden"
+            : "uppercase text-foreground md:hidden",
+        )}
       >
         {isOpen && pactShell ? t("common.close") : t("common.menu")}
       </Button>
@@ -583,7 +599,9 @@ export function MobileMenu({
                     onClick={closeMobileMenu}
                     className={cn(ROW_LG, "border-t-0 border-b")}
                   >
-                    <span>{link.label}</span>
+                    <span>
+                      <RegionLinkLabel label={link.label} />
+                    </span>
                     <span aria-hidden>→</span>
                   </a>
                 </li>
