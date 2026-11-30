@@ -8,6 +8,8 @@ export interface GrapeVariety {
   id: string;
   name: string;
   description: string | null;
+  /** Skin color: red | white | grey. Null until product backfill. */
+  color: "red" | "white" | "grey" | null;
   created_at: string;
   updated_at: string;
 }
