@@ -33,7 +33,7 @@ import {
   PICKER_COUNTRIES_LEFT,
   PICKER_COUNTRIES_RIGHT,
 } from "@/lib/nav/mobile-menu-v4";
-import type { MenuBDirectory } from "@/lib/nav/menu-b-directory";
+import type { MenuBDirectory } from "@/lib/nav/menu-b-types";
 import {
   MenuBGrapesAllView,
   MenuBProducersAllView,

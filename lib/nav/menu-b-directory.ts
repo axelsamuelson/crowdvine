@@ -9,39 +9,22 @@ import {
   FALLBACK_GRAPE_COLORS,
   type GrapeMenuColor,
 } from "@/lib/nav/grape-color-fallback";
+import type {
+  MenuBDirectory,
+  MenuGrapeEntry,
+  MenuProducerEntry,
+} from "@/lib/nav/menu-b-types";
 import { getShopMenuCatalog } from "@/lib/nav/shop-menu-catalog";
 import { getCachedShopCollections } from "@/lib/shop/cached-layout-data";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { getCategoryUrlForGrape } from "@/lib/wine-categories";
-import type { AppLocale } from "@/lib/i18n/locale";
 
-export type MenuProducerEntry = {
-  id: string;
-  handle: string;
-  title: string;
-  region: string | null;
-  wineCount: number;
-  /** Sort key for A–Ö (prefix Domaine/Château stripped). */
-  sortKey: string;
-  letter: string;
-};
-
-export type MenuGrapeEntry = {
-  name: string;
-  hrefSv: string;
-  hrefEn: string;
-  wineCount: number;
-  /** red | white | grey | null when unknown — grey/null only under "Alla". */
-  color: GrapeMenuColor | null;
-  letter: string;
-};
-
-export type MenuBDirectory = {
-  producers: MenuProducerEntry[];
-  grapes: MenuGrapeEntry[];
-  regionCount: number;
-  hasGrapeColorData: boolean;
-};
+export type {
+  MenuBDirectory,
+  MenuGrapeEntry,
+  MenuProducerEntry,
+} from "@/lib/nav/menu-b-types";
+export { grapeHref } from "@/lib/nav/menu-b-types";
 
 const PRODUCER_PREFIX =
   /^(Domaine|Château|Champagne)\s+(de la |des |de |du |d')?/i;
@@ -209,7 +192,3 @@ export const getMenuBDirectory = unstable_cache(
   ["menu-b-directory-v1"],
   { revalidate: 3600 },
 );
-
-export function grapeHref(entry: MenuGrapeEntry, locale: AppLocale): string {
-  return locale === "en" ? entry.hrefEn : entry.hrefSv;
-}

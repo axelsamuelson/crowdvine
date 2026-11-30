@@ -13,7 +13,7 @@ import {
   ShopMegaColumns,
   ShopMegaImageColumn,
 } from "@/components/layout/header/shop-mega-panel";
-import type { MenuBDirectory } from "@/lib/nav/menu-b-directory";
+import type { MenuBDirectory } from "@/lib/nav/menu-b-types";
 import type { MegaMenuColumn } from "@/lib/nav/shop-mega-menu";
 import { useTranslations } from "@/lib/hooks/use-translations";
 import { useLocalizedPaths } from "@/lib/hooks/use-localized-paths";

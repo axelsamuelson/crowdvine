@@ -5,8 +5,8 @@ import { useMemo, useState } from "react";
 import type {
   MenuGrapeEntry,
   MenuProducerEntry,
-} from "@/lib/nav/menu-b-directory";
-import { grapeHref } from "@/lib/nav/menu-b-directory";
+} from "@/lib/nav/menu-b-types";
+import { grapeHref } from "@/lib/nav/menu-b-types";
 import { cn } from "@/lib/utils";
 import type { AppLocale } from "@/lib/i18n/locale";
 
