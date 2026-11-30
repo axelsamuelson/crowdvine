@@ -1,3 +1,4 @@
+import { grapeLabelMatches } from "@/lib/grape-match";
 import type { Product } from "@/lib/shopify/types";
 
 export function filterProductsByGrapes(
@@ -6,7 +7,9 @@ export function filterProductsByGrapes(
 ): Product[] {
   if (!grapes || grapes.length === 0) return products;
 
-  const wanted = new Set(grapes.map((g) => g.toLowerCase()));
+  const wanted = grapes.map((g) => g.trim()).filter(Boolean);
+  if (wanted.length === 0) return products;
+
   return products.filter((product) => {
     const opt = product.options?.find((o) =>
       String(o?.name || "").toLowerCase().includes("grape"),
@@ -14,7 +17,8 @@ export function filterProductsByGrapes(
     if (opt?.values?.length) {
       return opt.values.some((v) => {
         const name = typeof v === "string" ? v : v?.name;
-        return name && wanted.has(String(name).toLowerCase());
+        if (!name) return false;
+        return wanted.some((grape) => grapeLabelMatches(String(name), grape));
       });
     }
 
@@ -23,15 +27,15 @@ export function filterProductsByGrapes(
         return (variant?.selectedOptions || []).some((so) => {
           const n = String(so?.name || "").toLowerCase();
           if (!n.includes("grape")) return false;
-          const value = String(so?.value || "").toLowerCase();
-          return wanted.has(value);
+          const value = String(so?.value || "");
+          return wanted.some((grape) => grapeLabelMatches(value, grape));
         });
       });
     }
 
     if (product.tags?.length) {
       return product.tags.some((t) =>
-        wanted.has(String(t || "").toLowerCase()),
+        wanted.some((grape) => grapeLabelMatches(String(t || ""), grape)),
       );
     }
 

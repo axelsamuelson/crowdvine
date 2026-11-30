@@ -36,6 +36,11 @@ export const SHOP_FILTER_COLORS: ColorDef[] = [
     sv: { slug: "orange-vin", h1: "Orange vin", short: "orange" },
   },
   {
+    db: "Rose",
+    en: { slug: "rose-wine", h1: "Rosé Wine", short: "rose" },
+    sv: { slug: "rose-vin", h1: "Rosé vin", short: "rose" },
+  },
+  {
     db: "Red & White",
     en: {
       slug: "red-and-white-wine",
@@ -89,7 +94,7 @@ export const SHOP_FILTER_FARMING: FarmingDef[] = [
   },
 ];
 
-const PRIMARY_COLOR_DBS = new Set(["Red", "White", "Orange"]);
+const PRIMARY_COLOR_DBS = new Set(["Red", "White", "Orange", "Rose"]);
 
 function isPrimaryShopColor(colorDb: string): boolean {
   return PRIMARY_COLOR_DBS.has(colorDb);
@@ -106,9 +111,11 @@ export const LEGACY_SHOP_REDIRECT_SLUGS = new Set<string>([
   "red-wine",
   "white-wine",
   "orange-wine",
+  "rose-wine",
   "rott-vin",
   "vitt-vin",
   "orange-vin",
+  "rose-vin",
   "natural-wine",
   "naturvin",
   "direktimport-vin",

@@ -3,7 +3,8 @@ export function wineColorDotClass(color: string | null | undefined): string {
   if (c.includes("red")) return "bg-red-600";
   if (c.includes("white")) return "bg-amber-100 ring-1 ring-amber-300";
   if (c.includes("sparkling")) return "bg-blue-500";
-  if (c.includes("rose") || c.includes("rosé")) return "bg-pink-400";
+  // Match shop Rose filter chip (Buvez'en salmon); avoid Tailwind pink-400 raspberry.
+  if (c.includes("rose") || c.includes("rosé")) return "bg-[#F3B9A8]";
   if (c.includes("orange")) return "bg-orange-500";
   return "bg-zinc-400";
 }

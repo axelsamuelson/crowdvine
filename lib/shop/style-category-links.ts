@@ -16,6 +16,7 @@ export const SHOP_ROOT_STYLE_PILL_SLUGS_SV = [
   "rott-naturvin",
   "vitt-naturvin",
   "orange-naturvin",
+  "rose-naturvin",
   "mousserande-vin",
   "pet-nat",
 ] as const;
@@ -24,6 +25,7 @@ export const SHOP_ROOT_STYLE_PILL_SLUGS_EN = [
   "red-natural-wine",
   "white-natural-wine",
   "orange-natural-wine",
+  "rose-natural-wine",
   "sparkling-wine",
   "pet-nat",
 ] as const;

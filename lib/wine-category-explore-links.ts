@@ -25,12 +25,14 @@ const COLOR_HUB_SLUGS_SV = [
   "rott-naturvin",
   "vitt-naturvin",
   "orange-naturvin",
+  "rose-naturvin",
 ] as const;
 
 const COLOR_HUB_SLUGS_EN = [
   "red-natural-wine",
   "white-natural-wine",
   "orange-natural-wine",
+  "rose-natural-wine",
 ] as const;
 
 const STYLE_HUB_SLUGS_SV = ["mousserande-vin", "pet-nat"] as const;
@@ -317,6 +319,20 @@ function colorHubExploreLinks(category: WineCategory): CategoryExploreLink[] {
     });
   }
 
+  if (category.slug === "rose-natural-wine") {
+    links.push({
+      href: "/guides/what-is-natural-wine",
+      label: "What Is Natural Wine? →",
+    });
+  }
+
+  if (category.slug === "rose-naturvin") {
+    links.push({
+      href: "/guider/vad-ar-naturvin",
+      label: "Vad är naturvin? →",
+    });
+  }
+
   if (category.slug === "orange-naturvin") {
     links.push({
       href: "/guider/vad-ar-orange-vin",
@@ -387,6 +403,8 @@ function geoLongTailExploreLinks(
     push(locale === "sv" ? "vitt-naturvin" : "white-natural-wine");
   } else if (color === "Orange") {
     push(locale === "sv" ? "orange-naturvin" : "orange-natural-wine");
+  } else if (color === "Rose") {
+    push(locale === "sv" ? "rose-naturvin" : "rose-natural-wine");
   }
 
   return links.slice(0, 6);
@@ -444,6 +462,9 @@ function colorHubSlugForFilter(
   if (color === "Orange" && farming === "natural") {
     return locale === "sv" ? "orange-naturvin" : "orange-natural-wine";
   }
+  if (color === "Rose" && farming === "natural") {
+    return locale === "sv" ? "rose-naturvin" : "rose-natural-wine";
+  }
   if (color === "Red") {
     return locale === "sv" ? "rott-naturvin" : "red-natural-wine";
   }
@@ -452,6 +473,9 @@ function colorHubSlugForFilter(
   }
   if (color === "Orange") {
     return locale === "sv" ? "orange-naturvin" : "orange-natural-wine";
+  }
+  if (color === "Rose") {
+    return locale === "sv" ? "rose-naturvin" : "rose-natural-wine";
   }
   if (color === "Red & White") {
     return null;

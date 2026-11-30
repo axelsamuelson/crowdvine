@@ -83,7 +83,7 @@ describe("shop mega menu", () => {
       wines: [
         {
           color: "Red",
-          grape_varieties: "Grenache Blanc",
+          grape_varieties: "Grenache, Grenache Blanc",
           tags: ["sparkling"],
           region: "Languedoc",
         },
@@ -98,5 +98,26 @@ describe("shop mega menu", () => {
     expect(hrefs).not.toContain("/vin/pet-nat");
     expect(hrefs).not.toContain("/vin/naturvin-lada");
     expect(hrefs).toContain("/vin/naturvin-languedoc");
+  });
+
+  it("does not treat Grenache Blanc as Grenache in the mega menu", () => {
+    const columns = columnsFromCatalog("sv", {
+      shopLive: true,
+      boxesLive: false,
+      regionCounts: { Languedoc: 1 },
+      wines: [
+        {
+          color: "White",
+          grape_varieties: "Grenache Blanc",
+          tags: [],
+          region: "Languedoc",
+        },
+      ],
+    });
+    const hrefs = columns.flatMap((column) =>
+      column.links.map((link) => link.href),
+    );
+    expect(hrefs).toContain("/vin/grenache-blanc");
+    expect(hrefs).not.toContain("/vin/grenache");
   });
 });
