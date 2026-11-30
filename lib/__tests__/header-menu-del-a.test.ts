@@ -129,9 +129,19 @@ describe("header menu del A", () => {
     expect(pactPanel).not.toMatch(/\brounded\b/);
   });
 
-  it("pads the scroll list by sticky footer height and fades when more remains", () => {
-    expect(menuSrc).toMatch(/paddingBottom: Math\.max\(footerHeight/);
+  it("keeps Sverige·SEK·Svenska in a sticky locbar (prototype mobil-b) with scroll fade", () => {
+    expect(menuSrc).toMatch(/data-testid="mobile-menu-locbar"/);
+    expect(menuSrc).toMatch(/MobileShoppingContextRow/);
+    expect(menuSrc).not.toMatch(/paddingBottom: Math\.max\(footerHeight/);
+    // Dirty Wine still uses the tagline footer; PACT root uses locbar instead.
+    const pactPanel = menuSrc.match(
+      /data-testid="mobile-menu-panel-pact"[\s\S]*?data-testid="mobile-menu-locbar"/,
+    )?.[0];
+    expect(pactPanel).toBeTruthy();
+    expect(pactPanel).not.toMatch(/home\.tagline/);
     expect(menuSrc).toMatch(/data-testid="mobile-menu-scroll-fade"/);
     expect(menuSrc).toMatch(/from-background to-transparent/);
   });
 });
+
+
