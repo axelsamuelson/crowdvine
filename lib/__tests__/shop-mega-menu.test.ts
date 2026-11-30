@@ -65,7 +65,9 @@ describe("shop mega menu", () => {
     expect(hrefs).toContain("/vin/carignan-naturvin");
     expect(hrefs).toContain("/vin/naturvin-languedoc");
     expect(hrefs).toContain("/vin/naturvin-lada");
-    expect(hrefs).toContain("/guider");
+    // Guider lives in the top header — not under Utforska.
+    expect(hrefs).not.toContain("/guider");
+    expect(hrefs).not.toContain("/guides");
   });
 
   it("drops an empty colour and keeps a grape that the catalog lists", () => {

@@ -76,7 +76,10 @@ export function ShopMegaMenu({
     if (!open) return;
     function onPointerDown(event: PointerEvent) {
       const root = rootRef.current;
-      if (!root || root.contains(event.target as Node)) return;
+      const target = event.target as Node | null;
+      if (!root || !target) return;
+      // Scrim is a sibling portal-like fixed layer outside root — treat as outside.
+      if (root.contains(target)) return;
       closeNow();
     }
     function onKey(event: KeyboardEvent) {
@@ -162,6 +165,16 @@ export function ShopMegaMenu({
           "absolute left-0 top-full z-40 h-24 w-full",
           open ? "" : "pointer-events-none",
         )}
+      />
+      {/* Scrim under the panel so hero CTAs/images do not show through. */}
+      <div
+        data-testid="shop-mega-scrim"
+        aria-hidden
+        className={cn(
+          "fixed inset-x-0 bottom-0 top-[calc(var(--top-spacing)+1px)] z-30 bg-[rgba(0,0,0,0.35)]",
+          open ? "visible" : "invisible pointer-events-none",
+        )}
+        onClick={closeNow}
       />
       <div
         id={menuId}

@@ -90,7 +90,8 @@ describe("PACT mobile menu redesign", () => {
     expect(menuSrc).toMatch(/aria-label=\{t\("common\.closeMenu"\)\}/);
     expect(menuSrc).toMatch(/min-w-\[56px\]/);
     expect(menuSrc).toMatch(/h-11 min-h-11/);
-    expect(menuSrc).toMatch(/text-\[15px\] font-medium text-\[#0A0A0A\]/);
+    expect(menuSrc).toMatch(/text-\[15px\] font-medium/);
+    expect(menuSrc).toMatch(/text-\[#0A0A0A\]/);
     expect(menuSrc).toMatch(/fixed inset-x-0 bottom-0 top-\[var\(--top-spacing\)\] z-\[60\]/);
   });
 

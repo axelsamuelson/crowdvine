@@ -3,12 +3,9 @@ import Image from "next/image";
 import type { MegaMenuColumn } from "@/lib/nav/shop-mega-menu";
 import { cn } from "@/lib/utils";
 
+/** Black 1px row rule; no zebra banding (empty cells stay blank). */
 const ROW =
-  "flex min-h-12 min-w-0 items-center whitespace-normal border-b border-[rgba(10,10,10,0.10)] px-4 py-2 font-semibold text-sm uppercase leading-snug text-foreground no-underline";
-
-function band(row: number): string {
-  return row % 2 === 1 ? "bg-muted" : "bg-background";
-}
+  "flex min-h-12 min-w-0 items-center whitespace-normal border-b border-[#0A0A0A] px-4 py-2 font-semibold text-sm uppercase leading-snug text-foreground no-underline";
 
 export function ShopMegaColumns({
   columns,
@@ -26,9 +23,15 @@ export function ShopMegaColumns({
               {column.heading}
             </h2>
             <ul>
-              {column.links.map((link, row) => (
+              {column.links.map((link) => (
                 <li key={link.href}>
-                  <a href={link.href} className={cn(ROW, band(row), "hover:bg-foreground hover:text-background")}>
+                  <a
+                    href={link.href}
+                    className={cn(
+                      ROW,
+                      "hover:bg-foreground hover:text-background",
+                    )}
+                  >
                     {link.label}
                   </a>
                 </li>
@@ -60,28 +63,23 @@ export function ShopMegaColumns({
       {Array.from({ length: rows }, (_, row) =>
         columns.map((column, columnIndex) => {
           const link = column.links[row];
-          const place = {
-            gridColumn: columnIndex + 1,
-            gridRow: row + 2,
-          };
           if (!link) {
-            return (
-              <div
-                key={`${column.id}-${row}`}
-                className={cn(
-                  "min-h-12 border-b border-[rgba(10,10,10,0.10)]",
-                  band(row),
-                )}
-                style={place}
-              />
-            );
+            // Empty cells under shorter columns (e.g. Druva / Utforska): no
+            // zebra fill and no horizontal rule.
+            return null;
           }
           return (
             <a
               key={link.href}
               href={link.href}
-              className={cn(ROW, band(row), "hover:bg-foreground hover:text-background")}
-              style={place}
+              className={cn(
+                ROW,
+                "hover:bg-foreground hover:text-background",
+              )}
+              style={{
+                gridColumn: columnIndex + 1,
+                gridRow: row + 2,
+              }}
             >
               {link.label}
             </a>

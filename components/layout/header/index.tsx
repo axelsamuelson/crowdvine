@@ -53,7 +53,11 @@ export function Header({
     { label: t("nav.home"), href: paths.home },
     { label: t("nav.shopAll"), href: paths.shop },
     ...(!isDirtywineSite
-      ? [{ label: t("nav.guides"), href: paths.guides } satisfies NavItem]
+      ? [
+          { label: t("nav.guides"), href: paths.guides } satisfies NavItem,
+          // Same link as mobile OM OSS (/om-oss or /about by locale).
+          { label: t("common.about"), href: paths.about } satisfies NavItem,
+        ]
       : []),
   ];
   const { role } = useUserRole();

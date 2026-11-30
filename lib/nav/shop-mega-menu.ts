@@ -1,4 +1,3 @@
-import { guidePath } from "@/lib/guides/guide-routes";
 import type { AppLocale } from "@/lib/i18n/locale";
 import {
   countWinesForFilter,
@@ -90,11 +89,6 @@ const EXPLORE_BOX = {
   en: { href: PRODUCER_BOXES_PATH.en, label: "Natural wine box" },
 } as const;
 
-const EXPLORE_GUIDES = {
-  sv: { href: guidePath("hub", "sv"), label: "Guider" },
-  en: { href: guidePath("hub", "en"), label: "Guides" },
-} as const;
-
 export function rankMegaMenuRegions(
   links: Array<MegaMenuLink & { count: number }>,
   max = 8,
@@ -177,9 +171,9 @@ export function columnsFromCatalog(
       : []),
     ...colour,
   ];
+  // Guider/Guides already live in the top header — keep Utforska for shop links only.
   const explore: MegaMenuLink[] = [
     ...(boxesLive ? [EXPLORE_BOX[locale]] : []),
-    EXPLORE_GUIDES[locale],
   ];
 
   const columns: MegaMenuColumn[] = [
