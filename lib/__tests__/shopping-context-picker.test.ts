@@ -91,6 +91,20 @@ describe("shopping context picker wiring (Del B)", () => {
     expect(pickerSrc).toMatch(/data-testid="shopping-context-currency"/);
     expect(pickerSrc).toMatch(/Currency is derived from country/);
     expect(pickerSrc).toMatch(/displayCurrencyForCountry/);
+    // Del B panel has no redundant "Byt land" row (LAND already switches ship-to).
+    const pickerBlock = pickerSrc.slice(
+      pickerSrc.indexOf("function ShoppingContextPicker"),
+      pickerSrc.indexOf("function ZoneTriggerLabel"),
+    );
+    expect(pickerBlock).not.toMatch(/shopping\.changeZone/);
+    expect(pickerBlock).not.toMatch(/WINE_ZONE_SETTINGS_PATH/);
+  });
+
+  it("expands the drawer panel inline (not absolute) under the trigger", () => {
+    expect(pickerSrc).toMatch(/placement === "drawer"/);
+    expect(pickerSrc).toMatch(/relative mt-3 w-full/);
+    expect(pickerSrc).not.toMatch(/bottom-full/);
+    expect(pickerSrc).toMatch(/scrollIntoView/);
   });
 
   it("wires Escape + focus return and aria-expanded on the trigger", () => {

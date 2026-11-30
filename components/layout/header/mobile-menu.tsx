@@ -440,6 +440,14 @@ export function MobileMenu({
                   linkClassName="flex h-10 items-center text-[17px] font-normal text-[#0A0A0A] no-underline hover:no-underline"
                 />
               </div>
+
+              {/* Del B: picker in the scroll flow (above footer) so the open panel expands inline. */}
+              <div
+                className="mb-6 border-t pt-4"
+                data-testid="mobile-menu-shopping-context"
+              >
+                <HeaderShoppingContext className="w-full" placement="drawer" />
+              </div>
             </div>
 
             {showScrollFade ? (
@@ -455,14 +463,10 @@ export function MobileMenu({
           <div
             ref={footerRef}
             className={cn(
-              "absolute inset-x-0 bottom-0 z-20 border-t bg-background px-4 pt-4 pb-4",
+              "absolute inset-x-0 bottom-0 z-20 border-t bg-background px-4 pt-6 pb-4",
               PACT_RULE,
             )}
           >
-            {/* Del B: land/valuta/språk picker moves out of the header into the drawer. */}
-            <div className="mb-4" data-testid="mobile-menu-shopping-context">
-              <HeaderShoppingContext className="w-full" placement="drawer" />
-            </div>
             <div className="mb-4">
               <p className="text-[14px] font-normal leading-tight text-[#737373]">
                 {t("home.tagline")}

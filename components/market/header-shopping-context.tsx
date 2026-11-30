@@ -110,20 +110,27 @@ function ShoppingContextPicker({
       setOpen(false);
       triggerRef.current?.focus();
     }
-    function onPointerDown(event: PointerEvent) {
-      const target = event.target as Node | null;
-      if (!target) return;
-      if (panelRef.current?.contains(target)) return;
-      if (triggerRef.current?.contains(target)) return;
-      setOpen(false);
-    }
     document.addEventListener("keydown", onKey);
-    document.addEventListener("pointerdown", onPointerDown);
+    // Desktop: click-outside closes the absolute panel.
+    // Drawer: panel is inline in the scroll flow — only Escape / toggle closes.
+    if (placement !== "drawer") {
+      function onPointerDown(event: PointerEvent) {
+        const target = event.target as Node | null;
+        if (!target) return;
+        if (panelRef.current?.contains(target)) return;
+        if (triggerRef.current?.contains(target)) return;
+        setOpen(false);
+      }
+      document.addEventListener("pointerdown", onPointerDown);
+      return () => {
+        document.removeEventListener("keydown", onKey);
+        document.removeEventListener("pointerdown", onPointerDown);
+      };
+    }
     return () => {
       document.removeEventListener("keydown", onKey);
-      document.removeEventListener("pointerdown", onPointerDown);
     };
-  }, [open]);
+  }, [open, placement]);
 
   const code = ship ?? geo ?? "SE";
   const currencyCode = displayCurrencyForCountry(code);
@@ -138,8 +145,21 @@ function ShoppingContextPicker({
     language: appLocale === "en" ? t("shopping.english") : t("shopping.swedish"),
   });
 
+  const isDrawer = placement === "drawer";
+
+  useEffect(() => {
+    if (!open || !isDrawer) return;
+    // Keep the expanded inline panel fully in the drawer scroll viewport.
+    panelRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [open, isDrawer]);
+
   return (
-    <div className={cn("relative inline-flex shrink-0", className)}>
+    <div
+      className={cn(
+        isDrawer ? "flex w-full flex-col" : "relative inline-flex shrink-0",
+        className,
+      )}
+    >
       <button
         ref={triggerRef}
         type="button"
@@ -148,8 +168,9 @@ function ShoppingContextPicker({
           "inline-flex items-center font-semibold uppercase tracking-[0.02em] text-foreground",
           "text-sm md:text-base",
           "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/40",
+          open && "underline decoration-1 underline-offset-4",
         )}
-        aria-haspopup="dialog"
+        aria-haspopup={isDrawer ? "true" : "dialog"}
         aria-expanded={open}
         aria-controls={panelId}
         aria-label={ariaLabel}
@@ -165,11 +186,12 @@ function ShoppingContextPicker({
           aria-label={ariaLabel}
           data-testid="shopping-context-panel"
           className={cn(
-            "absolute z-50 w-[min(100vw-2rem,16rem)] border bg-background shadow-none",
+            "border bg-background shadow-none",
             RULE,
-            placement === "drawer"
-              ? "bottom-full left-0 mb-2"
-              : "right-0 top-full mt-2",
+            isDrawer
+              ? // Inline in the drawer scroll flow — full width, never absolute.
+                "relative mt-3 w-full"
+              : "absolute right-0 top-full z-50 mt-2 w-[min(100vw-2rem,16rem)]",
           )}
         >
           <section>
@@ -272,23 +294,7 @@ function ShoppingContextPicker({
               })}
             </ul>
           </section>
-
-          <div className={cn("border-t", RULE)}>
-            <Link
-              href={WINE_ZONE_SETTINGS_PATH}
-              prefetch={false}
-              onClick={() => {
-                setOpen(false);
-                triggerRef.current?.focus();
-              }}
-              className={cn(
-                optionClass(false),
-                "border-b-0 normal-case",
-              )}
-            >
-              {t("shopping.changeZone")}
-            </Link>
-          </div>
+          {/* No "Byt land" row — LAND already switches ship-to; /settings/zone is a separate address page. */}
         </div>
       ) : null}
     </div>
