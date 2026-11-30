@@ -32,6 +32,7 @@ export function MenuBProducersAllView({
   onClose,
   t,
   producersPath,
+  onVisibleCountChange,
 }: {
   producers: readonly MenuProducerEntry[];
   locale: AppLocale;
@@ -39,6 +40,8 @@ export function MenuBProducersAllView({
   onClose: () => void;
   t: (key: string, vars?: Record<string, string | number>) => string;
   producersPath: string;
+  /** Prototype: heading count always tracks visible (filtered) rows. */
+  onVisibleCountChange?: (count: number) => void;
 }) {
   const [q, setQ] = useState("");
   const query = q.trim().toLowerCase();
@@ -55,6 +58,13 @@ export function MenuBProducersAllView({
     return [...set].sort((a, b) => a.localeCompare(b, "sv"));
   }, [filtered]);
 
+  // Same rule as grapes / prototype: heading count = visible filtered rows.
+  const count = filtered.length;
+
+  useEffect(() => {
+    onVisibleCountChange?.(count);
+  }, [count, onVisibleCountChange]);
+
   const shopPrefix = locale === "en" ? "/wine" : "/vin";
 
   if (variant === "desktop") {
@@ -70,7 +80,12 @@ export function MenuBProducersAllView({
           </button>
           <h2 className="text-base font-semibold uppercase tracking-[-0.24px]">
             {t("nav.allProducers")}{" "}
-            <span className="ml-1.5 font-medium text-[#6b6b6b]">{producers.length}</span>
+            <span
+              className="ml-1.5 font-medium text-[#6b6b6b]"
+              data-testid="menu-b-producer-visible-count"
+            >
+              {count}
+            </span>
           </h2>
           <label className={cn("ml-auto flex h-9 w-[340px] items-center gap-2 border bg-[#f7f7f7] px-2.5", RULE)}>
             <input

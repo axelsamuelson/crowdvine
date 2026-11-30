@@ -173,6 +173,9 @@ export function MobileMenu({
   const [showScrollFade, setShowScrollFade] = useState(false);
   const [ship, setShip] = useState<string | null>(null);
   const [geo, setGeo] = useState<string | null>(null);
+  const [visibleProducerCount, setVisibleProducerCount] = useState<
+    number | null
+  >(null);
   const [visibleGrapeCount, setVisibleGrapeCount] = useState<number | null>(
     null,
   );
@@ -197,6 +200,7 @@ export function MobileMenu({
   const grapeCount = menuDirectory?.grapes.length ?? grapeLinks.length;
   const grapeHeadingCount = visibleGrapeCount ?? grapeCount;
   const producerCount = menuDirectory?.producers.length ?? producerLinks.length;
+  const producerHeadingCount = visibleProducerCount ?? producerCount;
   const regionCount = menuDirectory?.regionCount ?? 0;
   const countryCode = ship ?? geo ?? "SE";
   const currencyCode = displayCurrencyForCountry(countryCode);
@@ -788,7 +792,17 @@ export function MobileMenu({
 
           <SubpageShell
             id="all-producers"
-            title={t("nav.allProducers")}
+            title={
+              <>
+                {t("nav.allProducers")}{" "}
+                <span
+                  className="ml-2 font-medium text-[#8a8a8a]"
+                  data-testid="menu-b-producer-visible-count"
+                >
+                  {producerHeadingCount}
+                </span>
+              </>
+            }
             active={isOpen && pactPanel === "all-producers"}
             backLabel={t("nav.producers")}
             onBack={() => openPanel("producers")}
@@ -802,6 +816,7 @@ export function MobileMenu({
                 onClose={() => openPanel("producers")}
                 t={tVars}
                 producersPath={paths.producers}
+                onVisibleCountChange={setVisibleProducerCount}
               />
             ) : null}
           </SubpageShell>
