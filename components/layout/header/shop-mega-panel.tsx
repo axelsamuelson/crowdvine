@@ -61,15 +61,8 @@ export function ShopMegaColumns({
         gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))`,
       }}
     >
-      {columns.map((column, columnIndex) => (
-        <div
-          key={column.id}
-          className={cn(
-            "flex min-w-0 flex-col bg-background",
-            columnIndex < columns.length - 1 && "border-r",
-            columnIndex < columns.length - 1 && MEGA_RULE,
-          )}
-        >
+      {columns.map((column) => (
+        <div key={column.id} className="flex min-w-0 flex-col bg-background">
           <h2
             className={cn(
               "flex h-12 shrink-0 items-center border-b bg-background px-4 font-semibold text-base uppercase text-foreground",
