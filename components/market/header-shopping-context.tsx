@@ -15,10 +15,16 @@ import {
   SEEDED_COUNTRIES,
 } from "@/lib/market/country-registry";
 import {
+  countryMenuLabel,
   displayCurrencyForCountry,
-  formatShoppingContextLabel,
+  formatDesktopPickerTrigger,
+  formatMobileContextRow,
   type ShoppingContextLocale,
 } from "@/lib/market/shopping-context-label";
+import {
+  PICKER_COUNTRIES_LEFT,
+  PICKER_COUNTRIES_RIGHT,
+} from "@/lib/nav/mobile-menu-v4";
 import { alternateLanguagePath } from "@/lib/i18n/localized-paths";
 import { translate } from "@/lib/i18n/messages";
 import { localeFromShopPath } from "@/lib/i18n/shop-path-locale";
@@ -35,7 +41,6 @@ export type ShoppingContextMenuVariant = "header" | "footer";
 export interface HeaderShoppingContextProps {
   className?: string;
   variant?: ShoppingContextMenuVariant;
-  /** Drawer placement opens the panel upward so it stays on-screen. */
   placement?: "header" | "drawer";
 }
 
@@ -64,43 +69,31 @@ function chooseCountry(countryCode: string) {
   }).then(() => window.location.reload());
 }
 
-function optionClass(selected: boolean) {
-  return cn(
-    "flex h-11 w-full items-center border-b px-4 text-left text-[13px] font-semibold uppercase tracking-[0.02em]",
-    RULE,
-    selected
-      ? "bg-foreground text-background"
-      : "bg-background text-foreground hover:bg-foreground hover:text-background",
-  );
-}
-
-/**
- * Del B picker: closed "SE · SEK · SV" (no pill / globe).
- * Open panel: LAND / VALUTA / SPRÅK with black 1px rules; selected = black fill.
- * Currency is display-only via resolveDisplayCurrencyCode (today always SEK).
- */
-function ShoppingContextPicker({
-  className,
-  placement = "header",
-}: {
-  className?: string;
-  placement?: "header" | "drawer";
-}) {
-  const panelId = useId();
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
+function useShipGeo() {
   const [ship, setShip] = useState<string | null>(null);
   const [geo, setGeo] = useState<string | null>(null);
-  const { t } = useTranslations();
-  const router = useRouter();
-  const pathname = usePathname();
-  const appLocale = useSurfaceLocale();
-
   useEffect(() => {
     setShip(readShipToCookie());
     setGeo(readGeoCountryCookie());
   }, []);
+  return ship ?? geo ?? "SE";
+}
+
+/**
+ * Desktop v4 picker: closed "Sverige · SEK ⌄" (gray, mixed case).
+ * Open: ~460px panel under header, right-aligned — LEVERERA TILL | SPRÅK.
+ */
+function ShoppingContextPicker({ className }: { className?: string }) {
+  const panelId = useId();
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const { t } = useTranslations();
+  const router = useRouter();
+  const pathname = usePathname();
+  const appLocale = useSurfaceLocale();
+  const code = useShipGeo();
+  const currencyCode = displayCurrencyForCountry(code);
 
   useEffect(() => {
     if (!open) return;
@@ -110,73 +103,85 @@ function ShoppingContextPicker({
       setOpen(false);
       triggerRef.current?.focus();
     }
-    document.addEventListener("keydown", onKey);
-    // Desktop: click-outside closes the absolute panel.
-    // Drawer: panel is inline in the scroll flow — only Escape / toggle closes.
-    if (placement !== "drawer") {
-      function onPointerDown(event: PointerEvent) {
-        const target = event.target as Node | null;
-        if (!target) return;
-        if (panelRef.current?.contains(target)) return;
-        if (triggerRef.current?.contains(target)) return;
-        setOpen(false);
-      }
-      document.addEventListener("pointerdown", onPointerDown);
-      return () => {
-        document.removeEventListener("keydown", onKey);
-        document.removeEventListener("pointerdown", onPointerDown);
-      };
+    function onPointerDown(event: PointerEvent) {
+      const target = event.target as Node | null;
+      if (!target) return;
+      if (panelRef.current?.contains(target)) return;
+      if (triggerRef.current?.contains(target)) return;
+      setOpen(false);
     }
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointerDown);
     return () => {
       document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointerDown);
     };
-  }, [open, placement]);
+  }, [open]);
 
-  const code = ship ?? geo ?? "SE";
-  const currencyCode = displayCurrencyForCountry(code);
-  const label = formatShoppingContextLabel({
+  const label = formatDesktopPickerTrigger({
     countryCode: code,
     currencyCode,
     locale: appLocale,
   });
   const ariaLabel = translate(appLocale, "shopping.ariaContext", {
-    country: countryLabel(code, appLocale),
+    country: countryMenuLabel(code, appLocale),
     currency: currencyCode,
     language: appLocale === "en" ? t("shopping.english") : t("shopping.swedish"),
   });
+  const footerCopy = translate(appLocale, "shopping.pricesShownForCountry", {
+    currency: currencyCode,
+    country: countryMenuLabel(code, appLocale),
+  });
 
-  const isDrawer = placement === "drawer";
-
-  useEffect(() => {
-    if (!open || !isDrawer) return;
-    // Keep the expanded inline panel fully in the drawer scroll viewport.
-    panelRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }, [open, isDrawer]);
+  function countryButton(countryCode: string) {
+    const selected = countryCode === code;
+    return (
+      <button
+        key={countryCode}
+        type="button"
+        className={cn(
+          "flex h-10 w-full items-center justify-between border-b px-3 text-left text-[12px] font-semibold uppercase tracking-[0.02em]",
+          RULE,
+          selected
+            ? "bg-foreground text-background"
+            : "bg-background text-foreground hover:bg-foreground hover:text-background",
+        )}
+        aria-pressed={selected}
+        onClick={() => {
+          setOpen(false);
+          triggerRef.current?.focus();
+          if (countryCode !== code) chooseCountry(countryCode);
+        }}
+      >
+        <span>{countryMenuLabel(countryCode, appLocale)}</span>
+        {selected ? <span aria-hidden>✓</span> : null}
+      </button>
+    );
+  }
 
   return (
-    <div
-      className={cn(
-        isDrawer ? "flex w-full flex-col" : "relative inline-flex shrink-0",
-        className,
-      )}
-    >
+    <div className={cn("relative inline-flex shrink-0", className)}>
       <button
         ref={triggerRef}
         type="button"
         data-testid="shopping-context-trigger"
         className={cn(
-          "inline-flex items-center font-semibold uppercase tracking-[0.02em] text-foreground",
-          "text-sm md:text-base",
+          "inline-flex items-center gap-1 text-sm tracking-[0.02em]",
           "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/40",
-          open && "underline decoration-1 underline-offset-4",
+          open
+            ? "font-semibold text-foreground underline decoration-1 underline-offset-4"
+            : "font-normal text-muted-foreground",
         )}
-        aria-haspopup={isDrawer ? "true" : "dialog"}
+        aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={panelId}
-        aria-label={ariaLabel}
+        aria-label={open ? t("nav.closeShoppingContext") : t("nav.openShoppingContext")}
         onClick={() => setOpen((v) => !v)}
       >
-        {label}
+        <span>{label}</span>
+        <span aria-hidden className="text-[10px] leading-none">
+          {open ? "⌃" : "⌄"}
+        </span>
       </button>
       {open ? (
         <div
@@ -186,84 +191,36 @@ function ShoppingContextPicker({
           aria-label={ariaLabel}
           data-testid="shopping-context-panel"
           className={cn(
-            "border bg-background shadow-none",
+            "absolute right-0 top-full z-50 mt-2 w-[460px] max-w-[min(100vw-2rem,460px)] border bg-background shadow-none",
             RULE,
-            isDrawer
-              ? // Inline in the drawer scroll flow — full width, never absolute.
-                "relative mt-3 w-full"
-              : "absolute right-0 top-full z-50 mt-2 w-[min(100vw-2rem,16rem)]",
           )}
         >
-          <section>
-            <h2
-              className={cn(
-                "flex h-10 items-center border-b bg-background px-4 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground",
-                RULE,
-              )}
-            >
-              {t("shopping.country")}
-            </h2>
-            <ul>
-              {SEEDED_COUNTRIES.map((country) => {
-                const selected = country.countryCode === code;
-                return (
-                  <li key={country.countryCode}>
-                    <button
-                      type="button"
-                      className={optionClass(selected)}
-                      aria-pressed={selected}
-                      onClick={() => {
-                        setOpen(false);
-                        triggerRef.current?.focus();
-                        if (country.countryCode !== code) {
-                          chooseCountry(country.countryCode);
-                        }
-                      }}
-                    >
-                      {countryLabel(
-                        country.countryCode,
-                        appLocale === "en" ? "en" : "sv",
-                      )}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-
-          <section>
-            <h2
-              className={cn(
-                "flex h-10 items-center border-b bg-background px-4 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground",
-                RULE,
-              )}
-            >
-              {t("shopping.currency")}
-            </h2>
-            {/* Currency is derived from country — not separately choosable. */}
-            <div
-              className={cn(
-                "flex h-11 w-full items-center border-b px-4 text-[13px] font-semibold uppercase tracking-[0.02em]",
-                RULE,
-                "cursor-default bg-foreground text-background",
-              )}
-              aria-live="polite"
-              data-testid="shopping-context-currency"
-            >
-              {currencyCode}
-            </div>
-          </section>
-
-          <section>
-            <h2
-              className={cn(
-                "flex h-10 items-center border-b bg-background px-4 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground",
-                RULE,
-              )}
-            >
-              {t("shopping.language")}
-            </h2>
-            <ul>
+          <div className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,0.85fr)]">
+            <section className={cn("border-r", RULE)}>
+              <h2
+                className={cn(
+                  "flex h-9 items-center border-b px-3 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#555555]",
+                  RULE,
+                )}
+              >
+                {t("shopping.deliverTo")}
+              </h2>
+              <div className="grid grid-cols-2">
+                <div className={cn("border-r", RULE)}>
+                  {PICKER_COUNTRIES_LEFT.map(countryButton)}
+                </div>
+                <div>{PICKER_COUNTRIES_RIGHT.map(countryButton)}</div>
+              </div>
+            </section>
+            <section>
+              <h2
+                className={cn(
+                  "flex h-9 items-center border-b px-3 text-[12px] font-semibold uppercase tracking-[0.06em] text-[#555555]",
+                  RULE,
+                )}
+              >
+                {t("shopping.language")}
+              </h2>
               {(
                 [
                   { loc: "sv" as const, label: "Svenska" },
@@ -272,32 +229,83 @@ function ShoppingContextPicker({
               ).map(({ loc, label: langLabel }) => {
                 const selected = appLocale === loc;
                 return (
-                  <li key={loc}>
-                    <button
-                      type="button"
-                      className={optionClass(selected)}
-                      aria-pressed={selected}
-                      onClick={() => {
-                        setOpen(false);
-                        triggerRef.current?.focus();
-                        if (!selected) {
-                          router.push(
-                            alternateLanguagePath(pathname || "/", loc),
-                          );
-                        }
-                      }}
-                    >
-                      {langLabel}
-                    </button>
-                  </li>
+                  <button
+                    key={loc}
+                    type="button"
+                    className={cn(
+                      "flex h-10 w-full items-center justify-between border-b px-3 text-left text-[12px] font-semibold uppercase tracking-[0.02em]",
+                      RULE,
+                      selected
+                        ? "bg-foreground text-background"
+                        : "bg-background text-foreground hover:bg-foreground hover:text-background",
+                    )}
+                    aria-pressed={selected}
+                    onClick={() => {
+                      setOpen(false);
+                      triggerRef.current?.focus();
+                      if (!selected) {
+                        router.push(alternateLanguagePath(pathname || "/", loc));
+                      }
+                    }}
+                  >
+                    <span>{langLabel}</span>
+                    {selected ? <span aria-hidden>✓</span> : null}
+                  </button>
                 );
               })}
-            </ul>
-          </section>
-          {/* No "Byt land" row — LAND already switches ship-to; /settings/zone is a separate address page. */}
+            </section>
+          </div>
+          <p
+            data-testid="shopping-context-footer"
+            className={cn(
+              "border-t px-3 py-2 text-[11px] leading-snug text-muted-foreground",
+              RULE,
+            )}
+          >
+            {footerCopy}
+          </p>
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** Mobile gray row that callers can use to open the land/språk panel. */
+export function MobileShoppingContextRow({
+  className,
+  onOpen,
+}: {
+  className?: string;
+  onOpen: () => void;
+}) {
+  const { t } = useTranslations();
+  const appLocale = useSurfaceLocale();
+  const code = useShipGeo();
+  const currencyCode = displayCurrencyForCountry(code);
+  const label = formatMobileContextRow({
+    countryCode: code,
+    currencyCode,
+    languageLabel:
+      appLocale === "en" ? t("shopping.english") : t("shopping.swedish"),
+    locale: appLocale,
+  });
+
+  return (
+    <button
+      type="button"
+      data-testid="mobile-shopping-context-row"
+      onClick={onOpen}
+      className={cn(
+        "flex h-12 w-full items-center justify-between border-t text-left text-[13px] font-medium text-[#555555]",
+        RULE,
+        className,
+      )}
+    >
+      <span>
+        {label}
+        <span aria-hidden> ›</span>
+      </span>
+    </button>
   );
 }
 
@@ -336,7 +344,7 @@ function ZoneTriggerLabel({
   );
 }
 
-/** Footer keeps the existing soft popover (not the Del B header picker). */
+/** Footer keeps the existing soft popover (not the v4 header picker). */
 function FooterZonePopover({
   label,
   className,
@@ -474,38 +482,23 @@ function FooterZonePopover({
 export function HeaderShoppingContext({
   className,
   variant = "header",
-  placement = "header",
 }: HeaderShoppingContextProps) {
   if (variant === "header") {
-    return (
-      <ShoppingContextPicker className={className} placement={placement} />
-    );
+    return <ShoppingContextPicker className={className} />;
   }
 
   const { context: shopping } = useTranslations();
   const uiLocale = useSurfaceLocale();
-  const [ship, setShip] = useState<string | null>(null);
-  const [geo, setGeo] = useState<string | null>(null);
-
-  useEffect(() => {
-    setShip(readShipToCookie());
-    setGeo(readGeoCountryCookie());
-  }, []);
-
-  const code = ship ?? geo ?? "SE";
+  const code = useShipGeo();
   const label = deliveryPhrase(uiLocale, code);
 
   return (
     <div className={cn("inline-flex flex-wrap items-center gap-x-3 gap-y-1", className)}>
-      <FooterZonePopover
-        label={label}
-        currency={shopping.currencyCode}
-      />
+      <FooterZonePopover label={label} currency={shopping.currencyCode} />
     </div>
   );
 }
 
-/** Localization control for the site footer (all breakpoints). */
 export function FooterShoppingContext({
   className,
 }: Pick<HeaderShoppingContextProps, "className">) {
@@ -517,17 +510,14 @@ export function HeaderShoppingContextMobile({
   onNavigate,
 }: HeaderShoppingContextProps & { onNavigate?: () => void }) {
   const uiLocale = useSurfaceLocale();
-  const [ship, setShip] = useState<string | null>(null);
-  const [geo, setGeo] = useState<string | null>(null);
-  useEffect(() => {
-    setShip(readShipToCookie());
-    setGeo(readGeoCountryCookie());
-  }, []);
-  const code = ship ?? geo ?? "SE";
+  const { t } = useTranslations();
+  const code = useShipGeo();
   const currencyCode = displayCurrencyForCountry(code);
-  const label = formatShoppingContextLabel({
+  const label = formatMobileContextRow({
     countryCode: code,
     currencyCode,
+    languageLabel:
+      uiLocale === "en" ? t("shopping.english") : t("shopping.swedish"),
     locale: uiLocale,
   });
 
@@ -537,7 +527,7 @@ export function HeaderShoppingContextMobile({
       prefetch={false}
       onClick={onNavigate}
       className={cn(
-        "inline-flex items-center font-semibold uppercase tracking-[0.02em] text-foreground",
+        "inline-flex items-center font-medium tracking-[0.02em] text-[#555555]",
         className,
       )}
     >

@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Del A menu acceptance (Inès) — static source guards for Escape/aria,
+ * Del A / v4 menu acceptance — static source guards for Escape/aria,
  * scrim, OM OSS placement, and mega-menu row rules.
  */
 describe("header menu del A", () => {
@@ -55,7 +55,6 @@ describe("header menu del A", () => {
   });
 
   it("unmounts the scrim when closed and closes on mega link click + route change", () => {
-    // Portaled + conditional mount — not a hover-root child, so mouseleave works.
     expect(megaSrc).toMatch(/createPortal/);
     expect(megaSrc).toMatch(/data-testid="shop-mega-scrim"/);
     expect(megaSrc).toMatch(/open && portalReady/);
@@ -112,20 +111,17 @@ describe("header menu del A", () => {
     expect(ctxSrc).toMatch(/useCallback\(\(\) => setIsOpen\(false\), \[\]\)/);
   });
 
-  it("shows a › affordance on ALLA NATURVINER when it opens a submenu", () => {
+  it("shows › for drawer subpages and → for direct PLP links", () => {
     expect(menuSrc).toMatch(/>\s*›\s*</);
-    expect(menuSrc).toMatch(/aria-expanded=\{shopOpen\}/);
+    expect(menuSrc).toMatch(/>\s*→\s*</);
+    expect(menuSrc).toMatch(/aria-expanded=\{pactPanel === "style"\}/);
   });
 
-  it("uses sticky STÄNG / Tillbaka and edge-to-edge PACT shell without radius", () => {
+  it("uses Tillbaka on subpages and edge-to-edge PACT shell without radius", () => {
     expect(menuSrc).toMatch(/data-testid="mobile-menu-panel-pact"/);
-    expect(menuSrc).toMatch(
-      /sticky top-0[\s\S]*?data-testid="mobile-menu-close"/,
-    );
     expect(menuSrc).toMatch(/t\("common\.back"\)/);
     expect(sv.common.back).toBe("Tillbaka");
     expect(en.common.back).toBe("Back");
-    // Level-1 PACT shell: no rounded card chrome (Dirty Wine keeps rounded).
     const pactPanel = menuSrc.match(
       /data-testid="mobile-menu-panel-pact"[\s\S]*?data-testid="mobile-menu-nav-pact"/,
     )?.[0];
