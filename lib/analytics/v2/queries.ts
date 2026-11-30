@@ -101,6 +101,7 @@ export type AnnotationRow = {
   category: string;
   site: string | null;
   source: string | null;
+  url: string | null;
 };
 
 function num(v: number | string | null | undefined): number {
@@ -645,7 +646,7 @@ export async function fetchAnnotations(
     const sb = getSupabaseAdmin();
     const { data, error } = await sb
       .from("admin_analytics_annotations")
-      .select("id, date, occurred_at, label, category, site, source")
+      .select("id, date, occurred_at, label, category, site, source, url")
       .gte("date", from)
       .lte("date", to)
       .order("date", { ascending: true })

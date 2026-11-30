@@ -16,6 +16,16 @@ import { getSupabaseAdmin } from "@/lib/supabase-admin";
 
 export const dynamic = "force-dynamic";
 
+function shiftMonthRange(from: string, to: string): { from: string; to: string } {
+  const shift = (key: string) => {
+    const [y, m, d] = key.split("-").map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    dt.setUTCMonth(dt.getUTCMonth() - 1);
+    return dt.toISOString().slice(0, 10);
+  };
+  return { from: shift(from), to: shift(to) };
+}
+
 export async function GET(request: NextRequest) {
   const admin = await getCurrentAdmin();
   if (!admin) {
@@ -23,32 +33,30 @@ export async function GET(request: NextRequest) {
   }
 
   const filters = parseAnalyticsV2Filters(request.nextUrl.searchParams);
-  const [status, funnel, series, annotationsResult] = await Promise.all([
-    fetchStatusLine(filters),
-    fetchSessionFunnel(filters),
-    fetchTimeSeries(filters),
-    fetchAnnotations(filters.from, filters.to),
-  ]);
+  const prevRange =
+    filters.compare === "none"
+      ? null
+      : filters.compare === "mom"
+        ? shiftMonthRange(filters.from, filters.to)
+        : previousPeriod(filters.from, filters.to);
+  const prevFilters = prevRange ? { ...filters, ...prevRange } : null;
+
+  const [status, funnel, series, annotationsResult, previousSeries] =
+    await Promise.all([
+      fetchStatusLine(filters),
+      fetchSessionFunnel(filters),
+      fetchTimeSeries(filters),
+      fetchAnnotations(filters.from, filters.to),
+      filters.compare === "previous" && prevFilters
+        ? fetchTimeSeries(prevFilters)
+        : Promise.resolve(null),
+    ]);
 
   let previousTotals = null as Awaited<
     ReturnType<typeof fetchRollupTotals>
   > | null;
   let previousPlpOrPdp: number | null = null;
-  let prevFilters = filters;
-  if (filters.compare !== "none") {
-    const prev =
-      filters.compare === "mom"
-        ? (() => {
-            const shift = (key: string) => {
-              const [y, m, d] = key.split("-").map(Number);
-              const dt = new Date(Date.UTC(y, m - 1, d));
-              dt.setUTCMonth(dt.getUTCMonth() - 1);
-              return dt.toISOString().slice(0, 10);
-            };
-            return { from: shift(filters.from), to: shift(filters.to) };
-          })()
-        : previousPeriod(filters.from, filters.to);
-    prevFilters = { ...filters, ...prev };
+  if (prevFilters) {
     previousTotals = await fetchRollupTotals(prevFilters);
   }
 
@@ -84,7 +92,7 @@ export async function GET(request: NextRequest) {
     filters,
   ).or("reached_plp.eq.true,reached_pdp.eq.true");
 
-  if (previousTotals) {
+  if (previousTotals && prevFilters) {
     const { count } = await applyCleanFactsFilters(
       sb.from("analytics_session_facts").select("session_id", {
         count: "exact",
@@ -106,15 +114,23 @@ export async function GET(request: NextRequest) {
       : null,
     funnel: funnel.steps,
     series,
+    previousSeries,
     fulfillment: [...fulfillmentMap.entries()].map(([channel, v]) => ({
       channel,
       ...v,
     })),
     annotations: annotationsResult.annotations.slice(0, 8).map((a) => ({
       id: a.id,
-      date: a.date,
+      date: String(a.date).slice(0, 10),
       label: a.label,
       category: a.category,
+    })),
+    chartAnnotations: annotationsResult.annotations.map((a) => ({
+      id: a.id,
+      date: String(a.date).slice(0, 10),
+      label: a.label,
+      category: a.category,
+      url: a.url ?? null,
     })),
     annotationsError: annotationsResult.error,
     purchaseLinkApproximate: true as const,
