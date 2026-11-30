@@ -78,9 +78,11 @@ describe("rosé colour PLP", () => {
     expect(sv.description).not.toMatch(/bara Stockholm|bara i Stockholm/i);
     expect(en.title).toBe("Rosé Natural Wine Online | PACT Wines");
     expect(en.metaDescription).toContain("Buy rosé natural wine online");
-    expect(en.description).toContain(
-      "[What is natural wine?](/guides/what-is-natural-wine)",
-    );
+    expect(en.description).not.toMatch(/\]\(/);
+    expect(en.descriptionLink).toEqual({
+      label: "What is natural wine?",
+      href: "/guides/what-is-natural-wine",
+    });
 
     expect(sv.title.length).toBeGreaterThan(20);
     expect(sv.metaDescription!.length).toBeGreaterThan(60);
