@@ -19,6 +19,11 @@
     "reservationCount": "{count} reservationer",
     "pricesConvertedFromSek": "Priser visas i {currency}; omräknat från SEK vid köp."
   },
+  "waitlist": {
+    "intro": "PACT levererar till Sverige i dag. Lämna din e-post så hör vi av oss om vi börjar leverera till {country}. Ingen betalning, inget åtagande.",
+    "savedWine": "{quantity} × {wine}, {producer}",
+    "newsletterOptIn": "Ja, skicka mig nyhetsbrev"
+  },
   "common": {
     "exclVat": "exkl. moms",
     "shop": "Butik",

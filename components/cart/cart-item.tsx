@@ -10,6 +10,7 @@ import { cartLineB2bLineTotalExclVat } from "@/lib/b2b/inquiry-price-math";
 import { useB2BPriceMode } from "@/lib/hooks/use-b2b-price-mode";
 import { useDisplayMoney } from "@/lib/hooks/use-display-money";
 import { formatCartLinePrice } from "@/lib/shopping-context/format";
+import { ApproxShipToPrice } from "@/components/product/approx-ship-to-price";
 import { useTranslations } from "@/lib/hooks/use-translations";
 import { useLocalizedPaths } from "@/lib/hooks/use-localized-paths";
 import { ColorSwatch } from "@/components/ui/color-picker";
@@ -170,11 +171,13 @@ export function CartItemCard({ item, onCloseCart }: CartItemProps) {
           ) : null}
           <div className="flex flex-col">
             <span className="2xl:text-lg font-semibold">
-              {formatCartLinePrice(
-                displayAmount,
-                item.cost.totalAmount.currencyCode,
-                locale,
-              )}
+              <ApproxShipToPrice sek={displayAmount}>
+                {formatCartLinePrice(
+                  displayAmount,
+                  item.cost.totalAmount.currencyCode,
+                  locale,
+                )}
+              </ApproxShipToPrice>
             </span>
             {item.discountLabel ? (
               <span className="inline-flex items-center text-xs px-2 py-0.5 rounded-md bg-muted text-muted-foreground font-medium w-fit">

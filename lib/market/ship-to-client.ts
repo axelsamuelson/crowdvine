@@ -12,6 +12,8 @@ export type WaitlistOpenDetail = {
   countryCode: string;
   wineId: string;
   quantity: number;
+  title?: string;
+  producerName?: string;
 };
 
 export function readBrowserCookie(name: string): string | null {
@@ -50,7 +52,17 @@ export function requestWaitlistOpen(detail: WaitlistOpenDetail): void {
   );
 }
 
-export function openWaitlistForCurrentShipTo(wineId: string, quantity: number): void {
+export function openWaitlistForCurrentShipTo(
+  wineId: string,
+  quantity: number,
+  wine?: { title?: string; producerName?: string },
+): void {
   const countryCode = effectiveShipToCountry() ?? countryPolicy(null).countryCode;
-  requestWaitlistOpen({ countryCode, wineId, quantity });
+  requestWaitlistOpen({
+    countryCode,
+    wineId,
+    quantity,
+    title: wine?.title,
+    producerName: wine?.producerName,
+  });
 }

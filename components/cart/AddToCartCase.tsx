@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "motion/react";
 import { Loader } from "@/components/ui/loader";
 import { b2cWholeKronorFromOre } from "@/lib/cart/b2c-line-pricing";
+import { ApproxShipToPrice } from "@/components/product/approx-ship-to-price";
 import { useDisplayMoney } from "@/lib/hooks/use-display-money";
 import {
   Sheet,
@@ -239,7 +240,9 @@ function MixedCaseWineDetailBody({
           </h2>
         ) : null}
         <p className={cn("text-base font-semibold", !hideTitleBlock && "mt-1")}>
-          {formatSek(b2cWholeKronorFromOre(wine.base_price_cents))}
+          <ApproxShipToPrice sek={b2cWholeKronorFromOre(wine.base_price_cents)}>
+            {formatSek(b2cWholeKronorFromOre(wine.base_price_cents))}
+          </ApproxShipToPrice>
           <span className="text-xs font-normal text-muted-foreground"> / bottle</span>
         </p>
       </div>
@@ -473,6 +476,13 @@ export function AddToCartCase({
       openWaitlistForCurrentShipTo(
         resolvedVariant.id.replace(/-default$/, ""),
         6,
+        {
+          title: product.title,
+          producerName: producerDisplayName({
+            name: product.producerName,
+            display_name: product.producerDisplayName,
+          }),
+        },
       );
       return;
     }
@@ -974,7 +984,9 @@ function MixedCaseWineListPanel({
                       {soldOut ? (
                         t("product.outOfStock")
                       ) : (
-                        formatSek(b2cWholeKronorFromOre(w.base_price_cents))
+                        <ApproxShipToPrice sek={b2cWholeKronorFromOre(w.base_price_cents)}>
+                          {formatSek(b2cWholeKronorFromOre(w.base_price_cents))}
+                        </ApproxShipToPrice>
                       )}
                     </p>
                   </div>
@@ -1039,7 +1051,9 @@ function MixedCaseWineListPanel({
           <p className="mt-1 text-sm text-muted-foreground">
             Total{" "}
             <span className="font-semibold tabular-nums text-foreground">
-              {formatSek(b2cWholeKronorFromOre(selectedCaseTotalCents))}
+              <ApproxShipToPrice sek={b2cWholeKronorFromOre(selectedCaseTotalCents)}>
+                {formatSek(b2cWholeKronorFromOre(selectedCaseTotalCents))}
+              </ApproxShipToPrice>
             </span>
           </p>
           {showTapRowHint ? (

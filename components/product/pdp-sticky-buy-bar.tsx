@@ -12,6 +12,7 @@ import { buildStickyAtcMetadata } from "@/lib/analytics/sticky-atc-metadata";
 import { useTranslations } from "@/lib/hooks/use-translations";
 import { useDisplayMoney } from "@/lib/hooks/use-display-money";
 import { getProductListPriceSek } from "@/lib/price-breakdown";
+import { ApproxShipToPrice } from "@/components/product/approx-ship-to-price";
 import {
   CART_DRAWER_OPEN_ATTR,
   isCookieBannerOpen,
@@ -271,9 +272,9 @@ export function PdpStickyBuyBar({
               <span className="shrink-0 tabular-nums">{titleVintage}</span>
             ) : null}
           </p>
-          {priceLabel ? (
-            <p className="text-xs text-muted-foreground tabular-nums">
-              {priceLabel}
+          {priceLabel && bottlePriceSek != null ? (
+            <p className="text-xs tabular-nums">
+              <ApproxShipToPrice sek={bottlePriceSek}>{priceLabel}</ApproxShipToPrice>
             </p>
           ) : null}
         </div>

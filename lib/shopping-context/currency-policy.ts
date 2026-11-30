@@ -35,6 +35,9 @@ export function fallbackSekToDisplayRate(currencyCode: string): number {
     USD: 10.5,
     EUR: 11.25,
     GBP: 13.2,
+    CAD: 7.6,
+    AUD: 6.9,
+    NOK: 0.97,
   };
   const sek = sekPerUnit[target];
   return sek && sek > 0 ? 1 / sek : 1;
