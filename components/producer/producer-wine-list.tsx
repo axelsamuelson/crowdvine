@@ -134,7 +134,11 @@ function WineRows({
             <Link
               href={href}
               className="group flex min-h-11 items-center justify-between gap-4 py-3 text-foreground no-underline transition-colors hover:bg-muted/40"
-              onClick={() => onWineClick?.(wine, positionOffset + index)}
+              onClick={
+                onWineClick
+                  ? () => onWineClick(wine, positionOffset + index)
+                  : undefined
+              }
             >
               <div className="min-w-0 flex-1">
                 <p className="font-medium tracking-[-0.01em] text-foreground">
