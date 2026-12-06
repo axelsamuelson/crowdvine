@@ -361,33 +361,14 @@ export async function POST(request: Request) {
         );
       }
 
-      const {
-        getDirectBoxPriceMarkupPercent,
-        directBoxUnitPriceSek,
-      } = await import("@/lib/commerce/direct-box-pricing");
-      const markupPct = getDirectBoxPriceMarkupPercent();
-      let boostedLineTotal = 0;
-      let nonBoostedLineTotal = 0;
-      let directSubtotalSek = 0;
-      for (const line of cart.lines) {
-        const qty = Math.max(0, Math.floor(Number(line.quantity) || 0));
-        const catalogUnit =
-          qty > 0
-            ? (parseFloat(String(line.cost.totalAmount.amount)) || 0) / qty
-            : 0;
-        const directUnit = directBoxUnitPriceSek(catalogUnit, markupPct);
-        const amt = directUnit * qty;
-        directSubtotalSek += amt;
-        if (line.merchandise.product.producerBoostActive === true) {
-          boostedLineTotal += amt;
-        } else {
-          nonBoostedLineTotal += amt;
-        }
-      }
+      const { sumDirectBoxCartMoney } = await import(
+        "@/lib/commerce/direct-box-cart-subtotal"
+      );
+      const directMoney = sumDirectBoxCartMoney(cart.lines);
       const availablePoints = await getRedeemableBalance(user.id);
       const { maxPoints } = calculateBoostAwareMaxRedemption(
-        boostedLineTotal,
-        nonBoostedLineTotal,
+        directMoney.boostedLineTotalSek,
+        directMoney.nonBoostedLineTotalSek,
         availablePoints,
       );
       const pointsToRedeem = Math.min(
@@ -396,8 +377,8 @@ export async function POST(request: Request) {
       );
       const alloc = allocatePactRedemptionPoints(
         pointsToRedeem,
-        boostedLineTotal,
-        nonBoostedLineTotal,
+        directMoney.boostedLineTotalSek,
+        directMoney.nonBoostedLineTotalSek,
       );
 
       // Server quote uses authorize plan shipping (mode-scoped) — never pact/99.
@@ -412,7 +393,7 @@ export async function POST(request: Request) {
           promoSek: promoDiscountSek,
           displayMultiplier: 1,
           cart,
-          subtotalOverrideSek: directSubtotalSek,
+          subtotalOverrideSek: directMoney.subtotalSek,
         });
       const quote = buildCheckoutQuote({
         components,

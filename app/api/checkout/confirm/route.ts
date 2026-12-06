@@ -115,6 +115,10 @@ import {
   amountsWithinTolerance,
   computeExpectedAmountOre,
 } from "@/lib/checkout/expected-amount";
+import {
+  directBoxEconomicsSourcesFromCart,
+  sumDirectBoxCartMoney,
+} from "@/lib/commerce/direct-box-cart-subtotal";
 
 type ProducerGroup = {
   producerId: string;
@@ -135,6 +139,28 @@ function cartLinesToEconomicsSources(lines: readonly CartItem[]) {
     quantity: Number(line.quantity) || 0,
     lineTotalSek: parseFloat(String(line.cost.totalAmount.amount)) || 0,
   }));
+}
+
+/** Catalog lines for shared_pallet; marked-up lines for direct_box. */
+function economicsSourcesForChannel(
+  lines: readonly CartItem[],
+  channel: string | null | undefined,
+) {
+  if (channel === "direct_box") {
+    return directBoxEconomicsSourcesFromCart(lines);
+  }
+  return cartLinesToEconomicsSources(lines);
+}
+
+/** Merchandise subtotal for a producer group (catalog or direct markup). */
+function groupMerchandiseSubtotalSek(
+  lines: readonly CartItem[],
+  channel: string | null | undefined,
+): number {
+  if (channel === "direct_box") {
+    return sumDirectBoxCartMoney(lines).subtotalSek;
+  }
+  return sumLineAmountsSek(lines);
 }
 
 async function loadWineEconomicsByIds(
@@ -1274,21 +1300,9 @@ export async function POST(request: Request) {
     try {
       let directSubtotalOverride: number | null = null;
       if (authorizedFulfillment?.channel === "direct_box") {
-        const {
-          getDirectBoxPriceMarkupPercent,
-          directBoxUnitPriceSek,
-        } = await import("@/lib/commerce/direct-box-pricing");
-        const markupPct = getDirectBoxPriceMarkupPercent();
-        let sum = 0;
-        for (const line of cart.lines || []) {
-          const qty = Math.max(0, Math.floor(Number(line.quantity) || 0));
-          const catalogUnit =
-            qty > 0
-              ? (parseFloat(String(line.cost.totalAmount.amount)) || 0) / qty
-              : 0;
-          sum += directBoxUnitPriceSek(catalogUnit, markupPct) * qty;
-        }
-        directSubtotalOverride = sum;
+        directSubtotalOverride = sumDirectBoxCartMoney(
+          cart.lines || [],
+        ).subtotalSek;
       }
       const computed = await computeExpectedAmountOre({
         userId: currentUser?.id ?? user?.id ?? "",
@@ -1747,7 +1761,12 @@ export async function POST(request: Request) {
       const voucherPoolOre = Math.round(Number(voucherDiscountCents) || 0);
       const pactPoolOre = Math.round(pactPointsSekOff * 100);
       const promoPoolOre = Math.round(promoDiscountAmountSek * 100);
-      const subtotals = producerGroupsForB2C.map((g) => g.subtotalSek);
+      // direct_box: weight discounts by marked-up merchandise (same as charged).
+      const channelForMoney = authorizedFulfillment?.channel ?? null;
+      const groupMerchandiseSubtotals = producerGroupsForB2C.map((g) =>
+        groupMerchandiseSubtotalSek(g.lines, channelForMoney),
+      );
+      const subtotals = groupMerchandiseSubtotals;
       const voucherOrePerGroup = splitDiscountPoolOreByCheckoutWeights(
         subtotals,
         shippingSek,
@@ -1813,9 +1832,10 @@ export async function POST(request: Request) {
         const groupVoucherSek = (voucherOrePerGroup[gi] ?? 0) / 100;
         const groupPactSek = (pactOrePerGroup[gi] ?? 0) / 100;
         const groupPromoSek = (promoOrePerGroup[gi] ?? 0) / 100;
+        const groupMerchSek = groupMerchandiseSubtotals[gi] ?? 0;
         const amountSek = Math.max(
           0,
-          group.subtotalSek - groupVoucherSek - groupPactSek - groupPromoSek,
+          groupMerchSek - groupVoucherSek - groupPactSek - groupPromoSek,
         );
 
         const groupMarketDropId =
@@ -2023,7 +2043,10 @@ export async function POST(request: Request) {
             : 0;
         const itemRows = buildReservationItemEconomicsRows({
           reservationId: rid,
-          lines: cartLinesToEconomicsSources(group.lines),
+          lines: economicsSourcesForChannel(
+            group.lines,
+            authorizedFulfillment?.channel,
+          ),
           wineById: wineEconomicsById,
           orderLevelDiscountCents: Math.round(
             (groupVoucherSek + groupPactSek + groupPromoSek) * 100,
@@ -2061,6 +2084,28 @@ export async function POST(request: Request) {
           ),
         });
         reservationIdsForPayment.push(rid);
+      }
+
+      // Invariant (direct_box): sum(total_sek) + shipping == charged PI amount.
+      // Log only — money is already captured; do not fail the order.
+      if (authorizedFulfillment?.channel === "direct_box") {
+        const wineOre = Math.round(
+          createdReservations.reduce((s, r) => s + (Number(r.amountSek) || 0), 0) *
+            100,
+        );
+        const persistedOre = wineOre + Math.round(shippingGrossCentsTotal || 0);
+        if (!amountsWithinTolerance(persistedOre, expectedAmountOre)) {
+          console.error(
+            "[CHECKOUT] direct_box persist/charge mismatch after insert",
+            {
+              persistedOre,
+              expectedAmountOre,
+              wineOre,
+              shippingGrossCentsTotal,
+              reservationIds: createdReservations.map((r) => r.id),
+            },
+          );
+        }
       }
 
       reservation = { id: createdReservations[0]!.id };
@@ -2469,7 +2514,10 @@ export async function POST(request: Request) {
 
       const reservationItems = buildReservationItemEconomicsRows({
         reservationId: reservation.id,
-        lines: cartLinesToEconomicsSources(itemsToAdd),
+        lines: economicsSourcesForChannel(
+          itemsToAdd,
+          authorizedFulfillment?.channel,
+        ),
         wineById: wineEconomicsById,
         orderLevelDiscountCents: Math.round(
           (voucherSekOff + pactPointsSekOff + promoDiscountAmountSek) * 100,

@@ -22,10 +22,12 @@ import type { Cart, CartItem } from "@/lib/shopify/types";
 import {
   DIRECT_BOX_DEFAULT_SHIPPING_PER_BOX_ORE,
   directBoxCountFromBottles,
-  directBoxUnitPriceSek,
-  directBoxLineTotalSek,
   getDirectBoxPriceMarkupPercent,
 } from "@/lib/commerce/direct-box-pricing";
+import {
+  catalogUnitSekFromCartLine,
+  sumDirectBoxCartMoney,
+} from "@/lib/commerce/direct-box-cart-subtotal";
 import { producerDisplayName } from "@/lib/producer-display-name";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -1408,8 +1410,17 @@ function CheckoutContent({
 
   useEffect(() => {
     if (!cart || cart.totalQuantity <= 0) return;
-    const cartValue =
+    const catalogCartValue =
       parseFloat(String(cart.cost?.totalAmount?.amount ?? "0")) || 0;
+    // After postal + Direkt: event cart_value uses the same direct markup as PI.
+    const eventPricingChannel = resolveCheckoutPricingChannel({
+      fulfillmentChannel,
+      hasPostalCode,
+    });
+    const cartValue =
+      eventPricingChannel === "direct_box"
+        ? sumDirectBoxCartMoney(cart.lines).subtotalSek
+        : catalogCartValue;
     const bottleCount = cart.totalQuantity;
     const meta: Record<string, string | number | boolean> = {
       step: checkoutStep,
@@ -1418,6 +1429,7 @@ function CheckoutContent({
         shopping.currencyCode || cart.cost?.totalAmount?.currencyCode || "SEK",
       cart_value: cartValue,
       bottle_count: bottleCount,
+      fulfillment_channel: eventPricingChannel,
     };
     if (checkoutStep === "payment") {
       meta.link_enabled = sharedPalletLinkEnabled();
@@ -1441,6 +1453,7 @@ function CheckoutContent({
         step: meta.step,
         market: meta.market,
         currency: meta.currency,
+        fulfillment_channel: eventPricingChannel,
       });
     });
     emitOnce(checkoutStepViewedKey(checkoutStep), () => {
@@ -1456,6 +1469,8 @@ function CheckoutContent({
     checkoutMarketCountry,
     ageCountryCode,
     shopping.currencyCode,
+    fulfillmentChannel,
+    hasPostalCode,
   ]);
 
   useEffect(() => {
@@ -3858,31 +3873,27 @@ function CheckoutContent({
     ? parseFloat(cart.cost.totalAmount.amount)
     : 0;
 
-  // Client preview of direct_box bottle subtotal (catalog × markup) so order
-  // summary lines and Delsumma match before / while quote is loading.
-  const directBoxClientSubtotalSek = useMemo(() => {
-    if (!cart?.lines?.length) return 0;
-    const markupPct = getDirectBoxPriceMarkupPercent();
-    let sum = 0;
-    for (const line of cart.lines) {
-      const totalForLine = parseFloat(line.cost.totalAmount.amount) || 0;
-      const stampedUnit = parseFloat(
-        line.merchandise.product.priceRange?.minVariantPrice?.amount ?? "",
-      );
-      const catalogUnit =
-        Number.isFinite(stampedUnit) && stampedUnit > 0
-          ? stampedUnit
-          : line.quantity > 0
-            ? totalForLine / line.quantity
-            : totalForLine;
-      sum += directBoxLineTotalSek(catalogUnit, line.quantity, markupPct);
-    }
-    return sum;
-  }, [cart?.lines]);
+  // Client preview of direct_box bottle subtotal — same helper as PI / confirm.
+  const directBoxCartMoney = useMemo(
+    () => sumDirectBoxCartMoney(cart?.lines ?? []),
+    [cart?.lines],
+  );
+  const directBoxClientSubtotalSek = directBoxCartMoney.subtotalSek;
 
+  // PACT points: use channel merchandise amounts (direct markup when Direkt).
+  const pricingChannelForPoints = resolveCheckoutPricingChannel({
+    fulfillmentChannel,
+    hasPostalCode,
+  });
   const { boostedLineTotal, nonBoostedLineTotal } = useMemo(() => {
     if (!cart?.lines?.length) {
       return { boostedLineTotal: 0, nonBoostedLineTotal: 0 };
+    }
+    if (pricingChannelForPoints === "direct_box") {
+      return {
+        boostedLineTotal: directBoxCartMoney.boostedLineTotalSek,
+        nonBoostedLineTotal: directBoxCartMoney.nonBoostedLineTotalSek,
+      };
     }
     let boosted = 0;
     let nonBoosted = 0;
@@ -3895,7 +3906,7 @@ function CheckoutContent({
       }
     }
     return { boostedLineTotal: boosted, nonBoostedLineTotal: nonBoosted };
-  }, [cart?.lines]);
+  }, [cart?.lines, pricingChannelForPoints, directBoxCartMoney]);
 
   const maxRedemption = useMemo(
     () =>
@@ -4368,8 +4379,12 @@ function CheckoutContent({
           unit_price: qty > 0 ? lineTotal / qty : 0,
         };
       }) ?? [];
+    const wineSek =
+      pricingChannel === "direct_box"
+        ? directBoxClientSubtotalSek
+        : parseFloat(cart?.cost?.totalAmount?.amount ?? "0") || 0;
     const cart_value_sek =
-      (parseFloat(cart?.cost?.totalAmount?.amount ?? "0") || 0) +
+      wineSek +
       (serverQuote?.shipping_pending ? 0 : (displayShippingSek ?? 0));
     return isPromoDiscountReducedByConversionHalfCap({
       type: appliedDiscount.type,
@@ -4385,6 +4400,8 @@ function CheckoutContent({
     cart?.cost?.totalAmount?.amount,
     serverQuote?.shipping_pending,
     displayShippingSek,
+    pricingChannel,
+    directBoxClientSubtotalSek,
   ]);
   // Shipping is a SEK rate. formatSek converts it into the active currency.
   // Prefer authoritative quote; else public preview once postal is known.
@@ -4499,6 +4516,18 @@ function CheckoutContent({
       const items =
         cart?.lines?.map((line) => {
           const qty = Number(line.quantity) || 0;
+          if (pricingChannel === "direct_box") {
+            const direct = directBoxCartMoney.lines.find(
+              (l) =>
+                l.merchandiseId === String(line.merchandise.id) &&
+                l.quantity === Math.max(0, Math.floor(qty)),
+            );
+            return {
+              wine_id: String(line.merchandise.id),
+              quantity: qty,
+              unit_price: direct?.unitSek ?? 0,
+            };
+          }
           const lineTotal =
             parseFloat(String(line.cost.totalAmount.amount)) || 0;
           return {
@@ -4507,8 +4536,12 @@ function CheckoutContent({
             unit_price: qty > 0 ? lineTotal / qty : 0,
           };
         }) ?? [];
+      const wineSek =
+        pricingChannel === "direct_box"
+          ? directBoxClientSubtotalSek
+          : parseFloat(cart?.cost?.totalAmount?.amount ?? "0") || 0;
       const cart_value_sek =
-        (parseFloat(cart?.cost?.totalAmount?.amount ?? "0") || 0) +
+        wineSek +
         (serverQuote?.shipping_pending ? 0 : (displayShippingSek ?? 0));
 
       const res = await fetch("/api/discount/validate", {
@@ -4671,26 +4704,24 @@ function CheckoutContent({
     const originalLineTotalSek = showLineDiscount
       ? product.originalUnitPriceSek! * line.quantity
       : null;
-    // Prefer stamped whole-kronor unit from cart (after discounts); never
-    // derive unit as line÷qty (that reintroduces half-kronor display drift).
+    // Shared pallet: prefer stamped whole-kronor unit (Camille — avoid ÷qty drift).
+    // Direkt: same marked-up money as PI / confirm via sumDirectBoxCartMoney.
     const stampedUnit = parseFloat(
       product.priceRange?.minVariantPrice?.amount ?? "",
     );
-    const catalogUnit =
+    const sharedCatalogUnit =
       Number.isFinite(stampedUnit) && stampedUnit > 0
         ? stampedUnit
-        : line.quantity > 0
-          ? totalForLine / line.quantity
-          : totalForLine;
-    // direct_box quote subtotal includes markup — line row must match (not catalog 172).
-    // Only after postal + Direkt selected (never paint +5% pre-postal).
-    const markupPct = getDirectBoxPriceMarkupPercent();
-    const unitAmount = showDirectLinePrices
-      ? directBoxUnitPriceSek(catalogUnit, markupPct)
-      : catalogUnit;
-    const lineAmount = showDirectLinePrices
-      ? directBoxLineTotalSek(catalogUnit, line.quantity, markupPct)
-      : totalForLine;
+        : catalogUnitSekFromCartLine(line).catalogUnitSek;
+    const directLine = showDirectLinePrices
+      ? directBoxCartMoney.lines.find(
+          (l) =>
+            l.merchandiseId === String(line.merchandise.id) &&
+            l.quantity === Math.max(0, Math.floor(Number(line.quantity) || 0)),
+        )
+      : null;
+    const unitAmount = directLine ? directLine.unitSek : sharedCatalogUnit;
+    const lineAmount = directLine ? directLine.lineTotalSek : totalForLine;
     const unitPriceLabel = formatChargedAmount(
       unitAmount,
       line.cost.totalAmount.currencyCode,
