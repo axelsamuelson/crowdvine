@@ -783,12 +783,22 @@ describe("WIRED POST /api/checkout/confirm (direct_box + shared_pallet)", () => 
     // Atomic PI bind at insert (migration 138 unique) — no post-insert attach race.
     expect(inserted.payment_intent_id).toBe("pi_direct_ok");
     expect(inserted.payment_status).toBe("paid");
-    // B2C producer groups store merchandise in total_sek; charged shipping is
-    // persisted separately (server shipping used for PI amount/binding).
-    expect(Number(inserted.total_sek)).toBe(SUBTOTAL_SEK);
+    // direct_box: total_sek is marked-up merchandise (not catalog); shipping
+    // persisted separately so confirmationDisplayTotal = wine + ship = PI.
+    expect(Number(inserted.total_sek)).toBe(DIRECT_SUBTOTAL_SEK);
     expect(inserted.shipping_revenue_gross_cents).toBe(
       Math.round(DIRECT_SHIPPING_SEK * 100),
     );
+    expect(
+      Number(inserted.total_sek) +
+        Number(inserted.shipping_revenue_gross_cents) / 100,
+    ).toBe(DIRECT_SUBTOTAL_SEK + DIRECT_SHIPPING_SEK);
+    // unit_gross_revenue reflects marked-up charge (210 kr/bottle), not catalog 200.
+    expect(store.items.length).toBeGreaterThan(0);
+    const snap = store.items[0]!.economics_snapshot as {
+      unit_gross_revenue_cents?: number;
+    };
+    expect(snap.unit_gross_revenue_cents).toBe(210 * 100);
     expect(inserted.cart_id).toBe("cart-1");
     expect(inserted.user_id).toBe("user-1");
 
