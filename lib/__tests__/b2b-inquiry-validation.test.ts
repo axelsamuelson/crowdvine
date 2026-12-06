@@ -4,8 +4,12 @@ import {
   isValidPhone,
   isValidSwedishOrgNumber,
   isValidSwedishPostalCode,
+  tomorrowDateIso,
   validateB2bInquiryForm,
 } from "@/lib/b2b/inquiry-validation";
+
+/** Future delivery date so fixtures do not rot when calendar moves past a hardcode. */
+const FUTURE_DELIVERY_DATE = tomorrowDateIso();
 import {
   getB2bInquiryNotifyEmail,
   getDirtywineCheckoutMode,
@@ -41,7 +45,7 @@ describe("b2b inquiry validation", () => {
       deliveryAddress: "Gatan 1",
       postalCode: "11846",
       city: "Stockholm",
-      desiredDeliveryDate: "2026-12-01",
+      desiredDeliveryDate: FUTURE_DELIVERY_DATE,
       website: "http://spam.example",
       lines: [{ wineId: "w1", quantity: 6 }],
     });
@@ -81,7 +85,7 @@ describe("b2b inquiry validation", () => {
       deliveryAddress: "Gatan 1",
       postalCode: "118 46",
       city: " Stockholm ",
-      desiredDeliveryDate: "2026-12-01",
+      desiredDeliveryDate: FUTURE_DELIVERY_DATE,
       message: "  hej  ",
       website: "",
       lines: [
@@ -113,7 +117,7 @@ describe("b2b inquiry validation", () => {
       deliveryAddress: "Gatan 1",
       postalCode: "11846",
       city: "Stockholm",
-      desiredDeliveryDate: "2026-12-01",
+      desiredDeliveryDate: FUTURE_DELIVERY_DATE,
       website: "",
       lines: [{ wineId: "w1", quantity: 1, wineTitle: "Solo" }],
     });
@@ -133,7 +137,7 @@ describe("b2b inquiry validation", () => {
       deliveryAddress: "Gatan 1",
       postalCode: "11846",
       city: "Stockholm",
-      desiredDeliveryDate: "2026-12-01",
+      desiredDeliveryDate: FUTURE_DELIVERY_DATE,
       website: "",
       lines: [{ wineId: "w1", quantity: 0 }],
     });
