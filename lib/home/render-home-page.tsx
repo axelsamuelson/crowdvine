@@ -12,7 +12,7 @@ import type { Metadata } from "next";
 import { getCollections, getProducts } from "@/lib/shopify";
 import { getLabelPosition } from "@/lib/utils";
 import type { Product } from "@/lib/shopify/types";
-import { PACT_DEFAULT_COPY } from "@/lib/site-config";
+import { DIRTY_WINE_CONFIG, PACT_DEFAULT_COPY } from "@/lib/site-config";
 import { getPublicSiteConfig } from "@/lib/site-config-server";
 import { getHomepageHeroImages } from "@/lib/actions/content";
 import { getHomepageHeroCopy } from "@/lib/get-homepage-hero-copy";
@@ -26,16 +26,28 @@ import {
   PACT_PUBLIC_ORIGIN,
 } from "@/lib/i18n/localized-routes";
 
-export async function buildHomeMetadata(locale: AppLocale): Promise<Metadata> {
-  const config = getPublicSiteConfig();
-  const seoOrigin = PACT_PUBLIC_ORIGIN;
+type HomeRenderOptions = {
+  /** Dirty Wine internal ISR (`/dw`) sets true for assortment + Dirty Wine meta. */
+  isB2BSite?: boolean;
+};
+
+export async function buildHomeMetadata(
+  locale: AppLocale,
+  options?: HomeRenderOptions,
+): Promise<Metadata> {
+  const isB2BSite = options?.isB2BSite === true;
+  const config = isB2BSite ? DIRTY_WINE_CONFIG : getPublicSiteConfig();
+  const seoOrigin = isB2BSite ? DIRTY_WINE_CONFIG.baseUrl : PACT_PUBLIC_ORIGIN;
   const svHome = `${seoOrigin}/`;
   const enHome = `${seoOrigin}/en`;
   const canonical = `${seoOrigin}${homePathForLocale(locale)}`;
 
-  const pactCopy = PACT_DEFAULT_COPY[locale];
-  const title = pactCopy.title;
-  const description = pactCopy.description;
+  const title = isB2BSite
+    ? DIRTY_WINE_CONFIG.defaultTitle
+    : PACT_DEFAULT_COPY[locale].title;
+  const description = isB2BSite
+    ? DIRTY_WINE_CONFIG.defaultDescription
+    : PACT_DEFAULT_COPY[locale].description;
 
   return {
     title: { absolute: title },
@@ -63,8 +75,14 @@ export async function buildHomeMetadata(locale: AppLocale): Promise<Metadata> {
   };
 }
 
-export async function renderHomePage(locale: AppLocale) {
-  const config = getPublicSiteConfig();
+export async function renderHomePage(
+  locale: AppLocale,
+  options?: HomeRenderOptions,
+) {
+  const isB2BSite = options?.isB2BSite === true;
+  const config = isB2BSite ? DIRTY_WINE_CONFIG : getPublicSiteConfig();
+  const productHost = isB2BSite ? "dirtywine.se" : null;
+  const seoOrigin = isB2BSite ? DIRTY_WINE_CONFIG.baseUrl : PACT_PUBLIC_ORIGIN;
   const productCurrencyParams = {
     displayCurrencyCode: "SEK" as const,
     sekToDisplayRate: 1,
@@ -89,7 +107,7 @@ export async function renderHomePage(locale: AppLocale) {
       limit: 5,
       sortKey: "CREATED_AT",
       reverse: true,
-      host: null,
+      host: productHost,
       locale,
       ...productCurrencyParams,
     }).catch((error) => {
@@ -104,7 +122,7 @@ export async function renderHomePage(locale: AppLocale) {
   if (featuredProducts.length === 0) {
     try {
       const allProducts = await getProducts({
-        host: null,
+        host: productHost,
         locale,
         ...productCurrencyParams,
       });
@@ -116,16 +134,18 @@ export async function renderHomePage(locale: AppLocale) {
   }
 
   const [lastProduct, ...restProducts] = featuredProducts;
-  const pageUrl = `${PACT_PUBLIC_ORIGIN}${homePathForLocale(locale)}`;
+  const pageUrl = `${seoOrigin}${homePathForLocale(locale)}`;
 
-  const jsonLdDescription = PACT_DEFAULT_COPY[locale].description;
+  const jsonLdDescription = isB2BSite
+    ? DIRTY_WINE_CONFIG.defaultDescription
+    : PACT_DEFAULT_COPY[locale].description;
 
   const organizationJsonLd = {
     "@context": "https://schema.org",
     "@type": "Organization",
     name: config.name,
     url: pageUrl,
-    logo: `${PACT_PUBLIC_ORIGIN}/favicon.png`,
+    logo: `${seoOrigin}/favicon.png`,
     description: jsonLdDescription,
     areaServed: "Stockholm, Sweden",
     sameAs: ["https://www.instagram.com/pactwines"],

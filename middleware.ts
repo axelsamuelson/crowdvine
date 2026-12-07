@@ -42,6 +42,10 @@ import {
   pactStockholmDeliveryRedirectUrl,
 } from "@/lib/stockholm-delivery-landing/dirtywine-redirect";
 import { shouldRedirectDirtywineNoB2bAccessRequest } from "@/lib/access-request/no-b2b";
+import {
+  dirtywinePublicPathToInternal,
+  isDirtywineInternalIsrPath,
+} from "@/lib/dirtywine/public-isr-rewrite";
 import { buildPactRequestHeaders } from "@/lib/middleware/request-headers";
 
 const LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
@@ -204,7 +208,36 @@ async function runMiddleware(req: NextRequest) {
     );
   }
 
+  // Internal Dirty Wine ISR tree is rewrite-only — never serve it on a public URL
+  // (blocks B2B HTML leak on pactwines.com if someone hits /dw directly).
+  if (isDirtywineInternalIsrPath(pathname)) {
+    return new NextResponse(null, { status: 404 });
+  }
+
   if (onDirtywineSite) {
+    const dirtywineInternal = dirtywinePublicPathToInternal(pathname);
+    if (dirtywineInternal) {
+      const u = req.nextUrl.clone();
+      u.pathname = dirtywineInternal;
+      const rewriteHeaders = buildPactRequestHeaders(req);
+      const res = NextResponse.rewrite(u, {
+        request: { headers: rewriteHeaders },
+      });
+      const pathLocale = localeFromShopPath(pathname);
+      if (pathLocale) {
+        const currentLocale = parseLocaleCookie(
+          req.cookies.get(LOCALE_COOKIE)?.value,
+        );
+        if (currentLocale !== pathLocale) {
+          res.cookies.set(LOCALE_COOKIE, pathLocale, {
+            path: "/",
+            maxAge: LOCALE_COOKIE_MAX_AGE,
+            sameSite: "lax",
+          });
+        }
+      }
+      return withGeoCountryCookie(req, res);
+    }
     if (pathname === "/robots.txt") {
       const u = req.nextUrl.clone();
       u.pathname = "/robots-b2b";

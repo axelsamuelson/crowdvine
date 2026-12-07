@@ -12,13 +12,15 @@ import { ShopLayoutClient } from "@/components/shop/shop-layout-client";
 /**
  * Shop chrome without headers()/cookies() so /vin and /wine stay ISR-eligible.
  * Pathname-dependent filter counts hydrate client-side; navigable paths +
- * region slugs stay server-fetched for B2C so style/color/region filters match
- * the live catalog on first paint.
+ * region slugs stay server-fetched so style/color/region filters match the
+ * live catalog on first paint. Pass `isB2BSite` for Dirty Wine `/dw/vin|wine`.
  */
 export async function ShopLayoutShell({
   children,
+  isB2BSite = false,
 }: {
   children: React.ReactNode;
+  isB2BSite?: boolean;
 }) {
   let collections = [];
   try {
@@ -37,7 +39,7 @@ export async function ShopLayoutShell({
   }
 
   const [navigableShopPaths, linkableRegionSlugs] = await Promise.all([
-    getCachedNavigableShopFilterPaths(false).catch((error) => {
+    getCachedNavigableShopFilterPaths(isB2BSite).catch((error) => {
       console.warn("Failed to resolve navigable shop filter paths:", error);
       return undefined;
     }),
