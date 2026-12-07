@@ -216,7 +216,7 @@ export const TRACKED_USER_EVENTS_CATALOG: TrackedEventCatalogEntry[] = [
     eventType: "add_to_cart",
     category: "cart",
     description:
-      "Reserve / add-to-cart click. Metadata.source: list | product | guide | producer_box (also legacy pdp_case / b2b). Producer boxes also set list_id, box_id, items[], total_value.",
+      "Reserve / add-to-cart click. Metadata.source: list | product | guide | producer_box (also legacy pdp_case / b2b). Producer boxes emit one event per wine line (list_id, box_id, value, total_value); aggregators read top-level productId/quantity/price only.",
     sources: ["client"],
   },
   {

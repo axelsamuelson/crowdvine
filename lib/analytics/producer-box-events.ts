@@ -2,6 +2,12 @@
  * Analytics for /vin/naturvin-lada (producer boxes).
  * Uses the same event names as PDP/PLP: add_to_cart + product_list_viewed.
  * No PII in metadata.
+ *
+ * Important: analytics_sessions_clean / intent cart_lines / V2 product_ids_added
+ * only read top-level productId + quantity + price (items[] is ignored). Emit
+ * one add_to_cart per wine line so qty/value are not attributed to the first wine.
+ * Session funnel metrics use BOOL_OR / distinct session_id, so N line events
+ * still count as one session with cart.
  */
 import { pricesFromCartAfterAdd } from "@/lib/analytics/cart-event-prices";
 import { AnalyticsTracker } from "@/lib/analytics/event-tracker";
@@ -29,13 +35,20 @@ export type ProducerBoxAnalyticsLine = {
   unit_price: number;
 };
 
-export type ProducerBoxCartItemMeta = {
+/** One add_to_cart metadata object per wine line (aggregator-safe top level). */
+export type ProducerBoxAddToCartLineMeta = {
   productId: string;
   productName: string;
-  quantity: number;
+  price: number;
   list_price: number;
   unit_price: number;
+  quantity: number;
+  source: typeof PRODUCER_BOX_ATC_SOURCE;
+  list_id: string;
+  box_id: string;
   value: number;
+  total_value: number;
+  price_version: typeof PRODUCER_BOX_PRICE_VERSION;
 };
 
 function roundSek(n: number): number {
@@ -68,33 +81,19 @@ export function resolveProducerBoxLinesForAnalytics(
 }
 
 /**
- * Build one add_to_cart metadata payload for a producer box.
- * Keeps the PDP field names (productId, productName, price, list_price,
- * unit_price, quantity, source, price_version) and adds box context plus
- * an `items` array so every wine in the box is recorded.
+ * Build one add_to_cart metadata object per wine line.
+ * Top-level productId / quantity / price match what V2 + intent sessions read
+ * (same schema as PDP trackAddToCart); box_id / list_id / total_value are context.
  */
-export function buildProducerBoxAddToCartMetadata(input: {
+export function buildProducerBoxAddToCartLineMetadata(input: {
   boxId: string;
   lines: readonly ProducerBoxAnalyticsLine[];
   listId?: string;
-}): {
-  productId: string;
-  productName: string;
-  price: number;
-  list_price: number;
-  unit_price: number;
-  quantity: number;
-  source: typeof PRODUCER_BOX_ATC_SOURCE;
-  list_id: string;
-  box_id: string;
-  value: number;
-  total_value: number;
-  items: ProducerBoxCartItemMeta[];
-  price_version: typeof PRODUCER_BOX_PRICE_VERSION;
-} | null {
-  if (!input.boxId.trim() || input.lines.length === 0) return null;
+}): ProducerBoxAddToCartLineMeta[] {
+  if (!input.boxId.trim() || input.lines.length === 0) return [];
 
-  const items: ProducerBoxCartItemMeta[] = input.lines.map((line) => {
+  const listId = input.listId?.trim() || PRODUCER_BOX_LIST_ID;
+  const normalized = input.lines.map((line) => {
     const quantity = Math.max(0, Math.floor(line.quantity));
     const list_price = roundSek(line.list_price);
     const unit_price = roundSek(line.unit_price);
@@ -108,27 +107,29 @@ export function buildProducerBoxAddToCartMetadata(input: {
     };
   });
 
-  if (items.some((item) => !item.productId || item.quantity < 1)) return null;
+  if (normalized.some((line) => !line.productId || line.quantity < 1)) {
+    return [];
+  }
 
-  const total_value = roundSek(items.reduce((sum, item) => sum + item.value, 0));
-  const quantity = items.reduce((sum, item) => sum + item.quantity, 0);
-  const first = items[0];
+  const total_value = roundSek(
+    normalized.reduce((sum, line) => sum + line.value, 0),
+  );
 
-  return {
-    productId: first.productId,
-    productName: first.productName,
-    price: first.list_price,
-    list_price: first.list_price,
-    unit_price: first.unit_price,
-    quantity,
+  return normalized.map((line) => ({
+    productId: line.productId,
+    productName: line.productName,
+    // Intent / clean sessions use metadata.price × quantity for cart_value.
+    price: line.list_price,
+    list_price: line.list_price,
+    unit_price: line.unit_price,
+    quantity: line.quantity,
     source: PRODUCER_BOX_ATC_SOURCE,
-    list_id: input.listId?.trim() || PRODUCER_BOX_LIST_ID,
+    list_id: listId,
     box_id: input.boxId,
-    value: total_value,
+    value: line.value,
     total_value,
-    items,
     price_version: PRODUCER_BOX_PRICE_VERSION,
-  };
+  }));
 }
 
 export function buildProducerBoxListViewedMetadata(input: {
@@ -172,44 +173,48 @@ export function buildProducerBoxListViewedMetadata(input: {
   };
 }
 
-/** Fire add_to_cart once for a successful producer-box batch-add. */
+/**
+ * Fire one add_to_cart per wine line after a successful producer-box batch-add.
+ * Returns the number of events emitted.
+ */
 export function trackProducerBoxAddToCart(input: {
   boxId: string;
   lines: readonly ProducerBoxAnalyticsLine[];
   cart?: Cart | null;
   listId?: string;
-}): boolean {
+}): number {
   const priced = resolveProducerBoxLinesForAnalytics(input.lines, input.cart);
-  const metadata = buildProducerBoxAddToCartMetadata({
+  const metas = buildProducerBoxAddToCartLineMetadata({
     boxId: input.boxId,
     lines: priced,
     listId: input.listId,
   });
-  if (!metadata) return false;
+  if (metas.length === 0) return 0;
 
-  void AnalyticsTracker.trackAddToCart(
-    metadata.productId,
-    metadata.productName,
-    metadata.price,
-    {
-      quantity: metadata.quantity,
-      source: metadata.source,
-      list_price: metadata.list_price,
-      unit_price: metadata.unit_price,
-      price_version: metadata.price_version,
-      list_id: metadata.list_id,
-      box_id: metadata.box_id,
-      value: metadata.value,
-      total_value: metadata.total_value,
-      items: metadata.items,
-    },
-  );
-  return true;
+  for (const metadata of metas) {
+    void AnalyticsTracker.trackAddToCart(
+      metadata.productId,
+      metadata.productName,
+      metadata.price,
+      {
+        quantity: metadata.quantity,
+        source: metadata.source,
+        list_price: metadata.list_price,
+        unit_price: metadata.unit_price,
+        price_version: metadata.price_version,
+        list_id: metadata.list_id,
+        box_id: metadata.box_id,
+        value: metadata.value,
+        total_value: metadata.total_value,
+      },
+    );
+  }
+  return metas.length;
 }
 
 /**
  * Wire batch-add HTTP outcome → analytics.
- * Success → one add_to_cart; failure/network → add_to_cart_failed only (never add_to_cart).
+ * Success → one add_to_cart per line; failure/network → add_to_cart_failed only.
  */
 export function trackProducerBoxBatchAddOutcome(input: {
   boxId: string;

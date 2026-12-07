@@ -27,7 +27,7 @@ vi.mock("@/lib/analytics/cart-event-prices", () => ({
 import {
   PRODUCER_BOX_ATC_SOURCE,
   PRODUCER_BOX_LIST_ID,
-  buildProducerBoxAddToCartMetadata,
+  buildProducerBoxAddToCartLineMetadata,
   buildProducerBoxListViewedMetadata,
   resetProducerBoxListViewDedupeForTests,
   resolveProducerBoxLinesForAnalytics,
@@ -62,93 +62,94 @@ describe("producer-box-events", () => {
     resetProducerBoxListViewDedupeForTests();
   });
 
-  it("builds add_to_cart metadata with all products, qty, prices, total, source, list_id", () => {
-    const meta = buildProducerBoxAddToCartMetadata({
+  it("builds one add_to_cart metadata per wine with correct qty/price (not rolled onto first)", () => {
+    const metas = buildProducerBoxAddToCartLineMetadata({
       boxId: "chateau-del-ranq",
       lines: sampleLines,
     });
 
-    expect(meta).toEqual({
+    expect(metas).toHaveLength(2);
+    expect(metas[0]).toEqual({
       productId: "wine-a",
       productName: "Rouge 2022",
       price: 200,
       list_price: 200,
       unit_price: 200,
-      quantity: 6,
+      quantity: 4,
       source: PRODUCER_BOX_ATC_SOURCE,
       list_id: PRODUCER_BOX_LIST_ID,
       box_id: "chateau-del-ranq",
-      value: 1100,
+      value: 800,
       total_value: 1100,
       price_version: "v1",
-      items: [
-        {
-          productId: "wine-a",
-          productName: "Rouge 2022",
-          quantity: 4,
-          list_price: 200,
-          unit_price: 200,
-          value: 800,
-        },
-        {
-          productId: "wine-b",
-          productName: "Blanc 2023",
-          quantity: 2,
-          list_price: 150,
-          unit_price: 150,
-          value: 300,
-        },
-      ],
     });
+    expect(metas[1]).toEqual({
+      productId: "wine-b",
+      productName: "Blanc 2023",
+      price: 150,
+      list_price: 150,
+      unit_price: 150,
+      quantity: 2,
+      source: PRODUCER_BOX_ATC_SOURCE,
+      list_id: PRODUCER_BOX_LIST_ID,
+      box_id: "chateau-del-ranq",
+      value: 300,
+      total_value: 1100,
+      price_version: "v1",
+    });
+    // Intent cart_value = Σ quantity×price per productId — must not be 6×200 on wine-a.
+    const intentCartValue = metas.reduce(
+      (sum, m) => sum + m.quantity * m.price,
+      0,
+    );
+    expect(intentCartValue).toBe(1100);
   });
 
-  it("returns null when lines are empty", () => {
+  it("returns empty when lines are empty", () => {
     expect(
-      buildProducerBoxAddToCartMetadata({ boxId: "x", lines: [] }),
-    ).toBeNull();
+      buildProducerBoxAddToCartLineMetadata({ boxId: "x", lines: [] }),
+    ).toEqual([]);
   });
 
-  it("resolves cart prices then tracks via trackAddToCart helper", () => {
-    const ok = trackProducerBoxAddToCart({
+  it("resolves cart prices then tracks one add_to_cart per line via helper", () => {
+    const count = trackProducerBoxAddToCart({
       boxId: "chateau-del-ranq",
       lines: sampleLines,
       cart: { lines: [] } as never,
     });
 
-    expect(ok).toBe(true);
-    expect(trackAddToCart).toHaveBeenCalledTimes(1);
+    expect(count).toBe(2);
+    expect(trackAddToCart).toHaveBeenCalledTimes(2);
     expect(trackAddToCart.mock.calls[0]).toEqual([
       "wine-a",
       "Rouge 2022",
       220,
       {
-        quantity: 6,
+        quantity: 4,
         source: "producer_box",
         list_price: 220,
         unit_price: 210,
         price_version: "v1",
         list_id: "naturvin-lada",
         box_id: "chateau-del-ranq",
-        value: 1180,
+        value: 840,
         total_value: 1180,
-        items: [
-          {
-            productId: "wine-a",
-            productName: "Rouge 2022",
-            quantity: 4,
-            list_price: 220,
-            unit_price: 210,
-            value: 840,
-          },
-          {
-            productId: "wine-b",
-            productName: "Blanc 2023",
-            quantity: 2,
-            list_price: 180,
-            unit_price: 170,
-            value: 340,
-          },
-        ],
+      },
+    ]);
+    expect(trackAddToCart.mock.calls[1]).toEqual([
+      "wine-b",
+      "Blanc 2023",
+      180,
+      {
+        quantity: 2,
+        source: "producer_box",
+        list_price: 180,
+        unit_price: 170,
+        price_version: "v1",
+        list_id: "naturvin-lada",
+        box_id: "chateau-del-ranq",
+        value: 340,
+        total_value: 1180,
       },
     ]);
   });
@@ -159,7 +160,7 @@ describe("producer-box-events", () => {
         boxId: "x",
         lines: [],
       }),
-    ).toBe(false);
+    ).toBe(0);
     expect(trackAddToCart).not.toHaveBeenCalled();
   });
 
@@ -249,7 +250,7 @@ describe("producer-box-events", () => {
     ]);
   });
 
-  it("batch-add success emits add_to_cart via trackAddToCart helper", () => {
+  it("batch-add success emits one add_to_cart per line", () => {
     const outcome = trackProducerBoxBatchAddOutcome({
       boxId: "chateau-del-ranq",
       analyticsLines: sampleLines,
@@ -257,7 +258,7 @@ describe("producer-box-events", () => {
       cart: { lines: [] } as never,
     });
     expect(outcome).toBe("add_to_cart");
-    expect(trackAddToCart).toHaveBeenCalledTimes(1);
+    expect(trackAddToCart).toHaveBeenCalledTimes(2);
     expect(trackAddToCartFailed).not.toHaveBeenCalled();
   });
 

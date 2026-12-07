@@ -362,8 +362,6 @@ export class AnalyticsTracker {
       value?: number;
       /** Full box total (SEK) when adding a multi-line box. */
       total_value?: number;
-      /** All wines in a multi-line add (producer box / mixed case). */
-      items?: Array<Record<string, unknown>>;
     },
   ) {
     const listPrice = extras?.list_price ?? price;
@@ -387,7 +385,6 @@ export class AnalyticsTracker {
         ...(extras?.total_value != null
           ? { total_value: extras.total_value }
           : {}),
-        ...(extras?.items?.length ? { items: extras.items } : {}),
       },
     });
   }
