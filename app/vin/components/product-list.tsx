@@ -44,6 +44,11 @@ interface ProductListProps {
   producerProfileLabel?: string;
   /** Path locale for ISR shells (avoids cookies()/headers()). */
   locale?: AppLocale;
+  /**
+   * Dirty Wine internal ISR routes pass true so assortment + pallet stock
+   * run without reading Host (PACT shop roots keep the default false).
+   */
+  isB2BSite?: boolean;
 }
 
 async function fetchProductsForList(params: {
@@ -54,6 +59,7 @@ async function fetchProductsForList(params: {
   sortKey: ProductSortKey | ProductCollectionSortKey;
   reverse: boolean;
   host: string | null;
+  isB2BSite?: boolean;
   displayCurrencyCode: string;
   sekToDisplayRate: number;
   canUseProductCache: boolean;
@@ -74,7 +80,9 @@ async function fetchProductsForList(params: {
   } = params;
 
   const currencyParams = { displayCurrencyCode, sekToDisplayRate };
-  const isB2BSite = host != null ? isB2BHost(host) : false;
+  const isB2BSite =
+    params.isB2BSite === true ||
+    (host != null ? isB2BHost(host) : false);
 
   if (producers.length > 0) {
     const allProducts: Product[] = [];
@@ -141,6 +149,7 @@ export default async function ProductList({
   producerProfileHref,
   producerProfileLabel,
   locale = "sv",
+  isB2BSite = false,
 }: ProductListProps) {
   const resolvedSearchParams = searchParams ?? {};
   // Search (`?q=`) is applied client-side with ranking (see shop-product-search).
@@ -154,7 +163,8 @@ export default async function ProductList({
       ? resolvedSearchParams.sort
       : undefined;
 
-  const host: string | null = null;
+  // PACT shop roots stay host-null (shared ISR). Dirty Wine `/dw…` passes isB2BSite.
+  const host: string | null = isB2BSite ? "dirtywine.se" : null;
   const productCurrencyParams = {
     displayCurrencyCode: "SEK",
     sekToDisplayRate: 1,
@@ -200,6 +210,7 @@ export default async function ProductList({
           sortKey,
           reverse,
           host,
+          isB2BSite,
           ...productCurrencyParams,
           canUseProductCache,
           locale,

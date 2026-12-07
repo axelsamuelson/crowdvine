@@ -32,6 +32,7 @@ import {
   type B2BWineAvailability,
 } from "@/lib/b2b-pallet-stock";
 import { applyB2BPalletShippedSortIfNeeded } from "@/lib/b2b-pallet-shipped-sort";
+import { filterB2BAssortment } from "@/lib/crowdvine/b2b-assortment-filter";
 import {
   grapeVarietiesInclude,
   parseGrapeVarietyParts,
@@ -906,9 +907,7 @@ export async function fetchProductsData(params?: {
     };
   });
 
-  const visible = isB2BSite
-    ? products.filter((product) => product.b2bAvailability !== "hidden")
-    : products;
+  const visible = filterB2BAssortment(products, isB2BSite);
 
   // Organic category/filter: require verified registry URL (not in conversion).
   const farmingFiltered =
@@ -1335,9 +1334,7 @@ export async function fetchCollectionProductsData(
     };
   });
 
-  const visibleCollection = isB2BSite
-    ? collectionProducts.filter((product) => product.b2bAvailability !== "hidden")
-    : collectionProducts;
+  const visibleCollection = filterB2BAssortment(collectionProducts, isB2BSite);
   return visibleCollection.slice(0, limit);
 }
 
