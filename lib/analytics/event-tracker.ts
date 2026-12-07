@@ -21,7 +21,13 @@ export function legacySupabaseUserEventsRestUrl(
 }
 
 /** Where a Reserve / add-to-cart CTA was clicked. */
-export type CartEventSource = "list" | "product" | "guide" | "b2b" | "pdp_case";
+export type CartEventSource =
+  | "list"
+  | "product"
+  | "guide"
+  | "b2b"
+  | "pdp_case"
+  | "producer_box";
 
 /** Machine reason codes for add_to_cart_failed — never free-text / PII. */
 export type AddToCartFailReason =
@@ -348,6 +354,16 @@ export class AnalyticsTracker {
       list_price?: number;
       unit_price?: number;
       price_version?: string;
+      /** Collection / GA4 list id (e.g. naturvin-lada). */
+      list_id?: string;
+      /** Producer box definition id when source is producer_box. */
+      box_id?: string;
+      /** Line or box monetary value (SEK). */
+      value?: number;
+      /** Full box total (SEK) when adding a multi-line box. */
+      total_value?: number;
+      /** All wines in a multi-line add (producer box / mixed case). */
+      items?: Array<Record<string, unknown>>;
     },
   ) {
     const listPrice = extras?.list_price ?? price;
@@ -365,6 +381,13 @@ export class AnalyticsTracker {
         ...(extras?.price_version
           ? { price_version: extras.price_version }
           : {}),
+        ...(extras?.list_id ? { list_id: extras.list_id } : {}),
+        ...(extras?.box_id ? { box_id: extras.box_id } : {}),
+        ...(extras?.value != null ? { value: extras.value } : {}),
+        ...(extras?.total_value != null
+          ? { total_value: extras.total_value }
+          : {}),
+        ...(extras?.items?.length ? { items: extras.items } : {}),
       },
     });
   }

@@ -2,15 +2,22 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import {
+  type ProducerBoxAnalyticsLine,
+  trackProducerBoxBatchAddOutcome,
+} from "@/lib/analytics/producer-box-events";
 import { cn } from "@/lib/utils";
 import {
   PRODUCER_BOX_BOTTLE_COUNT,
   PRODUCER_BOX_MAX_PER_WINE,
 } from "@/lib/producer-boxes/config";
+import type { Cart } from "@/lib/shopify/types";
 
 interface AddProducerBoxButtonProps {
   boxId: string;
   items: { variantId: string; quantity: number }[] | null;
+  /** Catalog lines for analytics (ids, names, prices). Required for add_to_cart. */
+  analyticsLines: ProducerBoxAnalyticsLine[] | null;
   label: string;
   pendingLabel: string;
   addedLabel: string;
@@ -21,6 +28,7 @@ interface AddProducerBoxButtonProps {
 export function AddProducerBoxButton({
   boxId,
   items,
+  analyticsLines,
   label,
   pendingLabel,
   addedLabel,
@@ -49,7 +57,7 @@ export function AddProducerBoxButton({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ items }),
       });
-      let result: { cart?: unknown; error?: string } = {};
+      let result: { cart?: Cart; error?: string } = {};
       try {
         result = (await response.json()) as typeof result;
       } catch {
@@ -61,14 +69,33 @@ export function AddProducerBoxButton({
             ? result.error
             : unavailableLabel,
         );
+        trackProducerBoxBatchAddOutcome({
+          boxId,
+          analyticsLines,
+          responseOk: false,
+          httpStatus: response.status,
+          cart: result.cart ?? null,
+        });
         return;
       }
       window.dispatchEvent(
         new CustomEvent("cart-refresh", { detail: result.cart }),
       );
+      trackProducerBoxBatchAddOutcome({
+        boxId,
+        analyticsLines,
+        responseOk: true,
+        cart: result.cart,
+      });
       setAdded(true);
     } catch {
       setError(unavailableLabel);
+      trackProducerBoxBatchAddOutcome({
+        boxId,
+        analyticsLines,
+        responseOk: false,
+        networkError: true,
+      });
     } finally {
       setPending(false);
     }

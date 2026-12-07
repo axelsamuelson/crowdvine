@@ -3,6 +3,9 @@ import type { ReactNode } from "react";
 import { ProductCard } from "@/app/vin/components/product-card";
 import { ShopBreadcrumb } from "@/app/vin/components/shop-breadcrumb";
 import { AddProducerBoxButton } from "@/components/producer-boxes/add-producer-box-button";
+import { ProducerBoxesViewTracker } from "@/components/producer-boxes/producer-boxes-view-tracker";
+import type { ProducerBoxAnalyticsLine } from "@/lib/analytics/producer-box-events";
+import { PRODUCER_BOX_LIST_ID } from "@/lib/analytics/producer-box-events";
 import { fetchProductsData } from "@/lib/crowdvine/products-data";
 import type { AppLocale } from "@/lib/i18n/locale";
 import { producerShopPagePath } from "@/lib/i18n/producer-shop-page";
@@ -18,12 +21,38 @@ import {
 import { loadResolvedProducerBoxes } from "@/lib/producer-boxes/load";
 import {
   batchAddItems,
+  type ResolvedProducerBox,
   type ResolvedProducerBoxWine,
 } from "@/lib/producer-boxes/match";
 import { buildProducerBoxesJsonLd } from "@/lib/producer-boxes/metadata";
 import type { Product } from "@/lib/shopify/types";
 import { formatPrice } from "@/lib/shopify/utils";
 import { wineDisplayTitle } from "@/lib/wine-display-title";
+
+function analyticsLinesForBox(
+  box: ResolvedProducerBox,
+): ProducerBoxAnalyticsLine[] | null {
+  if (!box.purchasable) return null;
+  const lines = box.slots.map((slot) => {
+    const catalogTitle =
+      slot.wineName && slot.vintage
+        ? wineDisplayTitle(slot.wineName, slot.vintage)
+        : (slot.wineName ?? slot.wineId);
+    const priceSek =
+      slot.priceCents != null && Number.isFinite(slot.priceCents)
+        ? slot.priceCents / 100
+        : 0;
+    return {
+      productId: slot.wineId,
+      productName: catalogTitle,
+      quantity: slot.quantity,
+      list_price: priceSek,
+      unit_price: priceSek,
+    };
+  });
+  if (lines.some((line) => !line.productId || line.quantity < 1)) return null;
+  return lines;
+}
 
 function slotNote(
   slot: ResolvedProducerBoxWine,
@@ -134,9 +163,29 @@ export async function ProducerBoxesPage({ locale }: { locale: AppLocale }) {
     : [];
   const productById = new Map(products.map((product) => [product.id, product]));
   let imageIndex = 0;
+  const listProductIds = [
+    ...new Set(
+      loaded.boxes.flatMap((box) =>
+        box.slots.map((slot) => slot.wineId).filter(Boolean),
+      ),
+    ),
+  ];
+  const listProducerIds = [
+    ...new Set(
+      loaded.boxes
+        .map((box) => box.producerId)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  ];
 
   return (
     <>
+      <ProducerBoxesViewTracker
+        productIds={listProductIds}
+        producerIds={listProducerIds}
+        boxCount={loaded.boxes.length}
+        listId={PRODUCER_BOX_LIST_ID}
+      />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd.breadcrumb) }}
@@ -229,6 +278,7 @@ export async function ProducerBoxesPage({ locale }: { locale: AppLocale }) {
                     <AddProducerBoxButton
                       boxId={box.definition.id}
                       items={items}
+                      analyticsLines={analyticsLinesForBox(box)}
                       label={copy.add}
                       pendingLabel={copy.adding}
                       addedLabel={copy.added}
