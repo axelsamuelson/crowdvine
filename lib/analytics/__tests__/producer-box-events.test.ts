@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const trackEvent = vi.fn();
 const trackAddToCart = vi.fn();
@@ -29,6 +29,8 @@ import {
   PRODUCER_BOX_LIST_ID,
   buildProducerBoxAddToCartLineMetadata,
   buildProducerBoxListViewedMetadata,
+  producerBoxListViewPageKey,
+  releaseProducerBoxListViewOnUnmount,
   resetProducerBoxListViewDedupeForTests,
   resolveProducerBoxLinesForAnalytics,
   trackProducerBoxAddToCart,
@@ -56,53 +58,75 @@ const sampleLines = [
 
 describe("producer-box-events", () => {
   beforeEach(() => {
+    vi.useFakeTimers();
     trackEvent.mockReset();
     trackAddToCart.mockReset();
     trackAddToCartFailed.mockReset();
     resetProducerBoxListViewDedupeForTests();
   });
 
-  it("builds one add_to_cart metadata per wine with correct qty/price (not rolled onto first)", () => {
+  afterEach(() => {
+    resetProducerBoxListViewDedupeForTests();
+    vi.useRealTimers();
+  });
+
+  it("builds one add_to_cart metadata per wine with value from list_price (not unit_price)", () => {
     const metas = buildProducerBoxAddToCartLineMetadata({
       boxId: "chateau-del-ranq",
-      lines: sampleLines,
+      lines: [
+        {
+          productId: "wine-a",
+          productName: "Rouge 2022",
+          quantity: 4,
+          list_price: 220,
+          unit_price: 210,
+        },
+        {
+          productId: "wine-b",
+          productName: "Blanc 2023",
+          quantity: 2,
+          list_price: 180,
+          unit_price: 170,
+        },
+      ],
     });
 
     expect(metas).toHaveLength(2);
     expect(metas[0]).toEqual({
       productId: "wine-a",
       productName: "Rouge 2022",
-      price: 200,
-      list_price: 200,
-      unit_price: 200,
+      price: 220,
+      list_price: 220,
+      unit_price: 210,
       quantity: 4,
       source: PRODUCER_BOX_ATC_SOURCE,
       list_id: PRODUCER_BOX_LIST_ID,
       box_id: "chateau-del-ranq",
-      value: 800,
-      total_value: 1100,
+      value: 880,
+      total_value: 1240,
       price_version: "v1",
     });
     expect(metas[1]).toEqual({
       productId: "wine-b",
       productName: "Blanc 2023",
-      price: 150,
-      list_price: 150,
-      unit_price: 150,
+      price: 180,
+      list_price: 180,
+      unit_price: 170,
       quantity: 2,
       source: PRODUCER_BOX_ATC_SOURCE,
       list_id: PRODUCER_BOX_LIST_ID,
       box_id: "chateau-del-ranq",
-      value: 300,
-      total_value: 1100,
+      value: 360,
+      total_value: 1240,
       price_version: "v1",
     });
-    // Intent cart_value = Σ quantity×price per productId — must not be 6×200 on wine-a.
+    // Intent cart_value = Σ quantity×price; price === list_price.
     const intentCartValue = metas.reduce(
       (sum, m) => sum + m.quantity * m.price,
       0,
     );
-    expect(intentCartValue).toBe(1100);
+    expect(intentCartValue).toBe(1240);
+    expect(intentCartValue).toBe(metas[0].total_value);
   });
 
   it("returns empty when lines are empty", () => {
@@ -132,8 +156,8 @@ describe("producer-box-events", () => {
         price_version: "v1",
         list_id: "naturvin-lada",
         box_id: "chateau-del-ranq",
-        value: 840,
-        total_value: 1180,
+        value: 880,
+        total_value: 1240,
       },
     ]);
     expect(trackAddToCart.mock.calls[1]).toEqual([
@@ -148,8 +172,8 @@ describe("producer-box-events", () => {
         price_version: "v1",
         list_id: "naturvin-lada",
         box_id: "chateau-del-ranq",
-        value: 340,
-        total_value: 1180,
+        value: 360,
+        total_value: 1240,
       },
     ]);
   });
@@ -199,7 +223,7 @@ describe("producer-box-events", () => {
     });
   });
 
-  it("fires product_list_viewed only once per page view", () => {
+  it("fires product_list_viewed only once per page view without unmount", () => {
     expect(
       trackProducerBoxListViewed({
         productIds: ["a"],
@@ -227,6 +251,33 @@ describe("producer-box-events", () => {
         source: "producer_box",
       },
     });
+  });
+
+  it("StrictMode remount does not double-fire; real unmount allows revisit", () => {
+    const pageKey = producerBoxListViewPageKey("naturvin-lada");
+    const opts = {
+      productIds: ["a"],
+      producerIds: ["p1"],
+      boxCount: 1,
+      pageKey,
+    };
+
+    expect(trackProducerBoxListViewed(opts)).toBe(true);
+    // Simulate Strict Mode: cleanup schedules deferred release, remount tracks again.
+    releaseProducerBoxListViewOnUnmount(pageKey);
+    expect(trackProducerBoxListViewed(opts)).toBe(false);
+    expect(trackEvent).toHaveBeenCalledTimes(1);
+
+    // Deferred clear cancelled by remount — flush timers; lock still held.
+    vi.runAllTimers();
+    expect(trackProducerBoxListViewed(opts)).toBe(false);
+    expect(trackEvent).toHaveBeenCalledTimes(1);
+
+    // Real navigate-away: release and let deferred clear land.
+    releaseProducerBoxListViewOnUnmount(pageKey);
+    vi.runAllTimers();
+    expect(trackProducerBoxListViewed(opts)).toBe(true);
+    expect(trackEvent).toHaveBeenCalledTimes(2);
   });
 
   it("resolveProducerBoxLinesForAnalytics prefers cart unit prices", () => {

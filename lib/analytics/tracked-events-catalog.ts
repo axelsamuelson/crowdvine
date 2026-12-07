@@ -142,7 +142,8 @@ export const TRACKED_USER_EVENTS_CATALOG: TrackedEventCatalogEntry[] = [
   {
     eventType: "product_list_viewed",
     category: "navigation",
-    description: "Product list / collection view with context metadata.",
+    description:
+      "Product list / collection view with context metadata. Also fired once per page view on /vin/naturvin-lada (source=producer_box, list_id/collectionHandle=naturvin-lada); included in shop snapshot PLP/producer views (migration 320).",
     sources: ["client"],
   },
   {
@@ -216,7 +217,7 @@ export const TRACKED_USER_EVENTS_CATALOG: TrackedEventCatalogEntry[] = [
     eventType: "add_to_cart",
     category: "cart",
     description:
-      "Reserve / add-to-cart click. Metadata.source: list | product | guide | producer_box (also legacy pdp_case / b2b). Producer boxes emit one event per wine line (list_id, box_id, value, total_value); aggregators read top-level productId/quantity/price only.",
+      "Reserve / add-to-cart click. Metadata.source: list | product | guide | producer_box (also legacy pdp_case / b2b). Producer boxes emit one event per wine line (list_id, box_id; value/total_value from list_price×qty, same as PDP price). Consumers that count ATC rows (add_to_cart_count, data-quality last14Days) therefore get N events for an N-wine box; session funnel still counts once (BOOL_OR). Box buyers do not get product_viewed from the box page alone, so the V2 PDP step stays 0 for that path. Aggregators read top-level productId/quantity/price only.",
     sources: ["client"],
   },
   {

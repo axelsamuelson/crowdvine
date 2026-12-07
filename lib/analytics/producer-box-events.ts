@@ -22,8 +22,13 @@ export const PRODUCER_BOX_ATC_SOURCE = "producer_box";
 
 export const PRODUCER_BOX_PRICE_VERSION = "v1";
 
-/** Once-per-page-view guard for product_list_viewed on the box page. */
+/**
+ * Once-per-page-view guard for product_list_viewed on the box page.
+ * Cleared on unmount (deferred) so client-side revisits fire again, while
+ * React Strict Mode remount cancels the pending clear and does not double-fire.
+ */
 const listViewFired = new Set<string>();
+const listViewPendingClear = new Map<string, ReturnType<typeof setTimeout>>();
 
 export type ProducerBoxAnalyticsLine = {
   productId: string;
@@ -103,7 +108,8 @@ export function buildProducerBoxAddToCartLineMetadata(input: {
       quantity,
       list_price,
       unit_price,
-      value: roundSek(unit_price * quantity),
+      // Same as PDP ATC: value follows list/catalog price (metadata.price).
+      value: roundSek(list_price * quantity),
     };
   });
 
@@ -266,9 +272,16 @@ export function trackProducerBoxAddToCartFailed(input: {
   });
 }
 
+/** Stable once-key for the box page list-view guard. */
+export function producerBoxListViewPageKey(listId?: string): string {
+  return `producer_boxes:${listId?.trim() || PRODUCER_BOX_LIST_ID}`;
+}
+
 /**
  * One product_list_viewed per page view for the producer-box collection.
  * Mirrors PLP list-view conventions (collectionHandle + productIds).
+ * Call {@link releaseProducerBoxListViewOnUnmount} from the view tracker
+ * cleanup so a later client navigation back can fire again.
  */
 export function trackProducerBoxListViewed(input: {
   productIds: readonly string[];
@@ -279,7 +292,15 @@ export function trackProducerBoxListViewed(input: {
   pageKey?: string;
 }): boolean {
   const listId = input.listId?.trim() || PRODUCER_BOX_LIST_ID;
-  const key = input.pageKey ?? `producer_boxes:${listId}`;
+  const key = input.pageKey ?? producerBoxListViewPageKey(listId);
+
+  // Strict Mode remount: cancel a pending unmount clear so we keep the lock.
+  const pending = listViewPendingClear.get(key);
+  if (pending != null) {
+    clearTimeout(pending);
+    listViewPendingClear.delete(key);
+  }
+
   if (listViewFired.has(key)) return false;
   listViewFired.add(key);
 
@@ -298,7 +319,28 @@ export function trackProducerBoxListViewed(input: {
   return true;
 }
 
+/**
+ * Release the once-per-page-view lock after the tracker unmounts.
+ * Deferred so React Strict Mode cleanup→remount does not double-fire;
+ * a real navigate-away lets the clear land so the next visit fires again.
+ */
+export function releaseProducerBoxListViewOnUnmount(pageKey: string): void {
+  const key = pageKey.trim();
+  if (!key) return;
+  const existing = listViewPendingClear.get(key);
+  if (existing != null) clearTimeout(existing);
+  listViewPendingClear.set(
+    key,
+    setTimeout(() => {
+      listViewPendingClear.delete(key);
+      listViewFired.delete(key);
+    }, 0),
+  );
+}
+
 export function resetProducerBoxListViewDedupeForTests(): void {
+  for (const t of listViewPendingClear.values()) clearTimeout(t);
+  listViewPendingClear.clear();
   listViewFired.clear();
 }
 
