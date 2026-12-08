@@ -40,7 +40,11 @@ describe("Dirty Wine footer Kontakt link", () => {
 
   it("styles Kontakt like Hem/Butik footer text links", () => {
     expect(footerSrc).toMatch(
-      /mailto:\$\{DIRTYWINE_CONTACT_EMAIL\}[\s\S]*?className="text-sm text-background\/70 hover:text-background transition-colors hover:underline"[\s\S]*?Kontakt/,
+      /mailto:\$\{DIRTYWINE_CONTACT_EMAIL\}[\s\S]*?className="whitespace-nowrap text-sm text-background\/70 hover:text-background transition-colors hover:underline"[\s\S]*?Kontakt/,
+    );
+    // Same nowrap + text classes as Hem/Butik in the Navigation column.
+    expect(footerSrc).toMatch(
+      /href=\{paths\.home\}[\s\S]*?className="whitespace-nowrap text-sm text-background\/70/,
     );
   });
 
