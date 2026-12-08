@@ -23,6 +23,7 @@ import {
   prepareFreshBrowserAuth,
 } from "@/lib/supabase/client";
 import {
+  setAuthAnalyticsCookies,
   setAuthEmailCookie,
   setAuthNextCookie,
 } from "@/lib/auth/auth-flow-cookies";
@@ -205,6 +206,11 @@ export function CheckoutEmailAuth({
       const returnPath = "/checkout";
       setAuthNextCookie(returnPath);
       setAuthEmailCookie(trimmed);
+      // Pair magic-link / PKCE / auth-code-error completed with shown (new tab OK).
+      setAuthAnalyticsCookies({
+        analyticsSessionId: getAnalyticsSessionId(),
+        wallReason,
+      });
       const { error: otpErr } = await supabase.auth.signInWithOtp({
         email: trimmed,
         options: {

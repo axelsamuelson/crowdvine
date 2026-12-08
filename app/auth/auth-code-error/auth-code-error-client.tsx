@@ -15,15 +15,19 @@ import { AlertCircle } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { getAnalyticsSessionId } from "@/lib/analytics/event-tracker";
+import { claimOnce } from "@/lib/analytics/emit-once";
 import {
   AUTH_EMAIL_COOKIE,
+  clearAuthAnalyticsCookiesClient,
   clearAuthEmailCookie,
   clearAuthNextCookieClient,
+  readAuthAnalyticsCookiesClient,
   readAuthCookie,
+  setAuthAnalyticsCookies,
   setAuthEmailCookie,
   setAuthNextCookie,
 } from "@/lib/auth/auth-flow-cookies";
-import { claimOnce } from "@/lib/analytics/emit-once";
 import {
   getSupabaseBrowserClient,
   prepareFreshBrowserAuth,
@@ -136,6 +140,12 @@ export default function AuthCodeErrorClient() {
         const supabase = await prepareFreshBrowserAuth();
         setAuthNextCookie(next);
         setAuthEmailCookie(trimmed);
+        const prior = readAuthAnalyticsCookiesClient();
+        setAuthAnalyticsCookies({
+          analyticsSessionId:
+            getAnalyticsSessionId() || prior.analyticsSessionId || "",
+          wallReason: prior.wallReason ?? "login_required",
+        });
         const origin = window.location.origin;
         const { error: otpErr } = await supabase.auth.signInWithOtp({
           email: trimmed,
@@ -221,6 +231,7 @@ export default function AuthCodeErrorClient() {
         return;
       }
       if (data.user?.id) {
+        const analytics = readAuthAnalyticsCookiesClient();
         await fetch("/api/auth/finalize-signup", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -228,11 +239,14 @@ export default function AuthCodeErrorClient() {
           body: JSON.stringify({
             source: "checkout_otp",
             emit_signup_completed: true,
+            analytics_session_id: analytics.analyticsSessionId || undefined,
+            wall_reason: analytics.wallReason || undefined,
           }),
         }).catch(() => {});
       }
       clearAuthNextCookieClient();
       clearAuthEmailCookie();
+      clearAuthAnalyticsCookiesClient();
       router.replace(next);
       router.refresh();
     } catch (err) {

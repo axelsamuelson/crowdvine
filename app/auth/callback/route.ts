@@ -2,8 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import {
+  clearAuthAnalyticsCookies,
   clearAuthNextCookie,
   finalizeSignupAfterAuth,
+  readAuthAnalyticsCookiesFromRequest,
   signupCookiesFromRequest,
 } from "@/lib/auth/finalize-signup";
 
@@ -93,6 +95,7 @@ export async function GET(request: NextRequest) {
 
   if (user?.id) {
     const cookies = signupCookiesFromRequest(request);
+    const analytics = readAuthAnalyticsCookiesFromRequest(request);
     // Do not trust user_metadata.signup_source for access — finalize only
     // fills empty portal_access and never changes role/roles.
     await finalizeSignupAfterAuth({
@@ -105,8 +108,11 @@ export async function GET(request: NextRequest) {
       source: next.startsWith("/checkout")
         ? "checkout_magic_link"
         : "magic_link",
+      analyticsSessionId: analytics.analyticsSessionId,
+      wallReason: analytics.wallReason,
       emitSignupCompleted: true,
     });
+    clearAuthAnalyticsCookies(response);
   }
 
   return response;

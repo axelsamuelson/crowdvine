@@ -11,6 +11,15 @@
 
 export const AUTH_NEXT_COOKIE = "cv_auth_next";
 export const AUTH_EMAIL_COOKIE = "cv_auth_email";
+/** Client analytics_session_id for pairing auth_email_step_completed (no PII). */
+export const AUTH_ANALYTICS_SESSION_COOKIE = "cv_auth_analytics_sid";
+/** wall_reason for pairing completed with shown (existing_account|login_required). */
+export const AUTH_WALL_REASON_COOKIE = "cv_auth_wall_reason";
+
+/** 30 minutes — enough for magic-link open in a new tab. */
+export const AUTH_ANALYTICS_COOKIE_MAX_AGE_SEC = 30 * 60;
+
+export type AuthWallReasonCookieValue = "existing_account" | "login_required";
 
 function secureAttr(): string {
   return typeof window !== "undefined" && window.location.protocol === "https:"
@@ -30,6 +39,29 @@ export function setAuthEmailCookie(email: string): void {
   document.cookie = `${AUTH_EMAIL_COOKIE}=${encodeURIComponent(trimmed)}; Path=/; Max-Age=3600; SameSite=Lax${secureAttr()}`;
 }
 
+/**
+ * Persist analytics session + wall_reason so magic-link / PKCE / auth-code-error
+ * can pair auth_email_step_completed with shown (works across new tabs).
+ * No email or other PII.
+ */
+export function setAuthAnalyticsCookies(input: {
+  analyticsSessionId: string;
+  wallReason: AuthWallReasonCookieValue;
+}): void {
+  if (typeof document === "undefined") return;
+  const sid = input.analyticsSessionId.trim().slice(0, 128);
+  if (!sid || sid.startsWith("server_")) return;
+  if (
+    input.wallReason !== "existing_account" &&
+    input.wallReason !== "login_required"
+  ) {
+    return;
+  }
+  const maxAge = AUTH_ANALYTICS_COOKIE_MAX_AGE_SEC;
+  document.cookie = `${AUTH_ANALYTICS_SESSION_COOKIE}=${encodeURIComponent(sid)}; Path=/; Max-Age=${maxAge}; SameSite=Lax${secureAttr()}`;
+  document.cookie = `${AUTH_WALL_REASON_COOKIE}=${encodeURIComponent(input.wallReason)}; Path=/; Max-Age=${maxAge}; SameSite=Lax${secureAttr()}`;
+}
+
 export function readAuthCookie(name: string): string | null {
   if (typeof document === "undefined") return null;
   const prefix = `${name}=`;
@@ -46,6 +78,21 @@ export function readAuthCookie(name: string): string | null {
   return null;
 }
 
+export function readAuthAnalyticsCookiesClient(): {
+  analyticsSessionId: string | null;
+  wallReason: AuthWallReasonCookieValue | null;
+} {
+  const sid = readAuthCookie(AUTH_ANALYTICS_SESSION_COOKIE)?.trim() || null;
+  const raw = readAuthCookie(AUTH_WALL_REASON_COOKIE)?.trim() || "";
+  const wallReason: AuthWallReasonCookieValue | null =
+    raw === "existing_account" || raw === "login_required" ? raw : null;
+  return {
+    analyticsSessionId:
+      sid && !sid.startsWith("server_") ? sid.slice(0, 128) : null,
+    wallReason,
+  };
+}
+
 export function clearAuthEmailCookie(): void {
   if (typeof document === "undefined") return;
   document.cookie = `${AUTH_EMAIL_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`;
@@ -54,4 +101,10 @@ export function clearAuthEmailCookie(): void {
 export function clearAuthNextCookieClient(): void {
   if (typeof document === "undefined") return;
   document.cookie = `${AUTH_NEXT_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`;
+}
+
+export function clearAuthAnalyticsCookiesClient(): void {
+  if (typeof document === "undefined") return;
+  document.cookie = `${AUTH_ANALYTICS_SESSION_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`;
+  document.cookie = `${AUTH_WALL_REASON_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`;
 }

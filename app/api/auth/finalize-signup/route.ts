@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { AuthEmailWallReason } from "@/lib/analytics/auth-email-step-events";
 import {
+  clearAuthAnalyticsCookies,
   finalizeSignupAfterAuth,
+  readAuthAnalyticsCookiesFromRequest,
   signupCookiesFromRequest,
   type FinalizeSignupSource,
 } from "@/lib/auth/finalize-signup";
@@ -38,16 +40,24 @@ export async function POST(request: NextRequest) {
     ? sourceRaw
     : "checkout_otp") as FinalizeSignupSource;
 
-  const analyticsSessionId =
+  const fromCookie = readAuthAnalyticsCookiesFromRequest(request);
+
+  const bodySession =
     typeof body?.analytics_session_id === "string"
       ? body.analytics_session_id.trim().slice(0, 128)
       : null;
+  const analyticsSessionId =
+    bodySession && !bodySession.startsWith("server_")
+      ? bodySession
+      : fromCookie.analyticsSessionId;
+
   const wallReasonRaw =
     typeof body?.wall_reason === "string" ? body.wall_reason.trim() : "";
-  const wallReason: AuthEmailWallReason | null =
+  const wallReasonFromBody: AuthEmailWallReason | null =
     wallReasonRaw === "existing_account" || wallReasonRaw === "login_required"
       ? wallReasonRaw
       : null;
+  const wallReason = wallReasonFromBody ?? fromCookie.wallReason;
 
   const cookies = signupCookiesFromRequest(request);
   const result = await finalizeSignupAfterAuth({
@@ -81,5 +91,7 @@ export async function POST(request: NextRequest) {
     console.warn("[finalize-signup] cart merge:", e);
   }
 
-  return NextResponse.json({ ok: true });
+  const response = NextResponse.json({ ok: true });
+  clearAuthAnalyticsCookies(response);
+  return response;
 }

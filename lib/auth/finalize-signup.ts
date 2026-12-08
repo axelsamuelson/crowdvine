@@ -8,6 +8,10 @@ import {
   VISITOR_ID_KEY,
   parseFirstTouchPayload,
 } from "@/lib/analytics/visitor-identity";
+import {
+  AUTH_ANALYTICS_SESSION_COOKIE,
+  AUTH_WALL_REASON_COOKIE,
+} from "@/lib/auth/auth-flow-cookies";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { reconcileSessionCartForUser } from "@/lib/cart/reconcile-on-auth";
 
@@ -174,6 +178,55 @@ export function signupCookiesFromRequest(request: NextRequest): {
   };
 }
 
+/**
+ * Read short-lived auth analytics pairing cookies (set at OTP send).
+ * Survives magic-link open in a new tab; no PII.
+ */
+export function readAuthAnalyticsCookiesFromRequest(request: NextRequest): {
+  analyticsSessionId: string | null;
+  wallReason: AuthEmailWallReason | null;
+} {
+  const sidRaw =
+    request.cookies.get(AUTH_ANALYTICS_SESSION_COOKIE)?.value?.trim() || "";
+  let sid = sidRaw;
+  try {
+    sid = decodeURIComponent(sidRaw);
+  } catch {
+    // keep raw
+  }
+  sid = sid.trim().slice(0, 128);
+  const analyticsSessionId =
+    sid && !sid.startsWith("server_") ? sid : null;
+
+  const wallRaw =
+    request.cookies.get(AUTH_WALL_REASON_COOKIE)?.value?.trim() || "";
+  let wallDecoded = wallRaw;
+  try {
+    wallDecoded = decodeURIComponent(wallRaw);
+  } catch {
+    // keep raw
+  }
+  const wallReason: AuthEmailWallReason | null =
+    wallDecoded === "existing_account" || wallDecoded === "login_required"
+      ? wallDecoded
+      : null;
+
+  return { analyticsSessionId, wallReason };
+}
+
+export function clearAuthAnalyticsCookies(response: NextResponse): void {
+  response.cookies.set(AUTH_ANALYTICS_SESSION_COOKIE, "", {
+    path: "/",
+    maxAge: 0,
+    sameSite: "lax",
+  });
+  response.cookies.set(AUTH_WALL_REASON_COOKIE, "", {
+    path: "/",
+    maxAge: 0,
+    sameSite: "lax",
+  });
+}
+
 export function clearAuthNextCookie(response: NextResponse): void {
   response.cookies.set("cv_auth_next", "", {
     path: "/",
@@ -185,4 +238,5 @@ export function clearAuthNextCookie(response: NextResponse): void {
     maxAge: 0,
     sameSite: "lax",
   });
+  clearAuthAnalyticsCookies(response);
 }

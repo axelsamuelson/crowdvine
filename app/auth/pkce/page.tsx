@@ -4,8 +4,10 @@ import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
+  clearAuthAnalyticsCookiesClient,
   clearAuthEmailCookie,
   clearAuthNextCookieClient,
+  readAuthAnalyticsCookiesClient,
 } from "@/lib/auth/auth-flow-cookies";
 
 function safeNextPath(raw: string | null): string {
@@ -72,7 +74,9 @@ function AuthPkceClient() {
       } = await supabase.auth.getUser();
 
       if (user?.id) {
+        const analytics = readAuthAnalyticsCookiesClient();
         // Do not trust user_metadata.signup_source for access.
+        // Cookie (set at OTP send) pairs completed with shown across new tabs.
         await fetch("/api/auth/finalize-signup", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -82,12 +86,15 @@ function AuthPkceClient() {
               ? "checkout_magic_link"
               : "magic_link",
             emit_signup_completed: true,
+            analytics_session_id: analytics.analyticsSessionId || undefined,
+            wall_reason: analytics.wallReason || undefined,
           }),
         }).catch(() => {});
       }
 
       clearAuthNextCookieClient();
       clearAuthEmailCookie();
+      clearAuthAnalyticsCookiesClient();
       if (cancelled) return;
       setMessage("Inloggad — skickar dig vidare…");
       router.replace(next);
