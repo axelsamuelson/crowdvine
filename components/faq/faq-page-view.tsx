@@ -32,7 +32,7 @@ export function FaqPageView({
       />
       <FaqPageViewTracker locale={locale} />
       <main className="min-h-screen bg-background">
-        <div className="mx-auto max-w-[720px] px-6 pt-top-spacing pb-16">
+        <div className="mr-auto max-w-[720px] px-6 pt-top-spacing pb-16">
           <h1 className={FAQ_H1_CLASS}>{content.h1}</h1>
           <p className="mt-4 text-xl leading-relaxed text-muted-foreground">
             {renderFaqRichText(content.intro, "faq-intro")}
