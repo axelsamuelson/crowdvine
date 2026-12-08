@@ -61,6 +61,15 @@ export function WinePdpHeroBox({
     Boolean(shownProducerName) &&
     shownProducerName !== UNKNOWN_PRODUCER_LABEL;
   const leadRowStart = showProducerByline ? "md:row-start-3" : "md:row-start-2";
+  // belowPrice sits on its own full-width row after title/price (+ producer).
+  const belowPriceRowStart = showProducerByline
+    ? "md:row-start-3"
+    : "md:row-start-2";
+  const leadAfterBelow = belowPrice
+    ? showProducerByline
+      ? "md:row-start-4"
+      : "md:row-start-3"
+    : leadRowStart;
 
   return (
     <div
@@ -107,18 +116,24 @@ export function WinePdpHeroBox({
               <CasePurchaseHelpTrigger variant="plain" productId={productId} />
             ) : null}
           </div>
-          {belowPrice ? (
-            <div className="w-full min-w-0 space-y-1 md:text-right">
-              {belowPrice}
-            </div>
-          ) : null}
         </div>
+
+        {belowPrice ? (
+          <div
+            className={cn(
+              "w-full min-w-0 space-y-1 max-md:mt-2 md:col-span-2",
+              belowPriceRowStart,
+            )}
+          >
+            {belowPrice}
+          </div>
+        ) : null}
 
         {lead ? (
           <p
             className={cn(
               "text-sm font-medium max-md:mt-3 md:col-span-2 md:w-full md:pt-1",
-              leadRowStart,
+              leadAfterBelow,
             )}
           >
             {lead}

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useState } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { VisibleOnceTracker } from "@/components/analytics/visible-once-tracker";
 import { PriceBreakdown } from "@/components/product/price-breakdown";
 import { AnalyticsTracker } from "@/lib/analytics/event-tracker";
@@ -16,18 +16,24 @@ import type { AppLocale } from "@/lib/i18n/locale";
 import type { Product } from "@/lib/shopify/types";
 import { cn } from "@/lib/utils";
 
+const TAP_TARGET_AFTER =
+  "relative after:absolute after:left-0 after:right-0 after:top-1/2 after:-translate-y-1/2 after:h-11 after:content-['']";
+
 /**
  * Always-visible PDP price line + expandable customer explanation (Camille 22/11).
  * Collapsed by default. Member discount / margin omitted from consumer view.
+ * Optional `children` render between the visible price line and the expanded panel.
  */
 export function PdpPriceLine({
   product,
   locale = "sv",
   className,
+  children,
 }: {
   product: Product;
   locale?: AppLocale;
   className?: string;
+  children?: ReactNode;
 }) {
   const { t } = useTranslations();
   const isB2B = useB2BPriceMode();
@@ -65,6 +71,13 @@ export function PdpPriceLine({
     }
   };
 
+  const controlLabel = open
+    ? t("product.pdp.priceLineControlOpen")
+    : t("product.pdp.priceLineControl");
+  const ariaLabel = t("product.pdp.priceLineControl")
+    .replace(/[▸▾].*$/, "")
+    .trim();
+
   return (
     <VisibleOnceTracker
       onceKey={`pdp_price_line_viewed:${product.id}:${locale}`}
@@ -72,21 +85,24 @@ export function PdpPriceLine({
       threshold={0.5}
       className={cn("w-full min-w-0", className)}
     >
-      <p className="text-sm text-muted-foreground">
+      <p className="text-sm text-muted-foreground lg:whitespace-nowrap">
         <span>{t("product.pdp.priceLineVisible")} </span>
         <button
           type="button"
-          className="text-muted-foreground underline underline-offset-4 hover:text-foreground"
+          className={cn(
+            "text-muted-foreground underline underline-offset-4 hover:text-foreground",
+            TAP_TARGET_AFTER,
+          )}
           aria-expanded={open}
           aria-controls={`pdp-price-breakdown-${product.id}`}
-          aria-label={t("product.pdp.priceInfoAria")}
+          aria-label={ariaLabel}
           onClick={toggle}
         >
-          {open
-            ? t("product.pdp.priceLineControlOpen")
-            : t("product.pdp.priceLineControl")}
+          {controlLabel}
         </button>
       </p>
+
+      {children}
 
       {open ? (
         <div
@@ -117,7 +133,10 @@ export function PdpPriceLine({
           <p>
             <Link
               href={faqPath(locale)}
-              className="underline underline-offset-4 hover:text-foreground"
+              className={cn(
+                "underline underline-offset-4 hover:text-foreground",
+                TAP_TARGET_AFTER,
+              )}
               onClick={() => {
                 void AnalyticsTracker.trackEvent({
                   eventType: "faq_link_clicked",

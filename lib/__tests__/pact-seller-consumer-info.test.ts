@@ -114,6 +114,10 @@ describe("PDP + /vin wiring (PACT only)", () => {
     expect(layout).toMatch(/PdpCommerceInfoBlock/);
     expect(layout).toMatch(/PdpPriceLine/);
     expect(layout).toMatch(/PdpBoxPriceLine/);
+    // Box price is nested as children of PdpPriceLine (between line and panel).
+    expect(layout).toMatch(
+      /PdpPriceLine[\s\S]*PdpBoxPriceLine[\s\S]*<\/PdpPriceLine>/,
+    );
     expect(layout).toMatch(/product\.productType === "wine"/);
     expect(layout).not.toMatch(/getIsDirtywineSiteFromHeaders/);
     // Old live min-six + PalletStatusBar wiring left the buy column.

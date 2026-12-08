@@ -58,13 +58,14 @@ export function PdpSixPackSourceLine({
     );
   }
 
-  // Producer: “… från {name}.” Mixed box: “… i {Blandlåda från …}.” (never “från Blandlåda från”).
+  // Producer: “… från {name}.” Mixed box: “… i blandlådan från {Region}.” (never “från Blandlåda från”).
   const beforeKey =
     source.linkPreposition === "in"
       ? "commerce.minSixMixInBefore"
       : "commerce.minSixMixFromBefore";
   const before = translate(locale, beforeKey);
   const after = translate(locale, "commerce.minSixMixFromAfter");
+  const linkText = source.linkLabel || source.label;
 
   return (
     <p
@@ -75,7 +76,7 @@ export function PdpSixPackSourceLine({
       {before}
       <Link
         href={source.href}
-        className="underline underline-offset-4 hover:text-foreground"
+        className="relative underline underline-offset-4 hover:text-foreground after:absolute after:left-0 after:right-0 after:top-1/2 after:-translate-y-1/2 after:h-11 after:content-['']"
         onClick={() => {
           // Metadata: source_type is producer|wholesaler only — never company name / label.
           void AnalyticsTracker.trackEvent({
@@ -92,7 +93,7 @@ export function PdpSixPackSourceLine({
           }
         }}
       >
-        {source.label}
+        {linkText}
       </Link>
       {after}
     </p>

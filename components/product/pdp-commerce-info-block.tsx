@@ -57,7 +57,7 @@ export function PdpCommerceInfoBlock({
 
   const muted = "text-sm text-muted-foreground";
   const linkClass =
-    "underline underline-offset-4 hover:text-foreground text-muted-foreground";
+    "relative underline underline-offset-4 hover:text-foreground text-muted-foreground after:absolute after:left-0 after:right-0 after:top-1/2 after:-translate-y-1/2 after:h-11 after:content-['']";
 
   const trackFaq = () => {
     void AnalyticsTracker.trackEvent({

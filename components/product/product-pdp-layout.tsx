@@ -207,10 +207,9 @@ export async function ProductPdpLayout({
                     compareAtPrice={compareAtPrice}
                     belowPrice={
                       product.productType === "wine" ? (
-                        <>
-                          <PdpPriceLine product={product} locale={locale} />
+                        <PdpPriceLine product={product} locale={locale}>
                           <PdpBoxPriceLine product={product} locale={locale} />
-                        </>
+                        </PdpPriceLine>
                       ) : null
                     }
                   />

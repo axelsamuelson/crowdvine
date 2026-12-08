@@ -1,8 +1,13 @@
 /**
  * Customer-facing packing-source slugs for PDP → shop links.
  * Never derived from wholesaler company names (Juliette).
+ *
+ * Format: `blandlada-{region}-{shortHash}` where shortHash is a stable opaque
+ * token of packingSourceId (`wholesaler:normalized-name`). Region is for
+ * readability; the hash selects the exact sender.
  */
 
+import { createHash } from "node:crypto";
 import type { AppLocale } from "@/lib/i18n/locale";
 import { wholesalerBoxRegionLabel } from "@/lib/cart/packing-source-display";
 import type { PackingSourceKind } from "@/lib/cart/packing-source";
@@ -21,13 +26,22 @@ export function slugifyPackLabel(raw: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
+/** Opaque 8-char hex token of packingSourceId — never company name. */
+export function packingSourceShortHash(packingSourceId: string): string {
+  return createHash("sha256")
+    .update(String(packingSourceId ?? ""), "utf8")
+    .digest("hex")
+    .slice(0, 8);
+}
+
 /**
  * Public fpack value for a wholesaler / mixed box.
- * Stable across locales: `blandlada-{region}` (region from wine, else france).
+ * Stable across locales: `blandlada-{region}-{hash}` (region from wine, else france).
  * Never includes source_name / company name.
  */
 export function wholesalerPublicPackSlug(
   region: string | null | undefined,
+  packingSourceId: string,
 ): string {
   // Use EN region fallback ("France") so SV/EN share one slug.
   const regionLabel = wholesalerBoxRegionLabel(
@@ -35,7 +49,23 @@ export function wholesalerPublicPackSlug(
     "en",
   );
   const regionSlug = slugifyPackLabel(regionLabel) || "france";
-  return `blandlada-${regionSlug}`;
+  const token = packingSourceShortHash(packingSourceId);
+  return `blandlada-${regionSlug}-${token}`;
+}
+
+/**
+ * Parse a public fpack slug into region slug + opaque sender token.
+ * Returns null for legacy region-only slugs or malformed values.
+ */
+export function parseWholesalerPublicPackSlug(
+  slug: string,
+): { regionSlug: string; token: string } | null {
+  const raw = String(slug ?? "")
+    .trim()
+    .toLowerCase();
+  const match = /^blandlada-(.+)-([a-f0-9]{8})$/.exec(raw);
+  if (!match) return null;
+  return { regionSlug: match[1]!, token: match[2]! };
 }
 
 /**
@@ -46,12 +76,14 @@ export function publicPackSlugForSource(args: {
   kind: PackingSourceKind;
   /** wines.region — wholesaler only. */
   region?: string | null;
+  /** resolvePackingSource().id — required for opaque sender token. */
+  packingSourceId: string;
   /** Unused for wholesaler slug (kept for API symmetry). */
   customerLabel?: string;
   locale?: AppLocale;
 }): string | null {
   if (args.kind === "wholesaler") {
-    return wholesalerPublicPackSlug(args.region);
+    return wholesalerPublicPackSlug(args.region, args.packingSourceId);
   }
   return null;
 }

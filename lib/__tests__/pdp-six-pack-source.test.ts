@@ -1,18 +1,47 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
-import { wholesalerPublicPackSlug } from "@/lib/pdp/public-pack-slug";
+import {
+  packingSourceShortHash,
+  wholesalerPublicPackSlug,
+} from "@/lib/pdp/public-pack-slug";
 import {
   resolvePdpSixPackSource,
   sixPackSourceCatalogEntryFromWine,
   type SixPackSourceCatalogEntry,
 } from "@/lib/pdp/six-pack-source";
-import { filterProductsByPackingSource } from "@/lib/shop/filter-products-by-packing-source";
+import {
+  filterProductsByPackingSource,
+  publicPackSlugForProduct,
+} from "@/lib/shop/filter-products-by-packing-source";
 import type { Product } from "@/lib/shopify/types";
 
+function expectedSlug(region: string | null, packingSourceId: string): string {
+  return wholesalerPublicPackSlug(region, packingSourceId);
+}
+
 describe("wholesalerPublicPackSlug", () => {
-  it("builds blandlada-{region} without company names", () => {
-    expect(wholesalerPublicPackSlug("Languedoc")).toBe("blandlada-languedoc");
-    expect(wholesalerPublicPackSlug(null)).toBe("blandlada-france");
-    expect(wholesalerPublicPackSlug("Loire")).not.toMatch(/clos|gabriel|gamma/i);
+  it("builds blandlada-{region}-{hash} without company names", () => {
+    const id = "wholesaler:gamma wines sa";
+    const slug = wholesalerPublicPackSlug("Languedoc", id);
+    expect(slug).toMatch(/^blandlada-languedoc-[a-f0-9]{8}$/);
+    expect(slug).toBe(
+      `blandlada-languedoc-${packingSourceShortHash(id)}`,
+    );
+    expect(wholesalerPublicPackSlug(null, id)).toMatch(
+      /^blandlada-france-[a-f0-9]{8}$/,
+    );
+    expect(slug).not.toMatch(/clos|gabriel|gamma|wines|sa/i);
+    expect(
+      createHash("sha256").update(id, "utf8").digest("hex").slice(0, 8),
+    ).toBe(packingSourceShortHash(id));
+  });
+
+  it("differs by packing source even for the same region", () => {
+    const a = wholesalerPublicPackSlug("Languedoc", "wholesaler:alpha");
+    const b = wholesalerPublicPackSlug("Languedoc", "wholesaler:beta");
+    expect(a).not.toBe(b);
+    expect(a).toMatch(/^blandlada-languedoc-/);
+    expect(b).toMatch(/^blandlada-languedoc-/);
   });
 });
 
@@ -29,6 +58,7 @@ describe("resolvePdpSixPackSource — producer (single sender)", () => {
     if (result.mode !== "linked") return;
     expect(result.sourceType).toBe("producer");
     expect(result.label).toBe("Domaine Nicolas Prigent");
+    expect(result.linkLabel).toBe("Domaine Nicolas Prigent");
     expect(result.linkPreposition).toBe("from");
     expect(result.href).toMatch(/^\/vin\//);
     expect(result.href).not.toContain("fpack=");
@@ -45,6 +75,7 @@ describe("resolvePdpSixPackSource — producer (single sender)", () => {
       mode: "fallback",
       sourceType: "producer",
       label: null,
+      linkLabel: null,
       href: null,
       linkPreposition: null,
     });
@@ -52,29 +83,34 @@ describe("resolvePdpSixPackSource — producer (single sender)", () => {
 });
 
 describe("resolvePdpSixPackSource — wholesaler / mixed box", () => {
+  const gammaId = "wholesaler:gamma wines sa";
+  const gammaSlug = expectedSlug("Languedoc", gammaId);
   const loireA: SixPackSourceCatalogEntry = {
     packingSourceId: "wholesaler:alpha",
     kind: "wholesaler",
     customerLabel: "Blandlåda från Loire",
+    linkLabel: "blandlådan från Loire",
     region: "Loire",
-    publicSlug: "blandlada-loire",
+    publicSlug: expectedSlug("Loire", "wholesaler:alpha"),
   };
   const loireB: SixPackSourceCatalogEntry = {
     packingSourceId: "wholesaler:beta",
     kind: "wholesaler",
     customerLabel: "Blandlåda från Loire",
+    linkLabel: "blandlådan från Loire",
     region: "Loire",
-    publicSlug: "blandlada-loire",
+    publicSlug: expectedSlug("Loire", "wholesaler:beta"),
   };
   const languedocOnly: SixPackSourceCatalogEntry = {
-    packingSourceId: "wholesaler:gamma wines sa",
+    packingSourceId: gammaId,
     kind: "wholesaler",
     customerLabel: "Blandlåda från Languedoc",
+    linkLabel: "blandlådan från Languedoc",
     region: "Languedoc",
-    publicSlug: "blandlada-languedoc",
+    publicSlug: gammaSlug,
   };
 
-  it("uses cart Blandlåda label, i/in preposition, and public fpack slug (no company name)", () => {
+  it("uses mid-sentence link label, chip label, i/in preposition, and hashed fpack slug", () => {
     const result = resolvePdpSixPackSource({
       locale: "sv",
       sourceType: "wholesaler",
@@ -85,9 +121,10 @@ describe("resolvePdpSixPackSource — wholesaler / mixed box", () => {
     expect(result.mode).toBe("linked");
     if (result.mode !== "linked") return;
     expect(result.label).toBe("Blandlåda från Languedoc");
+    expect(result.linkLabel).toBe("blandlådan från Languedoc");
     expect(result.label).not.toMatch(/Gamma|grossist|wholesaler/i);
     expect(result.linkPreposition).toBe("in");
-    expect(result.href).toBe("/vin?fpack=blandlada-languedoc");
+    expect(result.href).toBe(`/vin?fpack=${gammaSlug}`);
     expect(result.href).not.toMatch(/gamma|wines|sa|clos|gabriel/i);
     expect(result.sourceType).toBe("wholesaler");
   });
@@ -106,6 +143,7 @@ describe("resolvePdpSixPackSource — wholesaler / mixed box", () => {
         mode: "fallback",
         sourceType: "wholesaler",
         label: null,
+        linkLabel: null,
         href: null,
         linkPreposition: null,
       });
@@ -138,14 +176,15 @@ describe("resolvePdpSixPackSource — wholesaler / mixed box", () => {
     }
   });
 
-  it("EN mixed box uses Mixed box from {region} with in-preposition and same public slug", () => {
+  it("EN mixed box uses mid-sentence link + chip label with in-preposition and hashed slug", () => {
     const catalog: SixPackSourceCatalogEntry[] = [
       {
-        packingSourceId: "wholesaler:gamma wines sa",
+        packingSourceId: gammaId,
         kind: "wholesaler",
         customerLabel: "Mixed box from Languedoc",
+        linkLabel: "the Languedoc mixed box",
         region: "Languedoc",
-        publicSlug: "blandlada-languedoc",
+        publicSlug: gammaSlug,
       },
     ];
     const result = resolvePdpSixPackSource({
@@ -158,8 +197,9 @@ describe("resolvePdpSixPackSource — wholesaler / mixed box", () => {
     expect(result.mode).toBe("linked");
     if (result.mode !== "linked") return;
     expect(result.label).toBe("Mixed box from Languedoc");
+    expect(result.linkLabel).toBe("the Languedoc mixed box");
     expect(result.linkPreposition).toBe("in");
-    expect(result.href).toBe("/wine?fpack=blandlada-languedoc");
+    expect(result.href).toBe(`/wine?fpack=${gammaSlug}`);
     expect(result.href).not.toMatch(/gamma|wines/i);
   });
 
@@ -176,7 +216,7 @@ describe("resolvePdpSixPackSource — wholesaler / mixed box", () => {
 });
 
 describe("sixPackSourceCatalogEntryFromWine", () => {
-  it("builds wholesaler catalog rows with cart labels and public slug (no company in slug)", () => {
+  it("builds wholesaler catalog rows with chip labels and hashed public slug", () => {
     const entry = sixPackSourceCatalogEntryFromWine(
       {
         sourceType: "wholesaler",
@@ -187,12 +227,15 @@ describe("sixPackSourceCatalogEntryFromWine", () => {
     );
     expect(entry.packingSourceId).toBe("wholesaler:hidden co");
     expect(entry.customerLabel).toBe("Blandlåda från Loire");
-    expect(entry.publicSlug).toBe("blandlada-loire");
+    expect(entry.linkLabel).toBe("blandlådan från Loire");
+    expect(entry.publicSlug).toBe(
+      expectedSlug("Loire", "wholesaler:hidden co"),
+    );
     expect(entry.publicSlug).not.toMatch(/hidden/i);
   });
 });
 
-describe("filterProductsByPackingSource (public slug)", () => {
+describe("filterProductsByPackingSource (hashed public slug)", () => {
   function wine(partial: {
     id: string;
     sourceType: string;
@@ -231,12 +274,18 @@ describe("filterProductsByPackingSource (public slug)", () => {
     } as Product;
   }
 
-  it("filters to only the unique sender for blandlada-languedoc", () => {
+  it("filters to only the exact packing source for the hashed slug", () => {
     const products = [
       wine({
         id: "w1",
         sourceType: "wholesaler",
         sourceName: "Gamma Wines SA",
+        region: "Languedoc",
+      }),
+      wine({
+        id: "w1b",
+        sourceType: "wholesaler",
+        sourceName: "Other Languedoc Co",
         region: "Languedoc",
       }),
       wine({
@@ -252,13 +301,13 @@ describe("filterProductsByPackingSource (public slug)", () => {
         region: "Loire",
       }),
     ];
-    const out = filterProductsByPackingSource(products, [
-      "blandlada-languedoc",
-    ]);
+    const slug = publicPackSlugForProduct(products[0]!)!;
+    expect(slug).toMatch(/^blandlada-languedoc-[a-f0-9]{8}$/);
+    const out = filterProductsByPackingSource(products, [slug]);
     expect(out.map((p) => p.id)).toEqual(["w1"]);
   });
 
-  it("returns empty when two wholesalers share the region slug", () => {
+  it("does not match legacy region-only slugs", () => {
     const products = [
       wine({
         id: "a",
@@ -275,6 +324,32 @@ describe("filterProductsByPackingSource (public slug)", () => {
     ];
     expect(filterProductsByPackingSource(products, ["blandlada-loire"])).toEqual(
       [],
+    );
+  });
+
+  it("keeps two same-region wholesalers separate via hash token", () => {
+    const products = [
+      wine({
+        id: "a",
+        sourceType: "wholesaler",
+        sourceName: "Alpha",
+        region: "Loire",
+      }),
+      wine({
+        id: "b",
+        sourceType: "wholesaler",
+        sourceName: "Beta",
+        region: "Loire",
+      }),
+    ];
+    const slugA = publicPackSlugForProduct(products[0]!)!;
+    const slugB = publicPackSlugForProduct(products[1]!)!;
+    expect(slugA).not.toBe(slugB);
+    expect(filterProductsByPackingSource(products, [slugA]).map((p) => p.id)).toEqual(
+      ["a"],
+    );
+    expect(filterProductsByPackingSource(products, [slugB]).map((p) => p.id)).toEqual(
+      ["b"],
     );
   });
 });

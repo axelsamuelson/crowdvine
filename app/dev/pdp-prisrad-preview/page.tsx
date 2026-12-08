@@ -79,8 +79,9 @@ export default function PdpPrisradPreviewPage() {
       <main className="min-h-screen bg-muted p-6 text-foreground">
         <div className="mx-auto w-full max-w-md space-y-4 rounded-md bg-popover p-4">
           <p className="text-lg font-semibold tabular-nums">{bottleSek} kr</p>
-          <PdpPriceLine product={product} locale="sv" />
-          <PdpBoxPriceLine product={product} locale="sv" />
+          <PdpPriceLine product={product} locale="sv">
+            <PdpBoxPriceLine product={product} locale="sv" />
+          </PdpPriceLine>
           <p
             className="text-xs text-muted-foreground"
             data-testid="preview-box-amount"

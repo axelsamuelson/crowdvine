@@ -1,6 +1,5 @@
 import {
   resolvePackingSource,
-  resolvePackingSourceId,
   type PackingSourceInput,
 } from "@/lib/cart/packing-source";
 import { wholesalerPublicPackSlug } from "@/lib/pdp/public-pack-slug";
@@ -17,20 +16,20 @@ function productPackingInput(product: Product): PackingSourceInput {
 
 /**
  * Public fpack slug for a product (wholesaler only).
- * Never derived from source_name / company name.
+ * Encodes opaque packingSourceId token — never company name.
  */
 export function publicPackSlugForProduct(product: Product): string | null {
   const source = resolvePackingSource(productPackingInput(product));
   if (source.kind !== "wholesaler") return null;
-  return wholesalerPublicPackSlug(product.region);
+  return wholesalerPublicPackSlug(product.region, source.id);
 }
 
 /**
- * Filter PLP products by public fpack slug(s) (`blandlada-languedoc`).
+ * Filter PLP products by public fpack slug(s)
+ * (`blandlada-languedoc-{hash}`).
  *
- * Resolves each slug to a packing source only when exactly one sender in the
- * product set owns that slug — so the PLP never mixes two wholesalers that
- * share a region label, and never exposes company names in the URL.
+ * Exact slug match → exact packing source id (via the opaque hash token).
+ * Region-only legacy slugs never match.
  */
 export function filterProductsByPackingSource(
   products: Product[],
@@ -42,28 +41,8 @@ export function filterProductsByPackingSource(
   );
   if (wanted.size === 0) return products;
 
-  /** slug → set of internal packingSourceIds present among products. */
-  const slugToIds = new Map<string, Set<string>>();
-  for (const product of products) {
+  return products.filter((product) => {
     const slug = publicPackSlugForProduct(product);
-    if (!slug || !wanted.has(slug.toLowerCase())) continue;
-    const id = resolvePackingSourceId(productPackingInput(product));
-    const set = slugToIds.get(slug.toLowerCase()) ?? new Set<string>();
-    set.add(id);
-    slugToIds.set(slug.toLowerCase(), set);
-  }
-
-  const allowedIds = new Set<string>();
-  for (const slug of wanted) {
-    const ids = slugToIds.get(slug);
-    // Only when the slug maps to exactly one sender.
-    if (ids && ids.size === 1) {
-      allowedIds.add([...ids][0]!);
-    }
-  }
-  if (allowedIds.size === 0) return [];
-
-  return products.filter((product) =>
-    allowedIds.has(resolvePackingSourceId(productPackingInput(product))),
-  );
+    return Boolean(slug && wanted.has(slug.toLowerCase()));
+  });
 }
