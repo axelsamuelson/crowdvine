@@ -6,11 +6,10 @@ const META_DESCRIPTION_MAX_LENGTH = 155;
 
 /**
  * Opt-in map: producer slug → winemaker display name for profile titles.
- * Only when the person name differs from the producer brand (e.g. Sybil ≠ La Graine Sauvage).
+ * Only when the person name differs from the producer brand.
+ * La Graine Sauvage uses the estate name alone in v4.1 titles (no parenthetical).
  */
-export const PRODUCER_WINEMAKER_TITLE_BY_SLUG: Record<string, string> = {
-  "la-graine-sauvage": "Sybil Baldassarre",
-};
+export const PRODUCER_WINEMAKER_TITLE_BY_SLUG: Record<string, string> = {};
 
 function producerPossessive(producerName: string, locale: AppLocale): string {
   const name = producerName.trim();

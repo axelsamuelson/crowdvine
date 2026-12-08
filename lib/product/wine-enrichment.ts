@@ -1,6 +1,10 @@
 import type { AppLocale } from "@/lib/i18n/locale";
 import { extractWineText } from "@/lib/i18n/wine-locale";
 import { translate } from "@/lib/i18n/messages";
+import {
+  publicFarmingValueForDisplay,
+  type OrganicLabelExclusionContext,
+} from "@/lib/shop/organic-label-exclusions";
 import type { WineEnrichment } from "@/lib/shopify/types";
 
 export type EnrichmentSpecKey =
@@ -235,11 +239,13 @@ export function formatFarmingAndAdditivesSpec(
   farming: string | null | undefined,
   additives: string | null | undefined,
   locale: AppLocale = "en",
+  exclusion?: OrganicLabelExclusionContext,
 ): string | null {
-  const farmingLabel = formatFarmingLabel(
+  const publicFarming = publicFarmingValueForDisplay(
     coerceEnrichmentText(farming, locale),
-    locale,
+    exclusion ?? {},
   );
+  const farmingLabel = formatFarmingLabel(publicFarming, locale);
   const additivesText = coerceEnrichmentText(additives, locale);
 
   if (farmingLabel && additivesText) {
@@ -340,6 +346,7 @@ export function formatWineColorSpec(
 export function buildEnrichmentSpecs(
   enrichment: WineEnrichment | null | undefined,
   locale: AppLocale = "en",
+  exclusion?: OrganicLabelExclusionContext,
 ): Partial<Record<EnrichmentSpecKey, string>> {
   if (!enrichment) return {};
 
@@ -358,6 +365,7 @@ export function buildEnrichmentSpecs(
     enrichment.farming,
     enrichment.additives,
     locale,
+    exclusion,
   );
   if (farmingAndAdditives) specs.farmingAndAdditives = farmingAndAdditives;
 
@@ -380,8 +388,12 @@ export function buildPdpSpecs(
   enrichment: WineEnrichment | null | undefined,
   locale: AppLocale = "en",
   producerName?: string | null,
+  exclusion?: OrganicLabelExclusionContext,
 ): Partial<Record<EnrichmentSpecKey, string>> {
-  const specs = buildEnrichmentSpecs(enrichment, locale);
+  const specs = buildEnrichmentSpecs(enrichment, locale, {
+    producerName,
+    ...exclusion,
+  });
   const producer = producerName?.trim();
   if (producer) specs.producer = producer;
   return specs;
@@ -391,8 +403,12 @@ export function hasEnrichmentSpecs(
   enrichment: WineEnrichment | null | undefined,
   locale: AppLocale = "en",
   producerName?: string | null,
+  exclusion?: OrganicLabelExclusionContext,
 ): boolean {
-  return Object.keys(buildPdpSpecs(enrichment, locale, producerName)).length > 0;
+  return (
+    Object.keys(buildPdpSpecs(enrichment, locale, producerName, exclusion))
+      .length > 0
+  );
 }
 
 export function hasExpandableEnrichment(

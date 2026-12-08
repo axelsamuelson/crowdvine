@@ -36,8 +36,14 @@ import {
   parseGrapeVarieties,
   uniqueGrapesPreserveCasing,
 } from "@/lib/curated-grape-categories";
+import { renderArticleRichText } from "@/lib/guides/article-guide-shell";
+import { buildGuideFaqPageJsonLd } from "@/lib/guides/guide-json-ld";
 import { guidesMentioningProducer } from "@/lib/guides/guides-for-producer";
 import { getProducerGuideNote } from "@/lib/guides/producer-guide-notes";
+import {
+  getProducerProfileContent,
+  getProducerProfileLocaleContent,
+} from "@/lib/producer-profile-content";
 import {
   instagramProfileUrl,
   websiteDisplayLabel,
@@ -178,11 +184,14 @@ function SpecCell({
   label,
   value,
   href,
+  richText,
   className,
 }: {
   label: string;
   value: string;
   href?: string;
+  /** When true, render markdown links inside `value`. */
+  richText?: boolean;
   /** Extra grid span classes (e.g. full-width certification on mobile). */
   className?: string;
 }) {
@@ -202,6 +211,10 @@ function SpecCell({
         >
           {value}
         </a>
+      ) : richText ? (
+        <p className="mt-1 text-sm text-foreground">
+          {renderArticleRichText(value, `fact-${label}`)}
+        </p>
       ) : (
         <p className="mt-1 text-sm text-foreground">{value}</p>
       )}
@@ -226,19 +239,23 @@ export async function buildProducerPublicMetadata(
   const { name, display_name, region, bio_short, contact_name } = data.producer;
   const urls = producerPageUrls(slug);
   const canonical = `${PACT_PUBLIC_ORIGIN}${producerPagePath(slug, pathSegment)}`;
+  const profileCopy = getProducerProfileLocaleContent(slug, locale);
   const winemakerName = resolveProducerWinemakerForTitle(slug, contact_name);
   const pageTitle = categoryPageTitle(
-    producerPublicDocumentTitle(name, locale, region, {
-      winemakerName,
-      displayName: display_name,
-    }),
+    profileCopy?.title ??
+      producerPublicDocumentTitle(name, locale, region, {
+        winemakerName,
+        displayName: display_name,
+      }),
     config.siteName,
   );
-  const pageDescription = producerProfileMetaDescription(locale, {
-    producerName: producerDisplayName({ name, display_name }),
-    bioShort: bio_short,
-    region,
-  });
+  const pageDescription =
+    profileCopy?.metaDescription ??
+    producerProfileMetaDescription(locale, {
+      producerName: producerDisplayName({ name, display_name }),
+      bioShort: bio_short,
+      region,
+    });
 
   const visibleWines = await winesVisibleOnRequestHost(
     data.producer.id,
@@ -335,11 +352,17 @@ export async function renderProducerPublicPage(options: {
         Number.isFinite(row.lon),
     );
 
-  const heroParts = heroMetaParts(producer, locale);
+  const profile = getProducerProfileContent(slug);
+  const profileCopy = getProducerProfileLocaleContent(slug, locale);
+  const useProfileLayout = Boolean(profile && profileCopy);
+
+  const heroParts = useProfileLayout ? [] : heroMetaParts(producer, locale);
+  const foundedYear =
+    useProfileLayout && profile
+      ? profile.foundedYear
+      : producer.founded_year;
   const foundedLabel =
-    producer.founded_year != null && producer.founded_year > 0
-      ? String(producer.founded_year)
-      : null;
+    foundedYear != null && foundedYear > 0 ? String(foundedYear) : null;
 
   const farmingLabel = locale === "sv" ? "Odling" : "Farming";
   const certificationLabel =
@@ -347,104 +370,198 @@ export async function renderProducerPublicPage(options: {
   const hasOrganicRegistry = Boolean(
     producerCertificationRegistryUrl(producer.certification_verified_url),
   );
-  const certificationEntries = producerHasLapsedOrganicCertification(producer)
-    ? [
-        {
-          id: "farming",
-          label: farmingLabel,
-          value: formatProducerLapsedOrganicFarming(locale),
-          href: undefined as string | undefined,
-          wideOnMobile: true,
-        },
-      ]
-    : producer.certification?.trim() === "biodynamic_certified" &&
-        !hasOrganicRegistry
+
+  type FactEntry = {
+    id: string;
+    label: string;
+    value: string;
+    href?: string;
+    richText?: boolean;
+    wideOnMobile: boolean;
+  };
+
+  let factEntries: FactEntry[];
+
+  if (useProfileLayout && profileCopy && profile) {
+    const websiteUrl = profile.websiteUrl;
+    const websiteLabel = websiteUrl ? websiteDisplayLabel(websiteUrl) : null;
+    const profileFactCandidates: Array<FactEntry | null> = [
+      producer.region?.trim()
+        ? {
+            id: "region",
+            label: "Region",
+            value: producer.region.trim(),
+            wideOnMobile: false,
+          }
+        : null,
+      profileCopy.municipality?.trim()
+        ? {
+            id: "municipality",
+            label: locale === "sv" ? "Kommun" : "Municipality",
+            value: profileCopy.municipality.trim(),
+            wideOnMobile: false,
+          }
+        : null,
+      profileCopy.area?.trim()
+        ? {
+            id: "area",
+            label: locale === "sv" ? "Område" : "Area",
+            value: profileCopy.area.trim(),
+            wideOnMobile: false,
+          }
+        : null,
+      foundedLabel
+        ? {
+            id: "founded",
+            label: locale === "sv" ? "Startår" : "Founded",
+            value: foundedLabel,
+            wideOnMobile: false,
+          }
+        : null,
+      websiteLabel && websiteUrl
+        ? {
+            id: "website",
+            label: locale === "sv" ? "Webb" : "Website",
+            value: websiteLabel,
+            href: websiteUrl,
+            wideOnMobile: false,
+          }
+        : null,
+      profileCopy.certification?.trim()
+        ? {
+            id: "certification",
+            label: certificationLabel,
+            value: profileCopy.certification.trim(),
+            richText: true,
+            wideOnMobile: true,
+          }
+        : null,
+    ];
+    factEntries = profileFactCandidates.filter(
+      (entry): entry is FactEntry => entry != null,
+    );
+  } else {
+    const certificationEntries = producerHasLapsedOrganicCertification(
+      producer,
+    )
       ? [
           {
             id: "farming",
             label: farmingLabel,
-            value: formatProducerOrganicAndBiodynamicFarming(locale),
+            value: formatProducerLapsedOrganicFarming(locale),
             href: undefined as string | undefined,
             wideOnMobile: true,
           },
         ]
-      : formatProducerCertificationLabels(
-          producer.certification,
-          locale,
-          producerCertificationOptions(producer),
-        ).map((label, index) => ({
-          id: `certification-${index}`,
-          label: certificationLabel,
-          value: label.text,
-          href: label.href ?? undefined,
-          wideOnMobile: true,
-        }));
+      : producer.certification?.trim() === "biodynamic_certified" &&
+          !hasOrganicRegistry
+        ? [
+            {
+              id: "farming",
+              label: farmingLabel,
+              value: formatProducerOrganicAndBiodynamicFarming(locale),
+              href: undefined as string | undefined,
+              wideOnMobile: true,
+            },
+          ]
+        : formatProducerCertificationLabels(
+            producer.certification,
+            locale,
+            producerCertificationOptions(producer),
+          ).map((label, index) => ({
+            id: `certification-${index}`,
+            label: certificationLabel,
+            value: label.text,
+            href: label.href ?? undefined,
+            wideOnMobile: true,
+          }));
 
-  const specEntries = [
-    {
-      id: "region",
-      label: locale === "sv" ? "Region" : "Region",
-      value: producer.region,
-    },
-    ...certificationEntries,
-    { id: "subregion", label: "Subregion", value: producer.subregion },
-    {
-      id: "founded",
-      label: locale === "sv" ? "Grundat" : "Founded",
-      value: foundedLabel,
-    },
-  ].filter((entry): entry is typeof entry & { value: string } =>
-    Boolean(entry.value?.trim()),
-  );
+    const specEntries = [
+      {
+        id: "region",
+        label: locale === "sv" ? "Region" : "Region",
+        value: producer.region,
+      },
+      ...certificationEntries,
+      { id: "subregion", label: "Subregion", value: producer.subregion },
+      {
+        id: "founded",
+        label: locale === "sv" ? "Grundat" : "Founded",
+        value: foundedLabel,
+      },
+    ].filter((entry): entry is typeof entry & { value: string } =>
+      Boolean(entry.value?.trim()),
+    );
 
-  const websiteLabel = producer.website_url
-    ? websiteDisplayLabel(producer.website_url)
-    : null;
-  const instagramUrl = instagramProfileUrl(producer.instagram_handle);
-  const linkEntries = [
-    websiteLabel && producer.website_url
-      ? {
-          id: "website",
-          label: locale === "sv" ? "Webbplats" : "Website",
-          value: websiteLabel,
-          href: producer.website_url,
-        }
-      : null,
-    instagramUrl && producer.instagram_handle
-      ? {
-          id: "instagram",
-          label: "Instagram",
-          value: `@${producer.instagram_handle}`,
-          href: instagramUrl,
-        }
-      : null,
-  ].filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+    const websiteLabel = producer.website_url
+      ? websiteDisplayLabel(producer.website_url)
+      : null;
+    const instagramUrl = instagramProfileUrl(producer.instagram_handle);
+    const linkEntries = [
+      websiteLabel && producer.website_url
+        ? {
+            id: "website",
+            label: locale === "sv" ? "Webbplats" : "Website",
+            value: websiteLabel,
+            href: producer.website_url,
+          }
+        : null,
+      instagramUrl && producer.instagram_handle
+        ? {
+            id: "instagram",
+            label: "Instagram",
+            value: `@${producer.instagram_handle}`,
+            href: instagramUrl,
+          }
+        : null,
+    ].filter((entry): entry is NonNullable<typeof entry> => entry !== null);
 
-  const factEntries = [
-    ...specEntries.map((entry) => ({
-      ...entry,
-      href:
-        "href" in entry && typeof entry.href === "string"
-          ? entry.href
-          : undefined,
-      wideOnMobile:
-        "wideOnMobile" in entry && entry.wideOnMobile === true,
-    })),
-    ...linkEntries.map((entry) => ({
-      ...entry,
-      wideOnMobile: false,
-    })),
-  ];
+    factEntries = [
+      ...specEntries.map((entry) => ({
+        ...entry,
+        href:
+          "href" in entry && typeof entry.href === "string"
+            ? entry.href
+            : undefined,
+        wideOnMobile:
+          "wideOnMobile" in entry && entry.wideOnMobile === true,
+      })),
+      ...linkEntries.map((entry) => ({
+        ...entry,
+        wideOnMobile: false,
+      })),
+    ];
+  }
 
   const producerPageUrl = `${PACT_PUBLIC_ORIGIN}${producerPagePath(slug, pathSegment)}`;
   const productPathSegment = pathSegment === "producers" ? "product" : "produkt";
 
   const shownProducerName = producerDisplayName(producer);
+  const introText = profileCopy?.intro?.trim() || producer.bio_short?.trim() || null;
   const producerJsonLd = buildProducerWineryJsonLd(
-    { ...producer, name: shownProducerName, pageUrl: producerPageUrl },
+    {
+      ...producer,
+      name: shownProducerName,
+      pageUrl: producerPageUrl,
+      bio_short: introText,
+      founded_year: foundedYear,
+      website_url: profile?.websiteUrl ?? producer.website_url,
+      includeHasCertification:
+        profile?.schemaHasCertification === true ||
+        (!profile && producer.certification?.trim() === "organic_certified"),
+    },
     wines,
     productPathSegment,
   );
+  const faqJsonLd =
+    profileCopy && profileCopy.faqs.length > 0
+      ? buildGuideFaqPageJsonLd([...profileCopy.faqs], {
+          name:
+            locale === "sv"
+              ? `Vanliga frågor om ${shownProducerName}`
+              : `FAQ about ${shownProducerName}`,
+        })
+      : null;
 
   const producerWinesLabel =
     locale === "sv"
@@ -524,6 +641,14 @@ export async function renderProducerPublicPage(options: {
           __html: JSON.stringify(breadcrumbJsonLd),
         }}
       />
+      {faqJsonLd ? (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(faqJsonLd),
+          }}
+        />
+      ) : null}
       <div
         className={cn(
           "min-h-screen pt-top-spacing",
@@ -567,15 +692,20 @@ export async function renderProducerPublicPage(options: {
             </p>
           ) : null}
 
-          {producer.bio_short?.trim() ? (
-            <div className="mt-6 rounded-xl border bg-white p-6">
+          {introText ? (
+            <div className={useProfileLayout ? "mt-6" : "mt-6 rounded-xl border bg-white p-6"}>
               <p className="text-sm leading-relaxed text-foreground">
-                {producer.bio_short.trim()}
+                {introText}
               </p>
+              {profileCopy?.byline ? (
+                <p className="mt-3 text-xs text-muted-foreground">
+                  {profileCopy.byline}
+                </p>
+              ) : null}
             </div>
           ) : null}
 
-          {guideNote ? (
+          {!useProfileLayout && guideNote ? (
             <p className="mt-4 text-sm text-stone-500">
               {guideNote.beforeLink}
               <Link
@@ -589,18 +719,70 @@ export async function renderProducerPublicPage(options: {
 
           {factEntries.length > 0 ? (
             <div className="mt-4 grid grid-cols-2 gap-3">
-              {factEntries.map(({ id, label, value, href, wideOnMobile }) => (
-                <SpecCell
-                  key={id}
-                  label={label}
-                  value={value}
-                  href={href}
-                  className={
-                    wideOnMobile ? "col-span-2 sm:col-span-1" : undefined
-                  }
-                />
-              ))}
+              {factEntries.map(
+                ({ id, label, value, href, richText, wideOnMobile }) => (
+                  <SpecCell
+                    key={id}
+                    label={label}
+                    value={value}
+                    href={href}
+                    richText={richText}
+                    className={
+                      wideOnMobile ? "col-span-2 sm:col-span-1" : undefined
+                    }
+                  />
+                ),
+              )}
             </div>
+          ) : null}
+
+          {useProfileLayout && profileCopy ? (
+            <>
+              <section className="mt-10">
+                <h2 className="text-xl font-semibold">
+                  {locale === "sv" ? "Odling" : "Farming"}
+                </h2>
+                <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
+                  {renderArticleRichText(profileCopy.farming, "farming")}
+                </p>
+              </section>
+
+              <section className="mt-10">
+                <h2 className="text-xl font-semibold">
+                  {locale === "sv"
+                    ? "Vinifikation och tillsatser"
+                    : "Winemaking and additives"}
+                </h2>
+                <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
+                  {renderArticleRichText(
+                    profileCopy.winemaking,
+                    "winemaking",
+                  )}
+                </p>
+              </section>
+
+              <section className="mt-10">
+                <h2 className="text-xl font-semibold">
+                  {locale === "sv" ? "Vanliga frågor" : "FAQ"}
+                </h2>
+                <dl className="mt-4 space-y-4">
+                  {profileCopy.faqs.map((faq) => (
+                    <div key={faq.question}>
+                      <dt className="text-sm font-medium text-foreground">
+                        {faq.question}
+                      </dt>
+                      <dd className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                        {renderArticleRichText(faq.answer, faq.question)}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+
+              <p className="mt-8 text-xs text-muted-foreground">
+                {profileCopy.sourceLine}
+              </p>
+            </>
           ) : null}
 
           <div className="mb-4 mt-10 flex flex-wrap items-baseline justify-between gap-3">
@@ -617,6 +799,17 @@ export async function renderProducerPublicPage(options: {
             locale={locale}
             emptyMessage={noWinesMessage}
           />
+
+          {profileCopy?.belowGridLink ? (
+            <p className="mt-6 text-sm">
+              <Link
+                href={profileCopy.belowGridLink.href}
+                className="underline underline-offset-4 hover:text-foreground"
+              >
+                {profileCopy.belowGridLink.label}
+              </Link>
+            </p>
+          ) : null}
 
           {producerGrapes.length > 0 ? (
             <section className="mt-10">
@@ -642,7 +835,7 @@ export async function renderProducerPublicPage(options: {
             </section>
           ) : null}
 
-          {producer.bio_long ? (
+          {!useProfileLayout && producer.bio_long ? (
             <section className="mt-12 border-t pt-10">
               <h2 className="text-xl font-semibold">
                 {locale === "sv"

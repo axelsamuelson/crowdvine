@@ -91,6 +91,8 @@ interface WineEnrichmentSpecsProps {
    * Never derive this from `producerName` / display_name.
    */
   producerSlug?: string | null;
+  /** Wine handle — used to suppress organic labels for excluded cuvées. */
+  wineHandle?: string | null;
   className?: string;
   tasteTags?: string[];
 }
@@ -238,11 +240,16 @@ export function WineEnrichmentSpecs({
   enrichment,
   producerName,
   producerSlug,
+  wineHandle,
   className = "",
   tasteTags,
 }: WineEnrichmentSpecsProps) {
   const { t, context } = useTranslations();
-  const specs = buildPdpSpecs(enrichment, context.locale, producerName);
+  const specs = buildPdpSpecs(enrichment, context.locale, producerName, {
+    wineHandle,
+    producerSlug,
+    producerName,
+  });
   const entries = ENRICHMENT_SPEC_DISPLAY_ORDER.flatMap((key) => {
     const value = specs[key];
     return value ? ([[key, value] as const] as const) : [];

@@ -8,12 +8,14 @@
  * Ugo Lestelle is absent (certification lapsed / ARRETEE).
  * Mas Des Mesures is absent (no Organic Certified chip yet).
  */
+/**
+ * Clos Fantine and La Graine Sauvage are intentionally absent: Bureau Veritas
+ * certifies grape growing, not the wine (Juliette 2026-11-22 / v4.1).
+ */
 export const SEED_VERIFIED_ORGANIC_PRODUCER_NAMES = [
   "Château del Ranq",
-  "Clos Fantine",
   "Domaine Les Serrals",
   "Julien Peyras",
-  "La Graine Sauvage",
   "Mas d'Agalis",
   "Pierre et l'Étoile",
   "Thomas Chany",

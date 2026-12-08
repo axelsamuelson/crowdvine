@@ -1,5 +1,9 @@
 import type { CatalogCertification } from "@/lib/catalog-types";
 import { producerCertificationRegistryUrl } from "@/lib/product/wine-enrichment";
+import {
+  publicFarmingValueForDisplay,
+  wineExcludesOrganicLabel,
+} from "@/lib/shop/organic-label-exclusions";
 import { isSeedVerifiedOrganicProducer } from "@/lib/shop/verified-organic-producers";
 import type { Product } from "@/lib/shopify/types";
 
@@ -38,7 +42,20 @@ export function getProductFarming(product: Product): string | null {
 export function productQualifiesForOrganicShopFilter(
   product: Product,
 ): boolean {
-  if (getProductFarming(product) !== "organic_certified") return false;
+  if (
+    wineExcludesOrganicLabel({
+      wineHandle: product.handle,
+      producerName: product.producerName,
+    })
+  ) {
+    return false;
+  }
+
+  const farming = publicFarmingValueForDisplay(getProductFarming(product), {
+    wineHandle: product.handle,
+    producerName: product.producerName,
+  });
+  if (farming !== "organic_certified") return false;
 
   if (product.producerCertificationVerifiedUrl !== undefined) {
     const url = producerCertificationRegistryUrl(

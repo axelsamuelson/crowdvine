@@ -1,3 +1,4 @@
+import { publicFarmingValueForDisplay } from "@/lib/shop/organic-label-exclusions";
 import { productOfferCommerceFields } from "@/lib/seo/product-offer-policies";
 
 /** schema.org ItemAvailability URLs used on B2C Product Offers. */
@@ -84,6 +85,12 @@ export type ProductJsonLdInput = {
     farming?: string | null;
   } | null;
   /**
+   * Legal producer name and wine handle — used to suppress organic Farming
+   * property for excluded producers/cuvées (never invent hasCertification).
+   */
+  producerName?: string | null;
+  wineHandle?: string | null;
+  /**
    * When true (pactwines.com B2C), attach PACT_B2C_MERCHANT_RETURN_POLICY.
    * When false (Dirty Wine B2B), omit hasMerchantReturnPolicy.
    */
@@ -105,6 +112,14 @@ export function buildProductPdpJsonLd(input: ProductJsonLdInput) {
       ? input.sku.trim()
       : undefined;
   const gtin = normalizeWineGtin(input.ean);
+
+  const publicFarming = publicFarmingValueForDisplay(
+    input.wineEnrichment?.farming,
+    {
+      wineHandle: input.wineHandle ?? input.sku,
+      producerName: input.producerName ?? input.brandName,
+    },
+  );
 
   const additionalProperty = input.wineEnrichment
     ? [
@@ -129,11 +144,11 @@ export function buildProductPdpJsonLd(input: ProductJsonLdInput) {
               value: input.wineEnrichment.abv,
             }
           : null,
-        input.wineEnrichment.farming
+        publicFarming
           ? {
               "@type": "PropertyValue" as const,
               name: "Farming",
-              value: input.wineEnrichment.farming,
+              value: publicFarming,
             }
           : null,
       ].filter(
