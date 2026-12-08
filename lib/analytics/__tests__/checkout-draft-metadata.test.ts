@@ -12,14 +12,18 @@ describe("postalDraftAnalytics", () => {
     expect(postalDraftAnalytics("   ")).toBeNull();
   });
 
-  it("stores digits only and flags incomplete postcodes", () => {
+  it("stores postal_prefix (first 3) and flags incomplete postcodes", () => {
     expect(postalDraftAnalytics("11")).toEqual({
-      postal_digits: "11",
       digits: 2,
       complete: false,
     });
+    expect(postalDraftAnalytics("114")).toEqual({
+      postal_prefix: "114",
+      digits: 3,
+      complete: false,
+    });
     expect(postalDraftAnalytics("114 28")).toEqual({
-      postal_digits: "11428",
+      postal_prefix: "114",
       digits: 5,
       complete: true,
     });
@@ -56,24 +60,24 @@ describe("formatCheckoutDraftSummary", () => {
   it("labels an incomplete postal on checkout_abandoned", () => {
     expect(
       formatCheckoutDraftSummary({
-        postal_digits: "11",
+        postal_prefix: "114",
         postal_complete: false,
-        digits: 2,
+        digits: 3,
       }),
-    ).toBe("postnr 11 (2 siffror, ofullständigt)");
+    ).toBe("postnr 114 (3 siffror, ofullständigt)");
   });
 
   it("labels checkout_postal_started keystrokes", () => {
     expect(
       formatCheckoutDraftSummary({
-        postal_digits: "114",
+        postal_prefix: "114",
         digits: 3,
         complete: false,
       }),
     ).toBe("postnr 114 (3 siffror, ofullständigt)");
   });
 
-  it("summarizes field flags without leaking historical PII keys", () => {
+  it("summarizes field flags and truncates legacy postal_digits to 3", () => {
     expect(
       formatCheckoutDraftSummary({
         has_full_name: true,
@@ -96,7 +100,13 @@ describe("formatCheckoutDraftSummary", () => {
         postal_digits: "11428",
         postal_complete: true,
       }),
-    ).toContain("ifyllt:");
+    ).toMatch(/postnr 114\b/);
+    expect(
+      formatCheckoutDraftSummary({
+        postal_digits: "11428",
+        postal_complete: true,
+      }),
+    ).not.toContain("11428");
   });
 });
 

@@ -397,7 +397,7 @@ export const TRACKED_USER_EVENTS_CATALOG: TrackedEventCatalogEntry[] = [
     eventType: "checkout_postal_started",
     category: "checkout",
     description:
-      "Besökaren började skriva postnummer i checkout (första tecknet). Metadata: postal_digits (digits only), digits, complete.",
+      "Besökaren började skriva postnummer i checkout (första tecknet). Metadata: postal_prefix (first 3 digits when available), digits, complete — never full postcode.",
     sources: ["client"],
   },
   {
@@ -411,7 +411,7 @@ export const TRACKED_USER_EVENTS_CATALOG: TrackedEventCatalogEntry[] = [
     eventType: "checkout_zone_error",
     category: "checkout",
     description:
-      "Leveranszon kunde inte matchas (NO_DELIVERY_ZONE / UNSUPPORTED_COUNTRY). Metadata: zoneError, postal_digits (digits only), country_code, available_fulfillment_channels. postal_out_of_zone (checkout_error code) only when no channel remains.",
+      "Leveranszon kunde inte matchas (NO_DELIVERY_ZONE / UNSUPPORTED_COUNTRY). Metadata: zoneError, postal_prefix (first 3 digits), country_code, available_fulfillment_channels. postal_out_of_zone (checkout_error code) only when no channel remains.",
     sources: ["client"],
   },
   {
