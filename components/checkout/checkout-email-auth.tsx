@@ -5,10 +5,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
+  type AuthEmailWallReason,
   releaseAuthEmailStepShownOnUnmount,
   trackAuthEmailStepShown,
 } from "@/lib/analytics/auth-email-step-events";
-import { AnalyticsTracker } from "@/lib/analytics/event-tracker";
+import {
+  AnalyticsTracker,
+  getAnalyticsSessionId,
+} from "@/lib/analytics/event-tracker";
 import {
   claimSignupCompletedOnce,
   clearClaim,
@@ -34,13 +38,17 @@ type Props = {
   /** Prefill (e.g. delivery email after ensure-session requiresLogin). */
   initialEmail?: string;
   /**
-   * Open-platform guest checkout (platformOpen). Tags auth_email_step_shown
-   * with is_guest and still fires even if a stale browser session exists.
+   * Why the wall is shown. Open-platform requiresLogin → existing_account;
+   * closed-platform anonymous wall → login_required.
    */
-  isGuest?: boolean;
+  wallReason?: AuthEmailWallReason;
 };
 
-async function finalizeClientSignup(source: string) {
+async function finalizeClientSignup(
+  source: string,
+  wallReason: AuthEmailWallReason,
+) {
+  const analyticsSessionId = getAnalyticsSessionId();
   await fetch("/api/auth/finalize-signup", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -48,6 +56,8 @@ async function finalizeClientSignup(source: string) {
     body: JSON.stringify({
       source,
       emit_signup_completed: true,
+      analytics_session_id: analyticsSessionId || undefined,
+      wall_reason: wallReason,
     }),
   }).catch(() => {});
 }
@@ -69,7 +79,7 @@ export function CheckoutEmailAuth({
   onAuthenticated,
   onWallShown,
   initialEmail = "",
-  isGuest = false,
+  wallReason = "login_required",
 }: Props) {
   const [email, setEmail] = useState(() => initialEmail.trim());
   const emailRef = useRef(initialEmail.trim());
@@ -83,7 +93,7 @@ export function CheckoutEmailAuth({
   const notifiedRef = useRef(false);
   const emailEnteredRef = useRef(false);
   const finalizedRef = useRef(false);
-  const guestWall = isGuest === true;
+  const existingAccountWall = wallReason === "existing_account";
 
   useEffect(() => {
     emailRef.current = email;
@@ -99,9 +109,9 @@ export function CheckoutEmailAuth({
     let cancelled = false;
     void (async () => {
       // Closed-platform auth wall: skip if already signed in.
-      // Guest OTP wall (requiresLogin): always emit — a stale session must not
-      // hide auth_email_step_shown from the guest funnel.
-      if (!guestWall) {
+      // Existing-account OTP wall: always emit — a stale session must not
+      // hide auth_email_step_shown from the funnel.
+      if (!existingAccountWall) {
         try {
           const supabase = getSupabaseBrowserClient();
           const {
@@ -116,7 +126,7 @@ export function CheckoutEmailAuth({
 
       const fired = trackAuthEmailStepShown({
         source: "checkout",
-        isGuest: guestWall,
+        wallReason,
       });
       if (!fired) return;
 
@@ -127,7 +137,7 @@ export function CheckoutEmailAuth({
         metadata: {
           source: "checkout",
           step: "payment",
-          is_guest: guestWall,
+          wall_reason: wallReason,
         },
       });
     })();
@@ -136,10 +146,10 @@ export function CheckoutEmailAuth({
       cancelled = true;
       releaseAuthEmailStepShownOnUnmount({
         source: "checkout",
-        isGuest: guestWall,
+        wallReason,
       });
     };
-  }, [onWallShown, guestWall]);
+  }, [onWallShown, wallReason, existingAccountWall]);
 
   useEffect(() => {
     const supabase = getSupabaseBrowserClient();
@@ -153,7 +163,7 @@ export function CheckoutEmailAuth({
           if (claimSignupCompletedOnce(session.user.id)) {
             clearClaim(SIGNUP_STARTED_CHECKOUT_KEY);
           }
-          void finalizeClientSignup("checkout");
+          void finalizeClientSignup("checkout", wallReason);
         }
         notifyAuthenticated();
       }
@@ -167,6 +177,7 @@ export function CheckoutEmailAuth({
           eventCategory: "auth",
           metadata: {
             last_field: lastFieldRef.current,
+            wall_reason: wallReason,
             ...(entered
               ? {
                   email: entered,
@@ -180,7 +191,7 @@ export function CheckoutEmailAuth({
         });
       }
     };
-  }, [onAuthenticated]);
+  }, [onAuthenticated, wallReason]);
 
   const handleSendLink = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -249,7 +260,7 @@ export function CheckoutEmailAuth({
           finalizedRef.current = true;
           claimSignupCompletedOnce(userId);
           clearClaim(SIGNUP_STARTED_CHECKOUT_KEY);
-          await finalizeClientSignup("checkout_otp");
+          await finalizeClientSignup("checkout_otp", wallReason);
         }
       }
       notifyAuthenticated();

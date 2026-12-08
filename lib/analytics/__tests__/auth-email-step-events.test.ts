@@ -6,12 +6,19 @@ vi.mock("@/lib/analytics/event-tracker", () => ({
   AnalyticsTracker: {
     trackEvent: (...args: unknown[]) => trackEvent(...args),
   },
+  getAnalyticsSessionId: () => "session_test_abc",
+  ANALYTICS_SESSION_ID_KEY: "analytics_session_id",
 }));
 
-import { clearClaim, SIGNUP_STARTED_CHECKOUT_KEY } from "@/lib/analytics/emit-once";
 import {
-  authEmailStepShownDisplayKey,
+  clearClaim,
+  clearClaimsWithPrefix,
+  SIGNUP_STARTED_CHECKOUT_KEY,
+} from "@/lib/analytics/emit-once";
+import {
+  authEmailStepShownSessionKey,
   buildAuthEmailStepShownMetadata,
+  clearAuthEmailStepShownSessionClaimForTests,
   releaseAuthEmailStepShownOnUnmount,
   resetAuthEmailStepShownDedupeForTests,
   trackAuthEmailStepShown,
@@ -47,104 +54,120 @@ describe("auth-email-step-events", () => {
   beforeEach(() => {
     installSessionStorageMock();
     resetAuthEmailStepShownDedupeForTests();
+    clearClaimsWithPrefix("auth_email_step_shown:");
     clearClaim(SIGNUP_STARTED_CHECKOUT_KEY);
     trackEvent.mockReset();
   });
 
   afterEach(() => {
     resetAuthEmailStepShownDedupeForTests();
+    clearClaimsWithPrefix("auth_email_step_shown:");
     clearClaim(SIGNUP_STARTED_CHECKOUT_KEY);
     vi.unstubAllGlobals();
     vi.useRealTimers();
   });
 
-  it("builds metadata with source + is_guest", () => {
+  it("builds metadata with source + wall_reason (not is_guest)", () => {
     expect(
-      buildAuthEmailStepShownMetadata({ source: "checkout", isGuest: true }),
-    ).toEqual({ source: "checkout", is_guest: true });
+      buildAuthEmailStepShownMetadata({
+        source: "checkout",
+        wallReason: "existing_account",
+      }),
+    ).toEqual({ source: "checkout", wall_reason: "existing_account" });
     expect(
-      buildAuthEmailStepShownMetadata({ source: "direct", isGuest: false }),
-    ).toEqual({ source: "direct", is_guest: false });
+      buildAuthEmailStepShownMetadata({
+        source: "checkout",
+        wallReason: "login_required",
+      }),
+    ).toEqual({ source: "checkout", wall_reason: "login_required" });
   });
 
-  it("fires guest checkout auth_email_step_shown with is_guest true", () => {
+  it("fires existing_account wall with wall_reason", () => {
     expect(
-      trackAuthEmailStepShown({ source: "checkout", isGuest: true }),
+      trackAuthEmailStepShown({
+        source: "checkout",
+        wallReason: "existing_account",
+      }),
     ).toBe(true);
-    expect(trackEvent).toHaveBeenCalledTimes(1);
     expect(trackEvent.mock.calls[0][0]).toMatchObject({
       eventType: "auth_email_step_shown",
-      eventCategory: "auth",
-      metadata: { source: "checkout", is_guest: true },
+      metadata: { source: "checkout", wall_reason: "existing_account" },
     });
   });
 
-  it("fires closed-platform path with is_guest false", () => {
+  it("dedupes once per analytics session (collapse/reopen must not re-fire)", () => {
+    const key = authEmailStepShownSessionKey({
+      wallReason: "existing_account",
+      analyticsSessionId: "session_test_abc",
+    });
     expect(
-      trackAuthEmailStepShown({ source: "checkout", isGuest: false }),
+      trackAuthEmailStepShown({
+        source: "checkout",
+        wallReason: "existing_account",
+      }),
     ).toBe(true);
-    expect(trackEvent.mock.calls[0][0].metadata).toEqual({
+    // Simulate unmount soft-clear landing (payment collapse).
+    vi.useFakeTimers();
+    releaseAuthEmailStepShownOnUnmount({
       source: "checkout",
-      is_guest: false,
+      wallReason: "existing_account",
     });
-  });
-
-  it("dedupes once per display (no Strict Mode double-fire without unmount)", () => {
+    vi.runAllTimers();
+    // Same analytics session — sessionStorage claim remains.
     expect(
-      trackAuthEmailStepShown({ source: "checkout", isGuest: true }),
-    ).toBe(true);
-    expect(
-      trackAuthEmailStepShown({ source: "checkout", isGuest: true }),
+      trackAuthEmailStepShown({
+        source: "checkout",
+        wallReason: "existing_account",
+      }),
     ).toBe(false);
     expect(trackEvent).toHaveBeenCalledTimes(1);
+    clearAuthEmailStepShownSessionClaimForTests(key);
   });
 
-  it("Strict Mode remount cancels pending clear and does not double-fire", () => {
+  it("Strict Mode remount cancels soft-clear and does not double-fire", () => {
     vi.useFakeTimers();
     expect(
-      trackAuthEmailStepShown({ source: "checkout", isGuest: true }),
+      trackAuthEmailStepShown({
+        source: "checkout",
+        wallReason: "login_required",
+      }),
     ).toBe(true);
     releaseAuthEmailStepShownOnUnmount({
       source: "checkout",
-      isGuest: true,
+      wallReason: "login_required",
     });
-    // Remount before the deferred clear lands — claim stays.
     expect(
-      trackAuthEmailStepShown({ source: "checkout", isGuest: true }),
+      trackAuthEmailStepShown({
+        source: "checkout",
+        wallReason: "login_required",
+      }),
     ).toBe(false);
     vi.runAllTimers();
     expect(trackEvent).toHaveBeenCalledTimes(1);
   });
 
-  it("real unmount releases claim so a later show can fire again", () => {
-    vi.useFakeTimers();
+  it("different wall_reason keys are independent", () => {
     expect(
-      trackAuthEmailStepShown({ source: "checkout", isGuest: true }),
+      trackAuthEmailStepShown({
+        source: "checkout",
+        wallReason: "login_required",
+      }),
     ).toBe(true);
-    releaseAuthEmailStepShownOnUnmount({
-      source: "checkout",
-      isGuest: true,
-    });
-    vi.runAllTimers();
     expect(
-      trackAuthEmailStepShown({ source: "checkout", isGuest: true }),
+      trackAuthEmailStepShown({
+        source: "checkout",
+        wallReason: "existing_account",
+      }),
     ).toBe(true);
     expect(trackEvent).toHaveBeenCalledTimes(2);
   });
 
-  it("guest and auth walls use separate display keys", () => {
-    expect(authEmailStepShownDisplayKey({ isGuest: true })).toBe(
-      "auth_email_step_shown:checkout:guest",
-    );
-    expect(authEmailStepShownDisplayKey({ isGuest: false })).toBe(
-      "auth_email_step_shown:checkout:auth",
-    );
+  it("session key includes analytics session id", () => {
     expect(
-      trackAuthEmailStepShown({ source: "checkout", isGuest: false }),
-    ).toBe(true);
-    expect(
-      trackAuthEmailStepShown({ source: "checkout", isGuest: true }),
-    ).toBe(true);
-    expect(trackEvent).toHaveBeenCalledTimes(2);
+      authEmailStepShownSessionKey({
+        wallReason: "existing_account",
+        analyticsSessionId: "session_xyz",
+      }),
+    ).toBe("auth_email_step_shown:session_xyz:checkout:existing_account");
   });
 });

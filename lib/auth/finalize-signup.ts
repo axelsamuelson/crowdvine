@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { AuthEmailWallReason } from "@/lib/analytics/auth-email-step-events";
+import type { EventType } from "@/lib/analytics/event-tracker";
 import { logUserEventServer } from "@/lib/analytics/log-user-event-server";
 import {
   FIRST_TOUCH_KEY,
@@ -15,7 +17,13 @@ export type FinalizeSignupSource =
   | "checkout_otp"
   | "checkout"
   | "checkout_guest"
+  | "checkout_silent_guest"
   | "dirtywine_open_signup";
+
+/** Silent ensure-session account creation — not an OTP email-step completion. */
+function isSilentGuestSource(source: FinalizeSignupSource): boolean {
+  return source === "checkout_silent_guest" || source === "checkout_guest";
+}
 
 function isPortalAccessEmpty(access: unknown): boolean {
   if (access == null) return true;
@@ -39,6 +47,13 @@ export async function finalizeSignupAfterAuth(opts: {
   countryCode?: string | null;
   cartSessionId?: string | null;
   source: FinalizeSignupSource;
+  /**
+   * Client analytics_session_id so OTP/magic-link completed pairs with shown
+   * (analytics_sessions_clean drops server_* ids).
+   */
+  analyticsSessionId?: string | null;
+  /** Same wall_reason as auth_email_step_shown when OTP wall was shown. */
+  wallReason?: AuthEmailWallReason | null;
   /** When false, skip analytics (caller emits client-side). Default true. */
   emitSignupCompleted?: boolean;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
@@ -91,16 +106,36 @@ export async function finalizeSignupAfterAuth(opts: {
             })()
           : null;
       const firstTouch = parseFirstTouchPayload(opts.firstTouchCookie ?? null);
+      const silentGuest = isSilentGuestSource(opts.source);
+      const eventType: EventType = silentGuest
+        ? "auth_silent_guest_account_created"
+        : "auth_email_step_completed";
+      const source = silentGuest ? "checkout_silent_guest" : opts.source;
+      const analyticsSessionId =
+        typeof opts.analyticsSessionId === "string" &&
+        opts.analyticsSessionId.trim() &&
+        !opts.analyticsSessionId.trim().startsWith("server_")
+          ? opts.analyticsSessionId.trim().slice(0, 128)
+          : null;
+      const wallReason =
+        !silentGuest &&
+        (opts.wallReason === "existing_account" ||
+          opts.wallReason === "login_required")
+          ? opts.wallReason
+          : null;
+
       void logUserEventServer({
         userId: opts.userId,
         visitorId,
         countryCode: opts.countryCode ?? null,
         firstTouch,
-        eventType: "auth_email_step_completed",
+        sessionId: analyticsSessionId,
+        eventType,
         eventCategory: "auth",
         metadata: {
           user_id: opts.userId,
-          source: opts.source,
+          source,
+          ...(wallReason ? { wall_reason: wallReason } : {}),
           ...(visitorId ? { visitor_id: visitorId } : {}),
         },
       });

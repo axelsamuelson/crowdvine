@@ -13,6 +13,7 @@ vi.mock("@/lib/cart/reconcile-on-auth", () => ({
 }));
 
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import { logUserEventServer } from "@/lib/analytics/log-user-event-server";
 import { finalizeSignupAfterAuth } from "@/lib/auth/finalize-signup";
 
 describe("finalizeSignupAfterAuth portal_access", () => {
@@ -104,5 +105,83 @@ describe("finalizeSignupAfterAuth portal_access", () => {
     expect(row.portal_access).toEqual(["business"]);
     expect(row).not.toHaveProperty("role");
     expect(row).not.toHaveProperty("roles");
+  });
+});
+
+describe("finalizeSignupAfterAuth analytics pairing", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    const upsert = vi.fn().mockResolvedValue({ error: null });
+    const maybeSingle = vi.fn().mockResolvedValue({
+      data: { id: "user-1", portal_access: ["business"] },
+      error: null,
+    });
+    vi.mocked(getSupabaseAdmin).mockReturnValue({
+      from: () => ({
+        select: () => ({
+          eq: () => ({ maybeSingle }),
+        }),
+        upsert,
+      }),
+    } as never);
+  });
+
+  it("OTP completed uses client analytics_session_id + wall_reason", async () => {
+    await finalizeSignupAfterAuth({
+      userId: "user-1",
+      email: "taken@example.com",
+      source: "checkout_otp",
+      analyticsSessionId: "session_client_123",
+      wallReason: "existing_account",
+      emitSignupCompleted: true,
+    });
+    expect(logUserEventServer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sessionId: "session_client_123",
+        eventType: "auth_email_step_completed",
+        eventCategory: "auth",
+        metadata: expect.objectContaining({
+          source: "checkout_otp",
+          wall_reason: "existing_account",
+        }),
+      }),
+    );
+  });
+
+  it("silent guest emits auth_silent_guest_account_created (not completed)", async () => {
+    await finalizeSignupAfterAuth({
+      userId: "user-1",
+      email: "new@example.com",
+      source: "checkout_silent_guest",
+      emitSignupCompleted: true,
+    });
+    expect(logUserEventServer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventType: "auth_silent_guest_account_created",
+        metadata: expect.objectContaining({
+          source: "checkout_silent_guest",
+        }),
+      }),
+    );
+    expect(logUserEventServer).not.toHaveBeenCalledWith(
+      expect.objectContaining({ eventType: "auth_email_step_completed" }),
+    );
+  });
+
+  it("legacy checkout_guest source maps to silent guest event", async () => {
+    await finalizeSignupAfterAuth({
+      userId: "user-1",
+      email: "new@example.com",
+      source: "checkout_guest",
+      emitSignupCompleted: true,
+    });
+    expect(logUserEventServer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventType: "auth_silent_guest_account_created",
+        metadata: expect.objectContaining({
+          source: "checkout_silent_guest",
+        }),
+      }),
+    );
   });
 });

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { AuthEmailWallReason } from "@/lib/analytics/auth-email-step-events";
 import {
   finalizeSignupAfterAuth,
   signupCookiesFromRequest,
@@ -19,6 +20,8 @@ export async function POST(request: NextRequest) {
   const body = (await request.json().catch(() => null)) as {
     source?: unknown;
     emit_signup_completed?: unknown;
+    analytics_session_id?: unknown;
+    wall_reason?: unknown;
   } | null;
 
   const sourceRaw = typeof body?.source === "string" ? body.source : "checkout_otp";
@@ -28,11 +31,23 @@ export async function POST(request: NextRequest) {
     "checkout_otp",
     "checkout",
     "checkout_guest",
+    "checkout_silent_guest",
     "dirtywine_open_signup",
   ];
   const source = (allowed.includes(sourceRaw as FinalizeSignupSource)
     ? sourceRaw
     : "checkout_otp") as FinalizeSignupSource;
+
+  const analyticsSessionId =
+    typeof body?.analytics_session_id === "string"
+      ? body.analytics_session_id.trim().slice(0, 128)
+      : null;
+  const wallReasonRaw =
+    typeof body?.wall_reason === "string" ? body.wall_reason.trim() : "";
+  const wallReason: AuthEmailWallReason | null =
+    wallReasonRaw === "existing_account" || wallReasonRaw === "login_required"
+      ? wallReasonRaw
+      : null;
 
   const cookies = signupCookiesFromRequest(request);
   const result = await finalizeSignupAfterAuth({
@@ -43,6 +58,8 @@ export async function POST(request: NextRequest) {
     countryCode: cookies.countryCode,
     cartSessionId: cookies.cartSessionId,
     source,
+    analyticsSessionId,
+    wallReason,
     emitSignupCompleted: body?.emit_signup_completed !== false,
   });
 

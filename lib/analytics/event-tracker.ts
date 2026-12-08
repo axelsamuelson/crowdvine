@@ -48,6 +48,7 @@ export type EventType =
   | "auth_email_step_completed"
   | "auth_email_step_abandoned"
   | "auth_email_link_sent"
+  | "auth_silent_guest_account_created"
   // Invitations
   | "invitation_link_opened"
   | "invitation_signup_started"

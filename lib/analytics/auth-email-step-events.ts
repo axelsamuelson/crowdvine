@@ -1,106 +1,131 @@
 /**
  * auth_email_step_shown helpers for checkout OTP / magic-link wall.
  *
- * Once per display: Strict Mode remount must not double-fire; leaving the step
- * (unmount) releases the lock so a later show can fire again.
- * Same pattern as producer-box product_list_viewed.
+ * Once per analytics session (sessionStorage via claimOnce / emitOnce), keyed by
+ * analytics_session_id + source + wall_reason. Collapse/reopen, email change, or
+ * reload in the same session must not re-fire.
  *
- * No PII — is_guest + source only.
+ * Deferred unmount release only cancels a pending Strict Mode soft-clear of the
+ * in-memory mount flag — it never clears the sessionStorage once-claim.
+ *
+ * No PII — source + wall_reason only.
  */
-import { AnalyticsTracker } from "@/lib/analytics/event-tracker";
+import { AnalyticsTracker, getAnalyticsSessionId } from "@/lib/analytics/event-tracker";
 import {
   claimOnce,
   clearClaim,
+  emitOnce,
   SIGNUP_STARTED_CHECKOUT_KEY,
 } from "@/lib/analytics/emit-once";
 
-const shownClaims = new Set<string>();
-const pendingClear = new Map<string, ReturnType<typeof setTimeout>>();
+/** Why the checkout email/OTP wall is shown. */
+export type AuthEmailWallReason = "existing_account" | "login_required";
 
-export function authEmailStepShownDisplayKey(input: {
+const mountSoftClaims = new Set<string>();
+const pendingSoftClear = new Map<string, ReturnType<typeof setTimeout>>();
+
+export function authEmailStepShownSessionKey(input: {
   source?: string;
-  isGuest: boolean;
+  wallReason: AuthEmailWallReason;
+  analyticsSessionId?: string | null;
 }): string {
   const source = (input.source ?? "checkout").trim() || "checkout";
-  return `auth_email_step_shown:${source}:${input.isGuest ? "guest" : "auth"}`;
+  const sid =
+    (input.analyticsSessionId ?? getAnalyticsSessionId()).trim() || "unknown";
+  return `auth_email_step_shown:${sid}:${source}:${input.wallReason}`;
 }
 
 export type AuthEmailStepShownMetadata = {
   source: string;
-  is_guest: boolean;
+  wall_reason: AuthEmailWallReason;
 };
 
 export function buildAuthEmailStepShownMetadata(input: {
   source?: string;
-  isGuest: boolean;
+  wallReason: AuthEmailWallReason;
 }): AuthEmailStepShownMetadata {
   return {
     source: (input.source ?? "checkout").trim() || "checkout",
-    is_guest: input.isGuest === true,
+    wall_reason: input.wallReason,
   };
 }
 
 /**
- * Emit auth_email_step_shown once per current display.
+ * Emit auth_email_step_shown once per analytics session + wall_reason.
  * Also claims SIGNUP_STARTED_CHECKOUT_KEY for signup_completed pairing (checkout).
  */
 export function trackAuthEmailStepShown(input: {
   source?: string;
-  isGuest: boolean;
+  wallReason: AuthEmailWallReason;
+  /** Override analytics session id (tests). */
+  analyticsSessionId?: string | null;
   /** When true (default for checkout), claim signup-started pairing key. */
   claimSignupStarted?: boolean;
 }): boolean {
   const metadata = buildAuthEmailStepShownMetadata(input);
-  const key = authEmailStepShownDisplayKey({
+  const key = authEmailStepShownSessionKey({
     source: metadata.source,
-    isGuest: metadata.is_guest,
+    wallReason: metadata.wall_reason,
+    analyticsSessionId: input.analyticsSessionId,
   });
 
-  const pending = pendingClear.get(key);
+  // Strict Mode remount: cancel a pending soft clear so we keep the mount lock.
+  const pending = pendingSoftClear.get(key);
   if (pending != null) {
     clearTimeout(pending);
-    pendingClear.delete(key);
+    pendingSoftClear.delete(key);
   }
 
-  if (shownClaims.has(key)) return false;
-  shownClaims.add(key);
+  if (mountSoftClaims.has(key)) return false;
 
-  if (input.claimSignupStarted !== false && metadata.source === "checkout") {
-    claimOnce(SIGNUP_STARTED_CHECKOUT_KEY);
-  }
-
-  void AnalyticsTracker.trackEvent({
-    eventType: "auth_email_step_shown",
-    eventCategory: "auth",
-    metadata,
+  const fired = emitOnce(key, () => {
+    mountSoftClaims.add(key);
+    if (input.claimSignupStarted !== false && metadata.source === "checkout") {
+      claimOnce(SIGNUP_STARTED_CHECKOUT_KEY);
+    }
+    void AnalyticsTracker.trackEvent({
+      eventType: "auth_email_step_shown",
+      eventCategory: "auth",
+      metadata,
+    });
   });
-  return true;
+
+  if (fired) mountSoftClaims.add(key);
+  return fired;
 }
 
 /**
- * Release the once-per-display lock after the email/auth step unmounts.
- * Deferred so React Strict Mode cleanup→remount does not double-fire.
+ * On unmount: deferred soft-clear of the in-memory mount flag only.
+ * Does **not** clear the sessionStorage once-claim (payment collapse / reopen
+ * in the same analytics session must not re-fire).
+ * Strict Mode remount cancels the pending soft-clear.
  */
 export function releaseAuthEmailStepShownOnUnmount(input: {
   source?: string;
-  isGuest: boolean;
+  wallReason: AuthEmailWallReason;
+  analyticsSessionId?: string | null;
 }): void {
-  const key = authEmailStepShownDisplayKey(input);
-  const existing = pendingClear.get(key);
+  const key = authEmailStepShownSessionKey(input);
+  const existing = pendingSoftClear.get(key);
   if (existing != null) clearTimeout(existing);
-  pendingClear.set(
+  pendingSoftClear.set(
     key,
     setTimeout(() => {
-      pendingClear.delete(key);
-      shownClaims.delete(key);
-      // Allow a later display to claim signup-started again.
-      clearClaim(SIGNUP_STARTED_CHECKOUT_KEY);
+      pendingSoftClear.delete(key);
+      mountSoftClaims.delete(key);
+      // Intentionally do NOT clearClaim(key) or SIGNUP_STARTED — once per session.
     }, 0),
   );
 }
 
 export function resetAuthEmailStepShownDedupeForTests(): void {
-  for (const t of pendingClear.values()) clearTimeout(t);
-  pendingClear.clear();
-  shownClaims.clear();
+  for (const t of pendingSoftClear.values()) clearTimeout(t);
+  pendingSoftClear.clear();
+  mountSoftClaims.clear();
+}
+
+/** Test helper: clear a once-per-session claim key. */
+export function clearAuthEmailStepShownSessionClaimForTests(key: string): void {
+  clearClaim(key);
+  mountSoftClaims.delete(key);
 }
