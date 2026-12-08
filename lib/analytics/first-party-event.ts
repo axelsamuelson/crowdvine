@@ -1,6 +1,9 @@
 import type { EventCategory, EventType } from "@/lib/analytics/event-tracker";
 import { TRACKED_USER_EVENTS_CATALOG } from "@/lib/analytics/tracked-events-catalog";
 import type { AnalyticsEventSite } from "@/lib/analytics/request-site";
+import { scrubSensitiveUrlParams } from "@/lib/analytics/scrub-sensitive-url";
+
+export { scrubSensitiveUrlParams } from "@/lib/analytics/scrub-sensitive-url";
 
 export const FIRST_PARTY_EVENT_MAX_BYTES = 16 * 1024;
 export const FIRST_PARTY_METADATA_MAX_BYTES = 8 * 1024;
@@ -51,14 +54,16 @@ const STRIPPED_TOP_LEVEL = new Set(["user_id", "host", "site"]);
 /**
  * Metadata keys that must never be stored (PII / contact / free-text identity).
  * Values are stripped; we do not expand or accept them.
+ * Full postcodes (`postal_digits` / `postal_code` / `postcode`) are blocked —
+ * use `postal_prefix` (first 3 digits) instead.
  */
-const BLOCKED_METADATA_KEYS = new Set([
+export const BLOCKED_METADATA_KEYS = new Set([
   "email",
   "e-mail",
   "mail",
   "name",
   "full_name",
-  "fullname",
+  "firstname",
   "lastname",
   "first_name",
   "last_name",
@@ -73,6 +78,7 @@ const BLOCKED_METADATA_KEYS = new Set([
   "line2",
   "city",
   "postal_code",
+  "postal_digits",
   "postcode",
   "zip",
   "date_of_birth",
@@ -160,6 +166,14 @@ function sanitizeMetadataObject(
   return out;
 }
 
+/** Strip blocked PII keys from analytics metadata (client ingest + server inserts). */
+export function scrubAnalyticsMetadata(
+  raw: Record<string, unknown> | null | undefined,
+): Record<string, unknown> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  return sanitizeMetadataObject(raw);
+}
+
 /**
  * Validate + sanitize a client analytics payload.
  * Does not trust or keep client host/site/user_id — caller sets those server-side.
@@ -235,11 +249,17 @@ export function validateFirstPartyEventPayload(
 
   const page_url =
     typeof cleaned.page_url === "string"
-      ? truncate(cleaned.page_url.trim(), FIRST_PARTY_PAGE_URL_MAX) || null
+      ? truncate(
+          scrubSensitiveUrlParams(cleaned.page_url) ?? "",
+          FIRST_PARTY_PAGE_URL_MAX,
+        ) || null
       : null;
   const referrer =
     typeof cleaned.referrer === "string"
-      ? truncate(cleaned.referrer.trim(), FIRST_PARTY_REFERRER_MAX) || null
+      ? truncate(
+          scrubSensitiveUrlParams(cleaned.referrer) ?? "",
+          FIRST_PARTY_REFERRER_MAX,
+        ) || null
       : null;
   const user_agent =
     typeof cleaned.user_agent === "string"

@@ -87,4 +87,41 @@ describe("logUserEventServer", () => {
       event_metadata: { reservation_id: "r2" },
     });
   });
+
+  it("scrubs blocked metadata keys and sensitive URL params before insert", async () => {
+    insertMock.mockResolvedValueOnce({ error: null });
+    const { logUserEventServer } = await import(
+      "@/lib/analytics/log-user-event-server"
+    );
+    await logUserEventServer({
+      userId: "user-3",
+      eventType: "reservation_completed",
+      eventCategory: "checkout",
+      metadata: {
+        reservation_id: "r3",
+        email: "leak@example.com",
+        postal_digits: "11428",
+        postal_prefix: "114",
+      },
+      pageUrl:
+        "https://pactwines.com/reservation-status?email=a@b.se&utm_source=x",
+      referrer: "https://pactwines.com/auth/callback?code=abc&utm_medium=email",
+      sessionId: "session_client_1",
+    });
+
+    expect(insertMock).toHaveBeenCalledTimes(1);
+    const row = insertMock.mock.calls[0]![0] as Record<string, unknown>;
+    expect(row.page_url).toBe(
+      "https://pactwines.com/reservation-status?utm_source=x",
+    );
+    expect(row.referrer).toBe(
+      "https://pactwines.com/auth/callback?utm_medium=email",
+    );
+    expect(row.event_metadata).toEqual({
+      reservation_id: "r3",
+      postal_prefix: "114",
+    });
+    expect(row.event_metadata).not.toHaveProperty("email");
+    expect(row.event_metadata).not.toHaveProperty("postal_digits");
+  });
 });

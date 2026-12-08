@@ -738,10 +738,12 @@ function CheckoutContent({
       metadata: {
         zoneError: err,
         zoneErrorMessage: zoneInfo.zoneErrorMessage ?? null,
-        // Digits only — never store formatted postcode with other personal data.
+        // postal_prefix (first 3 digits) only — never full postcode.
         ...(postalDraft
           ? {
-              postal_digits: postalDraft.postal_digits,
+              ...(postalDraft.postal_prefix
+                ? { postal_prefix: postalDraft.postal_prefix }
+                : {}),
               digits: postalDraft.digits,
               postal_complete: postalDraft.complete,
             }

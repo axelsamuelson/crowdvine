@@ -3,7 +3,7 @@ import type { ZoneDeliveryLines } from "@/lib/checkout/user-zone-delivery-templa
 /**
  * Privacy-safe checkout field snapshot for analytics.
  * Never includes name, email, phone, street, city, or birth date — only booleans
- * and non-PII codes (country/region) plus postal digits when relevant.
+ * and non-PII codes (country/region) plus postal_prefix (first 3 digits) when relevant.
  */
 export type CheckoutFieldFlags = {
   has_full_name: boolean;
@@ -59,18 +59,25 @@ export function postalDigitsOnly(raw: string | null | undefined): string {
 }
 
 export function postalDraftAnalytics(raw: string | null | undefined): {
-  /** Digits only — never store spaced/formatted postcodes with other personal data. */
-  postal_digits: string;
+  /** First 3 digits only when available — never full postcode. */
+  postal_prefix?: string;
   digits: number;
   complete: boolean;
 } | null {
   const digitsOnly = postalDigitsOnly(raw);
   if (!digitsOnly) return null;
-  return {
-    postal_digits: digitsOnly,
+  const out: {
+    postal_prefix?: string;
+    digits: number;
+    complete: boolean;
+  } = {
     digits: digitsOnly.length,
     complete: /^\d{5}$/.test(digitsOnly),
   };
+  if (digitsOnly.length >= 3) {
+    out.postal_prefix = digitsOnly.slice(0, 3);
+  }
+  return out;
 }
 
 /**
@@ -130,24 +137,26 @@ export function formatCheckoutDraftSummary(meta: Record<string, unknown>): strin
     parts.push(`ifyllt: ${filledLabels.join(", ")}`);
   }
 
-  const postalDigits =
-    typeof meta.postal_digits === "string"
-      ? meta.postal_digits.trim()
-      : typeof meta.postal === "string" && /^\d+$/.test(meta.postal.trim())
-        ? meta.postal.trim()
-        : "";
+  // Prefer postal_prefix; if legacy postal_digits appears, show only first 3.
+  const postalPrefixRaw =
+    typeof meta.postal_prefix === "string"
+      ? meta.postal_prefix.trim()
+      : typeof meta.postal_digits === "string"
+        ? meta.postal_digits.trim()
+        : typeof meta.postal === "string" && /^\d+$/.test(meta.postal.trim())
+          ? meta.postal.trim()
+          : "";
+  const postalPrefix = postalPrefixRaw.replace(/\D/g, "").slice(0, 3);
   const postalIncomplete =
-    Boolean(postalDigits) &&
+    Boolean(postalPrefix) &&
     (meta.postal_complete === false || meta.complete === false);
-  if (postalDigits) {
+  if (postalPrefix) {
     const digitCount =
-      typeof meta.digits === "number"
-        ? meta.digits
-        : postalDigits.replace(/\D/g, "").length;
+      typeof meta.digits === "number" ? meta.digits : postalPrefix.length;
     if (postalIncomplete) {
-      parts.push(`postnr ${postalDigits} (${digitCount} siffror, ofullständigt)`);
+      parts.push(`postnr ${postalPrefix} (${digitCount} siffror, ofullständigt)`);
     } else {
-      parts.push(`postnr ${postalDigits}`);
+      parts.push(`postnr ${postalPrefix}`);
     }
   }
 

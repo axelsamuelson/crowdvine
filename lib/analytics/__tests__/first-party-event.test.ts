@@ -81,13 +81,41 @@ describe("validateFirstPartyEventPayload", () => {
       event_metadata: {
         email: "ada@example.com",
         phone: "0701234567",
+        postal_digits: "11428",
+        postal_code: "114 28",
+        postcode: "11428",
         productId: "wine-1",
+        postal_prefix: "114",
         site: "pact",
       },
     });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.event.event_metadata).toEqual({ productId: "wine-1" });
+    expect(result.event.event_metadata).toEqual({
+      productId: "wine-1",
+      postal_prefix: "114",
+    });
+    expect(result.event.event_metadata).not.toHaveProperty("postal_digits");
+    expect(result.event.event_metadata).not.toHaveProperty("email");
+  });
+
+  it("scrubs email and auth tokens from page_url while keeping utm_*", () => {
+    const result = validateFirstPartyEventPayload({
+      ...base,
+      page_url:
+        "https://pactwines.com/signup?email=a%40b.se&utm_source=x&token=secret",
+      referrer:
+        "https://pactwines.com/auth/auth-code-error?email=a@b.se&utm_campaign=y",
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.event.page_url).toBe(
+      "https://pactwines.com/signup?utm_source=x",
+    );
+    expect(result.event.page_url).not.toMatch(/email|token|a@b/i);
+    expect(result.event.referrer).toBe(
+      "https://pactwines.com/auth/auth-code-error?utm_campaign=y",
+    );
   });
 
   it("rejects missing session_id", () => {

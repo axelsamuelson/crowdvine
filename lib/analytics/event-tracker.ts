@@ -1,5 +1,6 @@
 import { emitOnce } from "@/lib/analytics/emit-once";
 import { isInternalDevice } from "@/lib/analytics/internal-device";
+import { scrubSensitiveUrlParams } from "@/lib/analytics/scrub-sensitive-url";
 import {
   ensureVisitorIdentity,
   readFirstTouchForMetadata,
@@ -258,8 +259,11 @@ export class AnalyticsTracker {
       event_type: eventType,
       event_category: eventCategory,
       event_metadata: safeMetadata,
-      page_url: pageUrl || window.location.href,
-      referrer: safeReferrer || null,
+      // Defense in depth — /api/e also scrubs; strip email/token query params here too.
+      page_url:
+        scrubSensitiveUrlParams(pageUrl || window.location.href) ||
+        window.location.pathname,
+      referrer: scrubSensitiveUrlParams(safeReferrer) || null,
       user_agent: navigator.userAgent,
     };
 
