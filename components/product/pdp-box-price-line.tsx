@@ -36,7 +36,8 @@ export function PdpBoxPriceLine({
     <p
       className={cn(
         // Whole line stays on one row at the ~510px two-column breakpoint.
-        "whitespace-nowrap text-sm text-muted-foreground tabular-nums",
+        // mt-1 separates it from the price line above (not a breakdown row).
+        "mt-1 whitespace-nowrap text-sm text-muted-foreground tabular-nums",
         className,
       )}
       data-testid="pdp-box-price-line"

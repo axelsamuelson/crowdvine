@@ -11,6 +11,9 @@ const CANONICAL_REMOVED_ATTR = "data-fpack-canonical-removed";
  * Force-static /vin and /wine cannot read ?fpack in generateMetadata.
  * When fpack is present: inject robots noindex,follow and strip canonical
  * so the filtered URL is not treated as the clean shop page (Margaux).
+ *
+ * Renders nothing into the React tree (avoids Next “meta outside head” issues).
+ * Middleware also sets X-Robots-Tag for crawlers that skip JS.
  */
 export function FpackSeoEffects() {
   const searchParams = useSearchParams();
@@ -21,12 +24,6 @@ export function FpackSeoEffects() {
       document
         .querySelectorAll(`meta[${ROBOTS_META_ATTR}]`)
         .forEach((el) => el.remove());
-      document
-        .querySelectorAll(`link[rel="canonical"][${CANONICAL_REMOVED_ATTR}]`)
-        .forEach((el) => {
-          el.removeAttribute(CANONICAL_REMOVED_ATTR);
-          // Cannot restore prior href reliably; leaving stripped is only for fpack.
-        });
       return;
     }
 
@@ -47,14 +44,5 @@ export function FpackSeoEffects() {
     });
   }, [fpack]);
 
-  if (!fpack) return null;
-
-  // SSR/hydration-friendly hint for crawlers that execute little JS.
-  return (
-    <meta
-      name="robots"
-      content="noindex, follow"
-      data-fpack-robots="1"
-    />
-  );
+  return null;
 }
