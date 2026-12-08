@@ -41,7 +41,6 @@ export function FaqAccordion({ questions, locale }: FaqAccordionProps) {
         return [...prev, questionId];
       });
       const anchor = faqAnchorForQuestion(questionId, locale);
-      // Defer scroll until the panel is open / laid out.
       window.requestAnimationFrame(() => {
         document.getElementById(anchor)?.scrollIntoView({
           behavior: "smooth",
@@ -95,25 +94,32 @@ export function FaqAccordion({ questions, locale }: FaqAccordionProps) {
               <AccordionPrimitive.Trigger
                 className={cn(
                   "flex min-h-12 w-full items-center justify-between gap-4 py-3 text-left text-base font-medium text-foreground transition-colors hover:text-foreground/80",
+                  "outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground",
                   "[&[data-state=open]>svg]:rotate-90",
                 )}
                 data-testid={`faq-trigger-${item.id}`}
               >
                 <span>{item.question}</span>
                 <ChevronRight
-                  className="h-4 w-4 shrink-0 text-foreground transition-transform duration-200"
+                  className="h-4 w-4 shrink-0 text-foreground transition-transform duration-200 motion-reduce:transition-none"
                   aria-hidden
                 />
               </AccordionPrimitive.Trigger>
             </AccordionPrimitive.Header>
             <AccordionPrimitive.Content
-              // Keep answers in the DOM (SSR + closed) for SEO / FAQPage parity.
-              // Hide closed panels with CSS — no height keyframes (those clipped).
+              // SSR: forceMount keeps answer HTML in the document when closed.
+              // Animate via grid 0fr→1fr (~200ms); overflow on the inner wrapper
+              // so long answers are not clipped after open.
               forceMount
-              className="data-[state=closed]:hidden"
+              className={cn(
+                "grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none",
+                "data-[state=closed]:grid-rows-[0fr] data-[state=open]:grid-rows-[1fr]",
+              )}
               data-testid={`faq-content-${item.id}`}
             >
-              <FaqAnswerBody question={item} />
+              <div className="min-h-0 overflow-hidden">
+                <FaqAnswerBody question={item} />
+              </div>
             </AccordionPrimitive.Content>
           </AccordionPrimitive.Item>
         );

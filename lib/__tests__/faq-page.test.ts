@@ -5,7 +5,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { FaqAnswerBody } from "@/components/faq/faq-answers-markup";
-import { FaqBackToCheckout } from "@/components/faq/faq-back-to-checkout";
 import {
   buildStandaloneFaqPageJsonLd,
   FAQ_FROM_GUIDE_LINK_LABEL,
@@ -203,26 +202,35 @@ describe("FAQ page content", () => {
     expect(shouldShowFaqBackToCheckout(["checkout"])).toBe(true);
     expect(shouldShowFaqBackToCheckout(undefined)).toBe(false);
     expect(shouldShowFaqBackToCheckout("guide")).toBe(false);
+    expect(faqBackToCheckoutLabel("sv")).toBe("← Tillbaka till kassan");
+    expect(faqBackToCheckoutLabel("en")).toBe("← Back to checkout");
 
-    const svBack = renderToStaticMarkup(
-      createElement(FaqBackToCheckout, { locale: "sv" }),
+    // Client gate: useSearchParams + shouldShowFaqBackToCheckout (no page searchParams,
+    // so /faq stays statically renderable for Vercel SSG).
+    const backSrc = readFileSync(
+      join(process.cwd(), "components/faq/faq-back-to-checkout.tsx"),
+      "utf8",
     );
-    const enBack = renderToStaticMarkup(
-      createElement(FaqBackToCheckout, { locale: "en" }),
-    );
-    expect(svBack).toContain('data-testid="faq-back-to-checkout"');
-    expect(svBack).toContain('href="/checkout"');
-    expect(svBack).toContain(faqBackToCheckoutLabel("sv"));
-    expect(enBack).toContain(faqBackToCheckoutLabel("en"));
+    expect(backSrc).toMatch(/useSearchParams/);
+    expect(backSrc).toMatch(/shouldShowFaqBackToCheckout/);
+    expect(backSrc).toContain('data-testid="faq-back-to-checkout"');
+    expect(backSrc).toContain('href="/checkout"');
 
-    // Page wiring: back link is gated by showBackToCheckout (from=checkout).
     const pageSrc = readFileSync(
       join(process.cwd(), "components/faq/faq-page-view.tsx"),
       "utf8",
     );
-    expect(pageSrc).toMatch(
-      /showBackToCheckout\s*\?\s*<FaqBackToCheckout/,
+    expect(pageSrc).toMatch(/<FaqBackToCheckout/);
+    const vanligaSrc = readFileSync(
+      join(process.cwd(), "app/vanliga-fragor/page.tsx"),
+      "utf8",
     );
+    const faqSrc = readFileSync(
+      join(process.cwd(), "app/faq/page.tsx"),
+      "utf8",
+    );
+    expect(vanligaSrc).not.toMatch(/searchParams/);
+    expect(faqSrc).not.toMatch(/searchParams/);
   });
 
   it("SSR-renders all seven answer bodies with guide + mailto links in the HTML", () => {
@@ -231,7 +239,10 @@ describe("FAQ page content", () => {
       "utf8",
     );
     expect(accordionSrc).toMatch(/forceMount/);
-    expect(accordionSrc).toMatch(/data-\[state=closed\]:hidden/);
+    expect(accordionSrc).toMatch(/grid-rows-\[0fr\]/);
+    expect(accordionSrc).toMatch(/grid-rows-\[1fr\]/);
+    expect(accordionSrc).toMatch(/motion-reduce:transition-none/);
+    expect(accordionSrc).toMatch(/focus-visible:outline-foreground/);
 
     for (const locale of ["sv", "en"] as const) {
       const content = faqPageContentForLocale(locale);

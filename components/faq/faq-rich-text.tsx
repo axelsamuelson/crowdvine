@@ -6,11 +6,18 @@ const RICH_TEXT =
 
 const LINK_CLASS = "underline underline-offset-4 hover:text-foreground";
 
+type FaqRichTextOptions = {
+  /** Link labels that must stay on one line (Inès: EN “terms of purchase”). */
+  nowrapLabels?: string[];
+};
+
 /** Markdown bold, italics, and links for FAQ intro/answers (no guide-shell import). */
 export function renderFaqRichText(
   text: string,
   keyPrefix: string,
+  options?: FaqRichTextOptions,
 ): ReactNode[] {
+  const nowrap = new Set(options?.nowrapLabels ?? []);
   const nodes: ReactNode[] = [];
   const re = new RegExp(RICH_TEXT.source, "g");
   let last = 0;
@@ -37,12 +44,15 @@ export function renderFaqRichText(
     } else if (label && markdownHref) {
       const mailto = /^mailto:/i.test(markdownHref);
       const external = /^https?:\/\//.test(markdownHref);
+      const linkClass = nowrap.has(label)
+        ? `${LINK_CLASS} whitespace-nowrap`
+        : LINK_CLASS;
       if (mailto) {
         nodes.push(
           <a
             key={`${keyPrefix}-a-${match.index}`}
             href={markdownHref}
-            className={LINK_CLASS}
+            className={linkClass}
           >
             {label}
           </a>,
@@ -54,7 +64,7 @@ export function renderFaqRichText(
             href={markdownHref}
             target="_blank"
             rel="nofollow noopener noreferrer"
-            className={LINK_CLASS}
+            className={linkClass}
           >
             {label}
           </a>,
@@ -64,7 +74,7 @@ export function renderFaqRichText(
           <Link
             key={`${keyPrefix}-a-${match.index}`}
             href={markdownHref}
-            className={LINK_CLASS}
+            className={linkClass}
           >
             {label}
           </Link>,

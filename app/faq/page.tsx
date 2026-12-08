@@ -4,7 +4,6 @@ import { FaqPageView } from "@/components/faq/faq-page-view";
 import {
   faqPageContentForLocale,
   faqPageUrls,
-  shouldShowFaqBackToCheckout,
 } from "@/lib/i18n/faq-page-content";
 import { PACT_PUBLIC_ORIGIN } from "@/lib/i18n/localized-routes";
 import {
@@ -40,17 +39,6 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function FaqPage({
-  searchParams,
-}: {
-  searchParams?: Promise<{ from?: string | string[] }>;
-}) {
-  const params = (await searchParams) ?? {};
-  return (
-    <FaqPageView
-      content={content}
-      locale="en"
-      showBackToCheckout={shouldShowFaqBackToCheckout(params.from)}
-    />
-  );
+export default function FaqPage() {
+  return <FaqPageView content={content} locale="en" />;
 }
