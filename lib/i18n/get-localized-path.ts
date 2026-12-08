@@ -1,4 +1,5 @@
 import { switchAboutPath } from "@/lib/i18n/about-page-content";
+import { switchFaqPath } from "@/lib/i18n/faq-page-content";
 import type { AppLocale } from "@/lib/i18n/locale";
 import { switchProducersDirectoryPath } from "@/lib/i18n/producers-directory";
 import {
@@ -50,6 +51,9 @@ export function getLocalizedPath(
 
   const about = switchAboutPath(pathname, newLocale);
   if (about) return about;
+
+  const faq = switchFaqPath(pathname, newLocale);
+  if (faq) return faq;
 
   const producersDirectory = switchProducersDirectoryPath(pathname, newLocale);
   if (producersDirectory) return producersDirectory;

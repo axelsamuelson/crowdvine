@@ -22,6 +22,8 @@ const PUBLIC_PATH_PREFIXES = [
   "/regions",
   "/about",
   "/om-oss",
+  "/vanliga-fragor",
+  "/faq",
   // Kept so 301s in next.config reach guests before auth gates
   "/languedoc",
   "/guider",

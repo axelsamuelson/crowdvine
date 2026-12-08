@@ -89,6 +89,9 @@ export type EventType =
   | "pdp_delivery_info_click"
   | "pdp_price_click"
   | "why_modal_opened"
+  | "faq_page_viewed"
+  | "faq_question_opened"
+  | "faq_link_clicked"
   // Welcome modal (post-login)
   | "welcome_shown"
   | "welcome_step_viewed"

@@ -3,6 +3,7 @@
 import { SidebarLinks } from "./sidebar/product-sidebar-links";
 import { FooterLogoSvg } from "./footer-logo-svg";
 import Link from "next/link";
+import { FaqTrackedLink } from "@/components/faq/faq-tracked-link";
 import { SYSTEMBOLAGET_BEST_UPLINK } from "@/lib/guides/systembolaget-list-links";
 import { useTranslations } from "@/lib/hooks/use-translations";
 import { useLocalizedPaths } from "@/lib/hooks/use-localized-paths";
@@ -82,6 +83,13 @@ export function Footer({ initialLogos }: { initialLogos?: SiteLogos }) {
                         >
                           {t("common.about")}
                         </Link>
+                        <FaqTrackedLink
+                          locale={context.locale}
+                          surface="footer"
+                          className="text-sm text-background/70 hover:text-background transition-colors hover:underline"
+                        >
+                          {t("common.faq")}
+                        </FaqTrackedLink>
                         <Link
                           href="/profile"
                           className="text-sm text-background/70 hover:text-background transition-colors hover:underline"

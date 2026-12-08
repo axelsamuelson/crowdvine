@@ -1,4 +1,5 @@
 import { aboutPathForLocale } from "@/lib/i18n/about-page-content";
+import { faqPathForLocale } from "@/lib/i18n/faq-page-content";
 import type { AppLocale } from "@/lib/i18n/locale";
 import { producersDirectoryPathForLocale } from "@/lib/i18n/producers-directory";
 import {
@@ -20,6 +21,7 @@ export type LocalizedPaths = {
   locale: AppLocale;
   home: "/" | "/en";
   about: string;
+  faq: string;
   producers: string;
   guides: string;
   shop: string;
@@ -99,6 +101,7 @@ export function localizedPathsForLocale(locale: AppLocale): LocalizedPaths {
     locale,
     home: homePathForLocale(locale),
     about: aboutPathForLocale(locale),
+    faq: faqPathForLocale(locale),
     producers: producersDirectoryPathForLocale(locale),
     guides: guidePath("hub", locale),
     shop,

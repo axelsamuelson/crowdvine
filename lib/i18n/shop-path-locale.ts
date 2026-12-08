@@ -22,6 +22,8 @@ export function localeFromShopPath(pathname: string): AppLocale | null {
   if (pathname === "/regions" || pathname.startsWith("/regions/")) return "en";
   if (pathname === "/om-oss") return "sv";
   if (pathname === "/about") return "en";
+  if (pathname === "/vanliga-fragor") return "sv";
+  if (pathname === "/faq") return "en";
   if (
     pathname === "/villkor" ||
     pathname === "/integritetspolicy" ||

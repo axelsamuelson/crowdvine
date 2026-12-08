@@ -21,6 +21,8 @@ describe("localeFromShopPath", () => {
   it("maps about and legal language pairs", () => {
     expect(localeFromShopPath("/om-oss")).toBe("sv");
     expect(localeFromShopPath("/about")).toBe("en");
+    expect(localeFromShopPath("/vanliga-fragor")).toBe("sv");
+    expect(localeFromShopPath("/faq")).toBe("en");
     expect(localeFromShopPath("/villkor")).toBe("sv");
     expect(localeFromShopPath("/terms")).toBe("en");
     expect(localeFromShopPath("/integritetspolicy")).toBe("sv");

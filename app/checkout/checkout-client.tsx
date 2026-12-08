@@ -17,7 +17,7 @@ import { PRICE_VERSION } from "@/lib/analytics/price-version";
 import { pricesFromCheckoutCart } from "@/lib/analytics/cart-event-prices";
 import { LEGAL_VERSIONS } from "@/lib/legal/versions";
 import Link from "next/link";
-import { homeDeliveryGuidePath } from "@/lib/guides/home-delivery-guide";
+import { FaqTrackedLink } from "@/components/faq/faq-tracked-link";
 import type { Cart, CartItem } from "@/lib/shopify/types";
 import {
   DIRECT_BOX_DEFAULT_SHIPPING_PER_BOX_ORE,
@@ -5805,14 +5805,13 @@ function CheckoutContent({
                           <p className="text-sm font-medium text-foreground">
                             {t("checkout.deliveryOptions")}
                           </p>
-                          {postalFulfillment.sharedPalletAvailable ? (
-                            <Link
-                              href={homeDeliveryGuidePath(shopping.locale)}
-                              className="text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
-                            >
-                              {t("checkout.homeDeliveryGuideLink")}
-                            </Link>
-                          ) : null}
+                          <FaqTrackedLink
+                            locale={shopping.locale}
+                            surface="checkout"
+                            className="text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
+                          >
+                            {t("checkout.faqLink")}
+                          </FaqTrackedLink>
                         </div>
                         <div
                           className="flex items-start justify-between py-3"
