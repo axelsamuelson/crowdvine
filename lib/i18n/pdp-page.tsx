@@ -212,6 +212,8 @@ export async function renderProductPdpPage(options: {
     price: product.priceRange.minVariantPrice.amount,
     sellerName: config.name,
     wineEnrichment: product.wineEnrichment,
+    producerName: product.producerName,
+    wineHandle: product.handle,
     includeB2cReturnPolicy,
   });
 

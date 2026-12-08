@@ -18,6 +18,10 @@ type ProducerJsonLdInput = {
   pageUrl: string;
   website_url?: string | null;
   instagram_handle?: string | null;
+  certification?: string | null;
+  certification_verified_url?: string | null;
+  /** Only emit hasCertification when true (organic_certified producers). */
+  includeHasCertification?: boolean;
 };
 
 type ProducerWineJsonLdInput = {
@@ -55,6 +59,23 @@ export function buildProducerWineryJsonLd(
     instagramProfileUrl(producer.instagram_handle),
   ].filter((url): url is string => Boolean(url));
 
+  const certUrl = producer.certification_verified_url?.trim();
+  const hasCertification =
+    producer.includeHasCertification === true &&
+    producer.certification?.trim() === "organic_certified" &&
+    certUrl &&
+    /^https?:\/\//i.test(certUrl)
+      ? {
+          "@type": "Certification",
+          name: "Organic",
+          url: certUrl,
+          issuedBy: {
+            "@type": "Organization",
+            name: "Ecocert",
+          },
+        }
+      : null;
+
   return {
     "@context": "https://schema.org",
     // Winery is an Organization; Brand covers the producer as a commercial brand.
@@ -69,6 +90,7 @@ export function buildProducerWineryJsonLd(
     address,
     knowsAbout,
     ...(sameAs.length > 0 && { sameAs }),
+    ...(hasCertification ? { hasCertification } : {}),
     ...(wines.length > 0 && {
       makesOffer: wines.slice(0, 12).map((wine) => ({
         "@type": "Offer",

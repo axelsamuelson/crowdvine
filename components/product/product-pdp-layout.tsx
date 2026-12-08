@@ -248,6 +248,11 @@ export function ProductPdpLayout({
                         product.wineEnrichment,
                         undefined,
                         shownProducerName,
+                        {
+                          wineHandle: product.handle,
+                          producerSlug,
+                          producerName: shownProducerName,
+                        },
                       ) ||
                       (product.wineEnrichment?.taste_tags?.length ?? 0) > 0
                     ) ? (
@@ -255,6 +260,7 @@ export function ProductPdpLayout({
                         enrichment={product.wineEnrichment}
                         producerName={shownProducerName}
                         producerSlug={producerSlug}
+                        wineHandle={product.handle}
                       />
                     ) : null}
                     {product.wineEnrichment?.style_scale != null &&

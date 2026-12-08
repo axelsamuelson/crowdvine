@@ -37,11 +37,15 @@ describe("buildProducerPublicMetadata", () => {
       producer: {
         id: "p1",
         name: "Château del Ranq",
+        display_name: null,
         region: "Languedoc",
         subregion: null,
         country: "FR",
         founded_year: null,
         certification: null,
+        certification_verified_url: null,
+        certification_in_conversion: false,
+        certification_lapsed: false,
         contact_name: null,
         website_url: null,
         instagram_handle: null,
@@ -62,9 +66,11 @@ describe("buildProducerPublicMetadata", () => {
       "producenter",
     );
 
-    expect(String(meta.title)).toContain("Château del Ranq");
+    expect(String(meta.title)).toBe(
+      "Château del Ranq — naturvinproducent i Languedoc",
+    );
     expect(meta.description).toBe(
-      "Short bio in English. Upptäck Château del Ranqs naturviner, Languedoc.",
+      "Laure och Sébastien gör vin på Château del Ranq i Claret, Pic Saint-Loup, på kalkrika jordar. Vinerna kommer direkt från producenten.",
     );
     expect(meta.alternates?.canonical).toBe(
       "https://pactwines.com/producenter/chateau-del-ranq",
