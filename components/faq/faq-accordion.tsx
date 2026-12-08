@@ -2,12 +2,17 @@
 
 import * as AccordionPrimitive from "@radix-ui/react-accordion";
 import { ChevronRight } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { FaqAnswerBody } from "@/components/faq/faq-answers-markup";
 import { AnalyticsTracker } from "@/lib/analytics/event-tracker";
 import type { AppLocale } from "@/lib/i18n/locale";
-import type { FaqQuestion } from "@/lib/i18n/faq-page-content";
+import {
+  faqAnchorForQuestion,
+  faqQuestionIdFromHash,
+  type FaqQuestion,
+  type FaqQuestionId,
+} from "@/lib/i18n/faq-page-content";
 import { cn } from "@/lib/utils";
 
 type FaqAccordionProps = {
@@ -25,6 +30,36 @@ function trackFaqQuestionOpened(questionId: string, locale: AppLocale) {
 
 export function FaqAccordion({ questions, locale }: FaqAccordionProps) {
   const [openIds, setOpenIds] = useState<string[]>([]);
+
+  const openFromHash = useCallback(
+    (hash: string, { track }: { track: boolean }) => {
+      const questionId = faqQuestionIdFromHash(hash, locale);
+      if (!questionId) return;
+      setOpenIds((prev) => {
+        if (prev.includes(questionId)) return prev;
+        if (track) trackFaqQuestionOpened(questionId, locale);
+        return [...prev, questionId];
+      });
+      const anchor = faqAnchorForQuestion(questionId, locale);
+      // Defer scroll until the panel is open / laid out.
+      window.requestAnimationFrame(() => {
+        document.getElementById(anchor)?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      });
+    },
+    [locale],
+  );
+
+  useEffect(() => {
+    openFromHash(window.location.hash, { track: true });
+    const onHashChange = () => {
+      openFromHash(window.location.hash, { track: true });
+    };
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, [openFromHash]);
 
   const onValueChange = useCallback(
     (next: string[]) => {
@@ -45,39 +80,44 @@ export function FaqAccordion({ questions, locale }: FaqAccordionProps) {
       className="w-full"
       data-testid="faq-accordion"
     >
-      {questions.map((item) => (
-        <AccordionPrimitive.Item
-          key={item.id}
-          value={item.id}
-          className="border-b border-border"
-          data-testid={`faq-item-${item.id}`}
-        >
-          <AccordionPrimitive.Header className="flex">
-            <AccordionPrimitive.Trigger
-              className={cn(
-                "flex min-h-12 w-full items-center justify-between gap-4 py-3 text-left text-base font-medium text-foreground transition-colors hover:text-foreground/80",
-                "[&[data-state=open]>svg]:rotate-90",
-              )}
-              data-testid={`faq-trigger-${item.id}`}
-            >
-              <span>{item.question}</span>
-              <ChevronRight
-                className="h-4 w-4 shrink-0 text-foreground transition-transform duration-200"
-                aria-hidden
-              />
-            </AccordionPrimitive.Trigger>
-          </AccordionPrimitive.Header>
-          <AccordionPrimitive.Content
-            // Keep answers in the DOM (SSR + closed) for SEO / FAQPage parity.
-            // Hide closed panels with CSS — no height keyframes (those clipped).
-            forceMount
-            className="data-[state=closed]:hidden"
-            data-testid={`faq-content-${item.id}`}
+      {questions.map((item) => {
+        const anchor = faqAnchorForQuestion(item.id as FaqQuestionId, locale);
+        return (
+          <AccordionPrimitive.Item
+            key={item.id}
+            value={item.id}
+            id={anchor}
+            className="scroll-mt-24 border-b border-border"
+            data-testid={`faq-item-${item.id}`}
+            data-faq-anchor={anchor}
           >
-            <FaqAnswerBody question={item} />
-          </AccordionPrimitive.Content>
-        </AccordionPrimitive.Item>
-      ))}
+            <AccordionPrimitive.Header className="flex">
+              <AccordionPrimitive.Trigger
+                className={cn(
+                  "flex min-h-12 w-full items-center justify-between gap-4 py-3 text-left text-base font-medium text-foreground transition-colors hover:text-foreground/80",
+                  "[&[data-state=open]>svg]:rotate-90",
+                )}
+                data-testid={`faq-trigger-${item.id}`}
+              >
+                <span>{item.question}</span>
+                <ChevronRight
+                  className="h-4 w-4 shrink-0 text-foreground transition-transform duration-200"
+                  aria-hidden
+                />
+              </AccordionPrimitive.Trigger>
+            </AccordionPrimitive.Header>
+            <AccordionPrimitive.Content
+              // Keep answers in the DOM (SSR + closed) for SEO / FAQPage parity.
+              // Hide closed panels with CSS — no height keyframes (those clipped).
+              forceMount
+              className="data-[state=closed]:hidden"
+              data-testid={`faq-content-${item.id}`}
+            >
+              <FaqAnswerBody question={item} />
+            </AccordionPrimitive.Content>
+          </AccordionPrimitive.Item>
+        );
+      })}
     </AccordionPrimitive.Root>
   );
 }

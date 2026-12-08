@@ -502,7 +502,7 @@ export const TRACKED_USER_EVENTS_CATALOG: TrackedEventCatalogEntry[] = [
     eventType: "faq_link_clicked",
     category: "engagement",
     description:
-      "Outbound link to the FAQ page was clicked. Metadata: surface (pdp|checkout|footer|guide_hemleverans), locale. No PII. No surface=nav (FAQ is not in the main menu).",
+      "Outbound link to the FAQ page was clicked. Metadata: surface (pdp|checkout|footer|guide_hemleverans), locale, optional question_id when deep-linking (e.g. checkout → delivery_options). No PII. No surface=nav (FAQ is not in the main menu).",
     sources: ["client"],
   },
   {

@@ -1,4 +1,5 @@
 import { FaqAccordion } from "@/components/faq/faq-accordion";
+import { FaqBackToCheckout } from "@/components/faq/faq-back-to-checkout";
 import { FaqPageViewTracker } from "@/components/faq/faq-page-view-tracker";
 import { Footer } from "@/components/layout/footer";
 import { renderFaqRichText } from "@/components/faq/faq-rich-text";
@@ -15,9 +16,11 @@ const FAQ_H1_CLASS =
 export function FaqPageView({
   content,
   locale,
+  showBackToCheckout = false,
 }: {
   content: FaqPageContent;
   locale: AppLocale;
+  showBackToCheckout?: boolean;
 }) {
   const jsonLd = buildStandaloneFaqPageJsonLd(content);
 
@@ -33,6 +36,7 @@ export function FaqPageView({
       <FaqPageViewTracker locale={locale} />
       <main className="min-h-screen bg-background">
         <div className="mr-auto max-w-[720px] px-6 pt-top-spacing pb-16">
+          {showBackToCheckout ? <FaqBackToCheckout locale={locale} /> : null}
           <h1 className={FAQ_H1_CLASS}>{content.h1}</h1>
           <p className="mt-4 text-xl leading-relaxed text-muted-foreground">
             {renderFaqRichText(content.intro, "faq-intro")}

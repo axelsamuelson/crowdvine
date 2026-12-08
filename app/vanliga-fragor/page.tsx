@@ -4,6 +4,7 @@ import { FaqPageView } from "@/components/faq/faq-page-view";
 import {
   faqPageContentForLocale,
   faqPageUrls,
+  shouldShowFaqBackToCheckout,
 } from "@/lib/i18n/faq-page-content";
 import { PACT_PUBLIC_ORIGIN } from "@/lib/i18n/localized-routes";
 import {
@@ -39,6 +40,17 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default function VanligaFragorPage() {
-  return <FaqPageView content={content} locale="sv" />;
+export default async function VanligaFragorPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ from?: string | string[] }>;
+}) {
+  const params = (await searchParams) ?? {};
+  return (
+    <FaqPageView
+      content={content}
+      locale="sv"
+      showBackToCheckout={shouldShowFaqBackToCheckout(params.from)}
+    />
+  );
 }

@@ -18,6 +18,7 @@ import { pricesFromCheckoutCart } from "@/lib/analytics/cart-event-prices";
 import { LEGAL_VERSIONS } from "@/lib/legal/versions";
 import Link from "next/link";
 import { FaqTrackedLink } from "@/components/faq/faq-tracked-link";
+import { faqCheckoutDeepLink } from "@/lib/i18n/faq-page-content";
 import type { Cart, CartItem } from "@/lib/shopify/types";
 import {
   DIRECT_BOX_DEFAULT_SHIPPING_PER_BOX_ORE,
@@ -5808,7 +5809,9 @@ function CheckoutContent({
                           <FaqTrackedLink
                             locale={shopping.locale}
                             surface="checkout"
-                            className="text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
+                            questionId="delivery_options"
+                            href={faqCheckoutDeepLink(shopping.locale)}
+                            className="inline-flex min-h-[44px] items-center text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
                           >
                             {t("checkout.faqLink")}
                           </FaqTrackedLink>

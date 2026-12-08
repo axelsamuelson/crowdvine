@@ -5,7 +5,10 @@ import type { ComponentPropsWithoutRef, MouseEvent } from "react";
 
 import { AnalyticsTracker } from "@/lib/analytics/event-tracker";
 import type { AppLocale } from "@/lib/i18n/locale";
-import { faqPathForLocale } from "@/lib/i18n/faq-page-content";
+import {
+  faqPathForLocale,
+  type FaqQuestionId,
+} from "@/lib/i18n/faq-page-content";
 import { cn } from "@/lib/utils";
 
 export type FaqLinkSurface = "pdp" | "checkout" | "footer" | "guide_hemleverans";
@@ -16,6 +19,8 @@ type FaqTrackedLinkProps = Omit<
 > & {
   locale: AppLocale;
   surface: FaqLinkSurface;
+  /** Optional target question when deep-linking into the FAQ accordion. */
+  questionId?: FaqQuestionId;
   href?: string;
   onClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
 };
@@ -23,6 +28,7 @@ type FaqTrackedLinkProps = Omit<
 export function trackFaqLinkClicked(params: {
   surface: FaqLinkSurface;
   locale: AppLocale;
+  questionId?: FaqQuestionId;
 }) {
   void AnalyticsTracker.trackEvent({
     eventType: "faq_link_clicked",
@@ -30,6 +36,7 @@ export function trackFaqLinkClicked(params: {
     metadata: {
       surface: params.surface,
       locale: params.locale,
+      ...(params.questionId ? { question_id: params.questionId } : {}),
     },
   });
 }
@@ -38,6 +45,7 @@ export function trackFaqLinkClicked(params: {
 export function FaqTrackedLink({
   locale,
   surface,
+  questionId,
   href,
   className,
   onClick,
@@ -50,9 +58,10 @@ export function FaqTrackedLink({
     <Link
       href={target}
       data-faq-surface={surface}
+      data-faq-question-id={questionId}
       className={cn(className)}
       onClick={(event) => {
-        trackFaqLinkClicked({ surface, locale });
+        trackFaqLinkClicked({ surface, locale, questionId });
         onClick?.(event);
       }}
       {...rest}

@@ -5,14 +5,21 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { FaqAnswerBody } from "@/components/faq/faq-answers-markup";
+import { FaqBackToCheckout } from "@/components/faq/faq-back-to-checkout";
 import {
   buildStandaloneFaqPageJsonLd,
   FAQ_FROM_GUIDE_LINK_LABEL,
+  FAQ_QUESTION_ANCHORS,
   FAQ_QUESTION_IDS,
+  faqAnchorForQuestion,
   faqAnswerPlainText,
+  faqBackToCheckoutLabel,
+  faqCheckoutDeepLink,
   faqPageContentForLocale,
   faqPageUrls,
   faqPathForLocale,
+  faqQuestionIdFromHash,
+  shouldShowFaqBackToCheckout,
   switchFaqPath,
 } from "@/lib/i18n/faq-page-content";
 import { isPublicAppPath } from "@/lib/auth/public-paths";
@@ -160,6 +167,62 @@ describe("FAQ page content", () => {
       (link) => link.href.sv === "/guider/kopa-naturvin-online",
     );
     expect(buyLink?.label.sv).toBe("Köp naturvin online →");
+  });
+
+  it("maps locale hash anchors to question ids and builds checkout deep-links", () => {
+    expect(faqAnchorForQuestion("delivery_options", "sv")).toBe("leveranssatt");
+    expect(faqAnchorForQuestion("delivery_options", "en")).toBe(
+      "delivery-options",
+    );
+    expect(faqQuestionIdFromHash("#leveranssatt", "sv")).toBe(
+      "delivery_options",
+    );
+    expect(faqQuestionIdFromHash("delivery-options", "en")).toBe(
+      "delivery_options",
+    );
+    expect(faqQuestionIdFromHash("#delivery_options", "en")).toBe(
+      "delivery_options",
+    );
+    expect(faqQuestionIdFromHash("#unknown", "sv")).toBeNull();
+    expect(faqCheckoutDeepLink("sv")).toBe(
+      "/vanliga-fragor?from=checkout#leveranssatt",
+    );
+    expect(faqCheckoutDeepLink("en")).toBe(
+      "/faq?from=checkout#delivery-options",
+    );
+    for (const locale of ["sv", "en"] as const) {
+      for (const id of FAQ_QUESTION_IDS) {
+        const anchor = FAQ_QUESTION_ANCHORS[locale][id];
+        expect(faqQuestionIdFromHash(anchor, locale)).toBe(id);
+      }
+    }
+  });
+
+  it("shows the back-to-checkout link only when from=checkout", () => {
+    expect(shouldShowFaqBackToCheckout("checkout")).toBe(true);
+    expect(shouldShowFaqBackToCheckout(["checkout"])).toBe(true);
+    expect(shouldShowFaqBackToCheckout(undefined)).toBe(false);
+    expect(shouldShowFaqBackToCheckout("guide")).toBe(false);
+
+    const svBack = renderToStaticMarkup(
+      createElement(FaqBackToCheckout, { locale: "sv" }),
+    );
+    const enBack = renderToStaticMarkup(
+      createElement(FaqBackToCheckout, { locale: "en" }),
+    );
+    expect(svBack).toContain('data-testid="faq-back-to-checkout"');
+    expect(svBack).toContain('href="/checkout"');
+    expect(svBack).toContain(faqBackToCheckoutLabel("sv"));
+    expect(enBack).toContain(faqBackToCheckoutLabel("en"));
+
+    // Page wiring: back link is gated by showBackToCheckout (from=checkout).
+    const pageSrc = readFileSync(
+      join(process.cwd(), "components/faq/faq-page-view.tsx"),
+      "utf8",
+    );
+    expect(pageSrc).toMatch(
+      /showBackToCheckout\s*\?\s*<FaqBackToCheckout/,
+    );
   });
 
   it("SSR-renders all seven answer bodies with guide + mailto links in the HTML", () => {

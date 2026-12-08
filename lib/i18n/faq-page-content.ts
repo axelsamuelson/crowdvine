@@ -15,6 +15,77 @@ export const FAQ_QUESTION_IDS = [
 
 export type FaqQuestionId = (typeof FAQ_QUESTION_IDS)[number];
 
+/**
+ * Locale-facing URL hash anchors (stable; used for deep-links from checkout).
+ * Distinct from event metadata `question_id` values above.
+ */
+export const FAQ_QUESTION_ANCHORS: Record<
+  AppLocale,
+  Record<FaqQuestionId, string>
+> = {
+  sv: {
+    how_to_order: "bestalla",
+    six_bottle_rule: "lador",
+    delivery_options: "leveranssatt",
+    what_price_includes: "priset",
+    when_charged: "debitering",
+    where_we_deliver: "leveransomrade",
+    need_account: "konto",
+  },
+  en: {
+    how_to_order: "how-to-order",
+    six_bottle_rule: "six-bottle-boxes",
+    delivery_options: "delivery-options",
+    what_price_includes: "whats-included",
+    when_charged: "when-charged",
+    where_we_deliver: "where-we-deliver",
+    need_account: "need-account",
+  },
+};
+
+export function faqAnchorForQuestion(
+  questionId: FaqQuestionId,
+  locale: AppLocale,
+): string {
+  return FAQ_QUESTION_ANCHORS[locale][questionId];
+}
+
+/** Resolve `#anchor` (with or without leading #) to a question id for the locale. */
+export function faqQuestionIdFromHash(
+  hash: string,
+  locale: AppLocale,
+): FaqQuestionId | null {
+  const raw = hash.replace(/^#/, "").trim().toLowerCase();
+  if (!raw) return null;
+  const anchors = FAQ_QUESTION_ANCHORS[locale];
+  for (const id of FAQ_QUESTION_IDS) {
+    if (anchors[id] === raw) return id;
+  }
+  // Also accept internal question_id for resilient deep-links.
+  if ((FAQ_QUESTION_IDS as readonly string[]).includes(raw)) {
+    return raw as FaqQuestionId;
+  }
+  return null;
+}
+
+/** Checkout → FAQ delivery question (same tab deep-link). */
+export function faqCheckoutDeepLink(locale: AppLocale): string {
+  const path = faqPathForLocale(locale);
+  const anchor = faqAnchorForQuestion("delivery_options", locale);
+  return `${path}?from=checkout#${anchor}`;
+}
+
+export function faqBackToCheckoutLabel(locale: AppLocale): string {
+  return locale === "sv" ? "← Tillbaka till kassan" : "← Back to checkout";
+}
+
+export function shouldShowFaqBackToCheckout(
+  from: string | string[] | undefined,
+): boolean {
+  const value = Array.isArray(from) ? from[0] : from;
+  return value === "checkout";
+}
+
 export type FaqQuestion = {
   id: FaqQuestionId;
   question: string;

@@ -544,7 +544,7 @@
     "warehouseDirectShip": "Warehouse items ship directly; no pallet required.",
     "deliveryOptions": "Delivery options",
     "homeDeliveryGuideLink": "How home delivery works",
-    "faqLink": "Frequently asked questions",
+    "faqLink": "FAQ",
     "homeDeliveryBring": "Home delivery",
     "deliveryBringHint": "{estimate} · Signature and age verification required",
     "shippingFromAmount": "from {amount}",
