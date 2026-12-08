@@ -65,6 +65,7 @@ import {
   type WineEconomicsFields,
 } from "@/lib/reservation-economics-snapshot";
 import { createOrGetOutboundFreightQuote } from "@/lib/outbound-freight-quotes";
+import { maybeLogOutboundShippingQuoteFailed } from "@/lib/analytics/shipping-quote-failed";
 import {
   CHECKOUT_UNSUPPORTED_COUNTRY_USER_MESSAGE,
   US_CHARGE_BLOCKED_REASON,
@@ -1633,22 +1634,26 @@ export async function POST(request: Request) {
     let outboundQuoteResult: Awaited<
       ReturnType<typeof createOrGetOutboundFreightQuote>
     >;
+    let outboundQuoteThrew = false;
+    const outboundPostalRaw =
+      typeof (address as { postalCode?: string }).postalCode === "string"
+        ? (address as { postalCode: string }).postalCode
+        : typeof (address as { zip?: string }).zip === "string"
+          ? (address as { zip: string }).zip
+          : null;
+    const outboundAttemptId = idempotencyKey
+      ? `outbound:${idempotencyKey}`
+      : `outbound-group:${outboundCheckoutGroupId}`;
     try {
       outboundQuoteResult = await createOrGetOutboundFreightQuote({
         checkoutGroupId: outboundCheckoutGroupId,
-        idempotencyKey: idempotencyKey
-          ? `outbound:${idempotencyKey}`
-          : `outbound-group:${outboundCheckoutGroupId}`,
+        idempotencyKey: outboundAttemptId,
         destinationCountry: String(address.countryCode || "SE"),
-        destinationPostalCode:
-          typeof (address as { postalCode?: string }).postalCode === "string"
-            ? (address as { postalCode: string }).postalCode
-            : typeof (address as { zip?: string }).zip === "string"
-              ? (address as { zip: string }).zip
-              : null,
+        destinationPostalCode: outboundPostalRaw,
         bottleCount: checkoutBottleCount,
       });
     } catch (outboundErr) {
+      outboundQuoteThrew = true;
       console.error("[CHECKOUT] Outbound freight quote failed:", outboundErr);
       outboundQuoteResult = {
         quoteId: null,
@@ -1672,6 +1677,31 @@ export async function POST(request: Request) {
         effectiveTotalCents: null,
       };
     }
+
+    // Analytics: Instabee/Budbee outbound not usable — still emit when customer
+    // shipping fallback/configured fee is charged (no UI/price change).
+    const outboundCartValueSek =
+      (parseFloat(String(cart.cost.totalAmount.amount)) || 0) +
+      (Number.isFinite(shippingSek) ? shippingSek : 0);
+    void maybeLogOutboundShippingQuoteFailed({
+      result: outboundQuoteResult,
+      threw: outboundQuoteThrew,
+      fallbackUsed: true,
+      postalRaw: outboundPostalRaw,
+      cartValue: outboundCartValueSek,
+      deliveryType:
+        authorizedFulfillment?.channel === "direct_box"
+          ? "direct_box"
+          : "shared_pallet",
+      attemptId: outboundAttemptId,
+      userId: user.id,
+      sessionId: outboundCheckoutGroupId,
+    }).catch((analyticsErr) => {
+      console.error(
+        "[CHECKOUT] shipping_quote_failed analytics:",
+        analyticsErr,
+      );
+    });
 
     const outboundGroupShares = (() => {
       if (!outboundQuoteResult.economicallyUsable) return null;

@@ -55,6 +55,10 @@ export const SHIPPING_QUOTE_REASON_LABELS_SV: Record<string, string> = {
   quote_error: "Fraktberäkningen misslyckades",
   quote_timeout: "Fraktberäkningen tog för lång tid",
   quote_stale: "Fraktpriset var inaktuellt",
+  incomplete: "Instabee/Budbee-fraktofferten var ofullständig",
+  error: "Instabee/Budbee-fraktsofferten misslyckades",
+  timeout: "Instabee/Budbee-fraktsofferten tog för lång tid",
+  empty: "Instabee/Budbee-fraktsofferten var tom",
   unknown: "Okänt fraktfel",
 };
 
