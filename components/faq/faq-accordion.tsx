@@ -68,7 +68,9 @@ export function FaqAccordion({ questions, locale }: FaqAccordionProps) {
             </AccordionPrimitive.Trigger>
           </AccordionPrimitive.Header>
           <AccordionPrimitive.Content
-            className="overflow-hidden data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down"
+            // No height keyframe animation: overflow+height anims clip long
+            // answers mid-open (and can leave content truncated). Chevron still rotates.
+            className="data-[state=closed]:hidden"
             data-testid={`faq-content-${item.id}`}
           >
             <div className="space-y-4 pb-4 text-[17px] leading-[1.75] text-foreground/80">
