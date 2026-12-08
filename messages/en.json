@@ -372,7 +372,7 @@
       "priceBreakdownSharedBody": "The bottle price shown above. Shipping is SEK 99 per order incl. VAT. Nothing is charged now; your card is charged only when the pallet closes. Delivery within 30 days after closing, normally 2–3 weeks.",
       "priceBreakdownDirectHeading": "Direct delivery",
       "priceBreakdownDirectBody": "With UPS Standard. The bottle price is 5% higher, rounded to whole kronor. Shipping is SEK 149 incl. VAT per box of 6 bottles. Your card is charged when you buy. Delivery is normally 5–10 business days. UPS checks at handover that you are 20 or older.",
-      "priceBreakdownExample": "Example: 6 bottles at SEK 496 come to SEK 3,075 with shared pallet (SEK 99 shipping) and SEK 3,275 with direct delivery (6 × SEK 521 + SEK 149). No other fees are added.",
+      "priceBreakdownExample": "Example: {packBottles} bottles at SEK {bottle} come to SEK {sharedTotal} with shared pallet (SEK {sharedShipping} shipping) and SEK {directTotal} with direct delivery ({packBottles} × SEK {directBottle} + SEK {directShipping}). No other fees are added.",
       "boxOfSixPrice": "Box of 6 bottles: {amount}",
       "faqLink": "Frequently asked questions",
       "palletLoading": "Loading pallet status…",

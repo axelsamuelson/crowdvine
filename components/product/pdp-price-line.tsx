@@ -8,10 +8,12 @@ import { AnalyticsTracker } from "@/lib/analytics/event-tracker";
 import { emitOnce } from "@/lib/analytics/emit-once";
 import { trackPdpPriceClick } from "@/lib/analytics/pdp-click-events";
 import { faqPath } from "@/lib/pdp/faq-path";
+import { priceBreakdownExampleParams } from "@/lib/pdp/price-breakdown-example";
 import { useProductPrice } from "@/lib/hooks/use-product-price";
 import { useTranslations } from "@/lib/hooks/use-translations";
 import { useB2BPriceMode } from "@/lib/hooks/use-b2b-price-mode";
 import { useEffectiveCartSource } from "@/lib/hooks/use-effective-cart-source";
+import { getProductListPriceSek } from "@/lib/price-breakdown";
 import type { AppLocale } from "@/lib/i18n/locale";
 import type { Product } from "@/lib/shopify/types";
 import { cn } from "@/lib/utils";
@@ -78,6 +80,15 @@ export function PdpPriceLine({
     .replace(/[▸▾].*$/, "")
     .trim();
 
+  const bottleSek =
+    breakdown?.listTotalInclVat ??
+    breakdown?.total ??
+    getProductListPriceSek(product);
+  const exampleParams =
+    bottleSek != null
+      ? priceBreakdownExampleParams(bottleSek, locale)
+      : null;
+
   return (
     <VisibleOnceTracker
       onceKey={`pdp_price_line_viewed:${product.id}:${locale}`}
@@ -126,9 +137,11 @@ export function PdpPriceLine({
             <p className="mt-1">{t("product.pdp.priceBreakdownDirectBody")}</p>
           </div>
 
-          <div className="rounded-md bg-neutral-50 p-3 text-sm text-muted-foreground">
-            {t("product.pdp.priceBreakdownExample")}
-          </div>
+          {exampleParams ? (
+            <div className="rounded-md bg-neutral-50 p-3 text-sm text-muted-foreground">
+              {t("product.pdp.priceBreakdownExample", exampleParams)}
+            </div>
+          ) : null}
 
           <p>
             <Link
