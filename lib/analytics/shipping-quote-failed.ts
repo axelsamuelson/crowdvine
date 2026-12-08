@@ -1,29 +1,27 @@
 /**
  * shipping_quote_failed helpers for Instabee/Budbee outbound quotes in checkout.
  *
- * When the carrier quote is INCOMPLETE / empty / errors / times out, checkout may
- * still charge customer shipping from configured rates (fallback). Emit this
- * event so analytics sees the failure even when fallback_used=true.
+ * When the carrier quote is INCOMPLETE / empty / errors, checkout may still
+ * charge customer shipping from configured rates (fallback_used reflects that).
+ * Emit this event so analytics sees the failure even when fallback is used.
  *
  * No PII: postal_prefix is digits-only first 3; never full address.
+ *
+ * Dedup: prefer quote_id when present (one logical quote, including reused rows
+ * from mapExistingQuote). With no quote_id, counts as one event per confirm
+ * attempt. No in-memory Set — it does not survive across Vercel instances.
  */
-import { AnalyticsTracker } from "@/lib/analytics/event-tracker";
-import {
-  emitOnce,
-  getCheckoutSessionId,
-} from "@/lib/analytics/emit-once";
 import { postalPrefixFromRaw } from "@/lib/analytics/checkout-errors";
 import { logUserEventServer } from "@/lib/analytics/log-user-event-server";
 
 /** Default Instabee provider code (matches lib/outbound-freight-quotes). */
 export const SHIPPING_QUOTE_PROVIDER_INSTABEE = "instabee";
 
-/** Saga AC reasons for non-usable Instabee/Budbee quotes. */
-export type ShippingQuoteFailReasonCode =
-  | "incomplete"
-  | "error"
-  | "timeout"
-  | "empty";
+/**
+ * Confirm-path reasons for non-usable Instabee/Budbee outbound quotes.
+ * (`timeout` is not used — confirm does not distinguish timed-out throws.)
+ */
+export type ShippingQuoteFailReasonCode = "incomplete" | "error" | "empty";
 
 export type ShippingQuoteFailedProvider = "instabee" | "budbee" | "unknown";
 
@@ -33,6 +31,12 @@ export type OutboundQuoteFailureInput = {
   effectiveTotalCents: number | null;
   quoteId: string | null;
   catalogue: { providerCode?: string | null } | null;
+  breakdown?: {
+    incompleteReasonCodes?: string[] | null;
+    incompleteReasons?: string[] | null;
+  } | null;
+  /** Persisted quote status when known (e.g. INCOMPLETE). */
+  status?: string | null;
 };
 
 export type ShippingQuoteFailedMetadata = {
@@ -41,17 +45,20 @@ export type ShippingQuoteFailedMetadata = {
   fallback_used: boolean;
   /** First 3 digits of postcode only — never full postal / address. */
   postal_prefix: string | null;
+  /**
+   * Same as reservation_completed.cart_value: expectedFinalSek
+   * (final major SEK after shipping/voucher/points/promo, incl. direct_box markup).
+   */
   cart_value: number;
+  stage: "confirm";
+  checkout_group_id?: string;
+  quote_id?: string;
+  /** e.g. INCOMPLETE */
+  quote_status?: string;
+  /** e.g. RATE_EXPIRED from incompleteReasonCodes */
+  error_code?: string;
   delivery_type?: "shared_pallet" | "direct_box";
 };
-
-export function shippingQuoteFailedAttemptKey(input: {
-  attemptId: string;
-  reason: ShippingQuoteFailReasonCode;
-}): string {
-  const attempt = input.attemptId.trim() || "unknown";
-  return `shipping_quote_failed:${getCheckoutSessionId()}:${attempt}:${input.reason}`;
-}
 
 export function buildShippingQuoteFailedMetadata(input: {
   reason: ShippingQuoteFailReasonCode;
@@ -60,6 +67,10 @@ export function buildShippingQuoteFailedMetadata(input: {
   postalRaw?: string | null;
   cartValue: number;
   deliveryType?: "shared_pallet" | "direct_box";
+  checkoutGroupId?: string | null;
+  quoteId?: string | null;
+  quoteStatus?: string | null;
+  errorCode?: string | null;
 }): ShippingQuoteFailedMetadata {
   const providerRaw = String(input.provider ?? "instabee")
     .trim()
@@ -73,26 +84,51 @@ export function buildShippingQuoteFailedMetadata(input: {
     ? Math.max(0, Math.round(input.cartValue * 100) / 100)
     : 0;
 
+  const quoteStatus = input.quoteStatus?.trim() || undefined;
+  const errorCode = input.errorCode?.trim() || undefined;
+  const quoteId = input.quoteId?.trim() || undefined;
+  const checkoutGroupId = input.checkoutGroupId?.trim() || undefined;
+
   return {
     reason: input.reason,
     provider,
     fallback_used: input.fallbackUsed === true,
     postal_prefix: postalPrefixFromRaw(input.postalRaw),
     cart_value,
+    stage: "confirm",
+    ...(checkoutGroupId ? { checkout_group_id: checkoutGroupId } : {}),
+    ...(quoteId ? { quote_id: quoteId } : {}),
+    ...(quoteStatus ? { quote_status: quoteStatus } : {}),
+    ...(errorCode ? { error_code: errorCode } : {}),
     ...(input.deliveryType ? { delivery_type: input.deliveryType } : {}),
   };
 }
 
+function firstIncompleteErrorCode(
+  result?: OutboundQuoteFailureInput | null,
+): string | null {
+  const codes = result?.breakdown?.incompleteReasonCodes;
+  if (!Array.isArray(codes)) return null;
+  for (const code of codes) {
+    const c = String(code ?? "").trim();
+    if (c) return c;
+  }
+  return null;
+}
+
 /**
  * Map an outbound Instabee quote attempt to a fail reason, or null when usable.
+ *
+ * - incomplete: a quote row exists but is unusable (INCOMPLETE, RATE_EXPIRED,
+ *   catalogue null — including reused quotes from mapExistingQuote).
+ * - empty: no quote at all comes back (null result or quoteId missing).
+ * - error: createOrGetOutboundFreightQuote threw.
  */
 export function classifyOutboundShippingQuoteFailure(input: {
   result?: OutboundQuoteFailureInput | null;
   threw?: boolean;
-  timedOut?: boolean;
   emptyResponse?: boolean;
 }): ShippingQuoteFailReasonCode | null {
-  if (input.timedOut) return "timeout";
   if (input.threw) return "error";
   if (input.emptyResponse) return "empty";
   const result = input.result;
@@ -100,50 +136,15 @@ export function classifyOutboundShippingQuoteFailure(input: {
   if (result.economicallyUsable && result.effectiveTotalCents != null) {
     return null;
   }
-  if (!result.catalogue && result.quoteId == null) return "empty";
-  if (!result.catalogue) return "empty";
-  return "incomplete";
-}
-
-/**
- * Client emit (Strict Mode / re-render safe via emitOnce).
- * attemptId should identify the quote attempt (e.g. checkout session + postal prefix).
- */
-export function trackShippingQuoteFailedAttempt(input: {
-  reason: ShippingQuoteFailReasonCode;
-  provider?: ShippingQuoteFailedProvider | string | null;
-  fallbackUsed: boolean;
-  postalRaw?: string | null;
-  cartValue: number;
-  deliveryType?: "shared_pallet" | "direct_box";
-  attemptId: string;
-}): boolean {
-  const metadata = buildShippingQuoteFailedMetadata(input);
-  return emitOnce(
-    shippingQuoteFailedAttemptKey({
-      attemptId: input.attemptId,
-      reason: metadata.reason,
-    }),
-    () => {
-      void AnalyticsTracker.trackEvent({
-        eventType: "shipping_quote_failed",
-        eventCategory: "checkout",
-        metadata,
-      });
-    },
-  );
+  const quoteId = result.quoteId?.trim() || null;
+  if (quoteId) return "incomplete";
+  return "empty";
 }
 
 /**
  * Server emit after Instabee outbound quote in checkout confirm.
- * Once per attemptId+reason (in-process Set — confirm runs once per payment).
+ * No cross-instance dedupe Set — use quote_id in metadata when present.
  */
-const serverAttemptClaims = new Set<string>();
-
-export function resetShippingQuoteFailedServerDedupeForTests(): void {
-  serverAttemptClaims.clear();
-}
-
 export async function logShippingQuoteFailedServer(input: {
   reason: ShippingQuoteFailReasonCode;
   provider?: ShippingQuoteFailedProvider | string | null;
@@ -151,18 +152,20 @@ export async function logShippingQuoteFailedServer(input: {
   postalRaw?: string | null;
   cartValue: number;
   deliveryType?: "shared_pallet" | "direct_box";
-  attemptId: string;
+  checkoutGroupId?: string | null;
+  quoteId?: string | null;
+  quoteStatus?: string | null;
+  errorCode?: string | null;
   userId?: string | null;
+  visitorId?: string | null;
   sessionId?: string | null;
   pageUrl?: string | null;
 }): Promise<boolean> {
   const metadata = buildShippingQuoteFailedMetadata(input);
-  const key = `server:${input.attemptId.trim() || "unknown"}:${metadata.reason}`;
-  if (serverAttemptClaims.has(key)) return false;
-  serverAttemptClaims.add(key);
 
   await logUserEventServer({
     userId: input.userId ?? null,
+    visitorId: input.visitorId ?? null,
     sessionId: input.sessionId ?? null,
     eventType: "shipping_quote_failed",
     eventCategory: "checkout",
@@ -179,21 +182,28 @@ export async function logShippingQuoteFailedServer(input: {
 export async function maybeLogOutboundShippingQuoteFailed(input: {
   result?: OutboundQuoteFailureInput | null;
   threw?: boolean;
-  timedOut?: boolean;
   emptyResponse?: boolean;
-  /** Customer still charged via configured/fallback shipping. */
+  /** True when checkout continues with configured/fallback customer shipping. */
   fallbackUsed: boolean;
   postalRaw?: string | null;
   cartValue: number;
   deliveryType?: "shared_pallet" | "direct_box";
-  attemptId: string;
+  checkoutGroupId?: string | null;
   userId?: string | null;
+  visitorId?: string | null;
   sessionId?: string | null;
 }): Promise<boolean> {
   const reason = classifyOutboundShippingQuoteFailure(input);
   if (!reason) return false;
   const provider =
     input.result?.catalogue?.providerCode ?? SHIPPING_QUOTE_PROVIDER_INSTABEE;
+  const quoteId = input.result?.quoteId?.trim() || null;
+  const errorCode = firstIncompleteErrorCode(input.result);
+  const explicitStatus = input.result?.status?.trim() || null;
+  const quoteStatus =
+    explicitStatus ||
+    (reason === "incomplete" ? "INCOMPLETE" : null);
+
   return logShippingQuoteFailedServer({
     reason,
     provider,
@@ -201,8 +211,12 @@ export async function maybeLogOutboundShippingQuoteFailed(input: {
     postalRaw: input.postalRaw,
     cartValue: input.cartValue,
     deliveryType: input.deliveryType,
-    attemptId: input.attemptId,
+    checkoutGroupId: input.checkoutGroupId,
+    quoteId,
+    quoteStatus,
+    errorCode,
     userId: input.userId,
+    visitorId: input.visitorId,
     sessionId: input.sessionId,
   });
 }

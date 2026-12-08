@@ -1636,11 +1636,13 @@ export async function POST(request: Request) {
     >;
     let outboundQuoteThrew = false;
     const outboundPostalRaw =
-      typeof (address as { postalCode?: string }).postalCode === "string"
-        ? (address as { postalCode: string }).postalCode
-        : typeof (address as { zip?: string }).zip === "string"
-          ? (address as { zip: string }).zip
-          : null;
+      typeof address.postcode === "string" && address.postcode.trim()
+        ? address.postcode
+        : typeof (address as { postalCode?: string }).postalCode === "string"
+          ? (address as { postalCode: string }).postalCode
+          : typeof (address as { zip?: string }).zip === "string"
+            ? (address as { zip: string }).zip
+            : null;
     const outboundAttemptId = idempotencyKey
       ? `outbound:${idempotencyKey}`
       : `outbound-group:${outboundCheckoutGroupId}`;
@@ -1678,24 +1680,25 @@ export async function POST(request: Request) {
       };
     }
 
-    // Analytics: Instabee/Budbee outbound not usable — still emit when customer
-    // shipping fallback/configured fee is charged (no UI/price change).
-    const outboundCartValueSek =
-      (parseFloat(String(cart.cost.totalAmount.amount)) || 0) +
-      (Number.isFinite(shippingSek) ? shippingSek : 0);
+    // Analytics: Instabee/Budbee outbound not usable — emit even when checkout
+    // continues with configured customer shipping (no UI/price change).
+    // cart_value = expectedFinalSek (same as reservation_completed).
+    const outboundFallbackUsed =
+      outboundQuoteThrew || !outboundQuoteResult.economicallyUsable;
     void maybeLogOutboundShippingQuoteFailed({
       result: outboundQuoteResult,
       threw: outboundQuoteThrew,
-      fallbackUsed: true,
+      fallbackUsed: outboundFallbackUsed,
       postalRaw: outboundPostalRaw,
-      cartValue: outboundCartValueSek,
+      cartValue: expectedFinalSek,
       deliveryType:
         authorizedFulfillment?.channel === "direct_box"
           ? "direct_box"
           : "shared_pallet",
-      attemptId: outboundAttemptId,
+      checkoutGroupId: outboundCheckoutGroupId,
       userId: user.id,
-      sessionId: outboundCheckoutGroupId,
+      visitorId: resolvedVisitorId,
+      sessionId: resolvedAnalyticsSessionId,
     }).catch((analyticsErr) => {
       console.error(
         "[CHECKOUT] shipping_quote_failed analytics:",
