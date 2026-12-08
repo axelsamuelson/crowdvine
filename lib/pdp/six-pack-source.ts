@@ -4,7 +4,8 @@
  * Juliette: A only when {källa} names exactly one sender with a unique
  * customer-facing label, and the href shows only that sender’s wines
  * (never a bare region when two wholesalers share it). Mixed-box label
- * matches the cart (never a hidden wholesaler company name).
+ * matches the cart (never a hidden wholesaler company name — including
+ * in URLs, analytics, and the DOM).
  */
 
 import {
@@ -22,16 +23,24 @@ import {
   shopPathForLocale,
 } from "@/lib/i18n/localized-routes";
 import { producerDisplayName } from "@/lib/producer-display-name";
+import { wholesalerPublicPackSlug } from "@/lib/pdp/public-pack-slug";
 
-/** Shop query that filters PLP to one packing source (`producer:…` / `wholesaler:…`). */
+/** Shop query that filters PLP to one packing source via a public slug. */
 export const PDP_PACKING_SOURCE_QUERY = "fpack";
 
 export type SixPackSourceCatalogEntry = {
-  /** resolvePackingSource().id */
+  /** resolvePackingSource().id — internal only, never in URLs. */
   packingSourceId: string;
   kind: PackingSourceKind;
   /** Customer-facing label (producer display name or Blandlåda från …). */
   customerLabel: string;
+  /** wines.region when wholesaler (for public slug). */
+  region?: string | null;
+  /**
+   * Public fpack slug for wholesalers (`blandlada-languedoc`).
+   * Null for producers (they use collection paths).
+   */
+  publicSlug: string | null;
 };
 
 export type ResolvePdpSixPackSourceInput = PackingSourceInput & {
@@ -50,10 +59,15 @@ export type ResolvePdpSixPackSourceInput = PackingSourceInput & {
 export type PdpSixPackSourceLinked = {
   mode: "linked";
   sourceType: PackingSourceKind;
-  /** Customer-facing {källa} text (never wholesaler company name). */
+  /** Customer-facing link text (never wholesaler company name). */
   label: string;
-  /** Shop href filtered to this sender only. */
+  /** Shop href filtered to this sender only (public slug / producer path). */
   href: string;
+  /**
+   * Preposition for the sentence: producers use “från/from”,
+   * mixed boxes use “i/in” (avoid “från Blandlåda från …”).
+   */
+  linkPreposition: "from" | "in";
 };
 
 export type PdpSixPackSourceFallback = {
@@ -61,19 +75,17 @@ export type PdpSixPackSourceFallback = {
   sourceType: PackingSourceKind | null;
   label: null;
   href: null;
+  linkPreposition: null;
 };
 
 export type PdpSixPackSourceResult =
   | PdpSixPackSourceLinked
   | PdpSixPackSourceFallback;
 
-function packingSourceShopHref(
-  packingSourceId: string,
-  locale: AppLocale,
-): string {
+function publicPackShopHref(publicSlug: string, locale: AppLocale): string {
   const base = shopPathForLocale(locale);
   const params = new URLSearchParams({
-    [PDP_PACKING_SOURCE_QUERY]: packingSourceId,
+    [PDP_PACKING_SOURCE_QUERY]: publicSlug,
   });
   return `${base}?${params.toString()}`;
 }
@@ -98,8 +110,8 @@ function countLabelOwners(
  *
  * - Producer: A when producer_id + customer name exist → producer shop collection.
  * - Wholesaler (mixed box): A only when the cart-style Blandlåda label maps to
- *   exactly one packing source in `catalog`; href uses fpack=wholesaler:… so the
- *   PLP shows only that sender (not region-only).
+ *   exactly one packing source in `catalog`; href uses fpack=blandlada-… (never
+ *   the company name).
  * - Otherwise B (static fallback, no link).
  */
 export function resolvePdpSixPackSource(
@@ -128,12 +140,14 @@ export function resolvePdpSixPackSource(
         sourceType: "producer",
         label: null,
         href: null,
+        linkPreposition: null,
       };
     }
     return {
       mode: "linked",
       sourceType: "producer",
       label: shown,
+      linkPreposition: "from",
       // Producer collection path shows only that producer’s wines.
       href: producerShopPathFromName(legal, locale),
     };
@@ -154,6 +168,7 @@ export function resolvePdpSixPackSource(
       sourceType: "wholesaler",
       label: null,
       href: null,
+      linkPreposition: null,
     };
   }
   // Catalog must include this source id under that unique label.
@@ -168,6 +183,25 @@ export function resolvePdpSixPackSource(
       sourceType: "wholesaler",
       label: null,
       href: null,
+      linkPreposition: null,
+    };
+  }
+
+  const publicSlug =
+    self.publicSlug ?? wholesalerPublicPackSlug(input.region);
+  // Refuse if the public slug is shared by another packing source in catalog.
+  const slugOwners = new Set(
+    catalog
+      .filter((row) => row.publicSlug === publicSlug)
+      .map((row) => row.packingSourceId),
+  );
+  if (slugOwners.size !== 1 || !slugOwners.has(source.id)) {
+    return {
+      mode: "fallback",
+      sourceType: "wholesaler",
+      label: null,
+      href: null,
+      linkPreposition: null,
     };
   }
 
@@ -175,7 +209,8 @@ export function resolvePdpSixPackSource(
     mode: "linked",
     sourceType: "wholesaler",
     label,
-    href: packingSourceShopHref(source.id, locale),
+    linkPreposition: "in",
+    href: publicPackShopHref(publicSlug, locale),
   };
 }
 
@@ -198,16 +233,21 @@ export function sixPackSourceCatalogEntryFromWine(
       packingSourceId: source.id,
       kind: "producer",
       customerLabel: label || source.displayName,
+      region: wine.region ?? null,
+      publicSlug: null,
     };
   }
+  const customerLabel = formatPackingSourceCustomerLabel({
+    kind: "wholesaler",
+    regions: wine.region ? [wine.region] : [],
+    locale,
+  });
   return {
     packingSourceId: source.id,
     kind: "wholesaler",
-    customerLabel: formatPackingSourceCustomerLabel({
-      kind: "wholesaler",
-      regions: wine.region ? [wine.region] : [],
-      locale,
-    }),
+    customerLabel,
+    region: wine.region ?? null,
+    publicSlug: wholesalerPublicPackSlug(wine.region),
   };
 }
 

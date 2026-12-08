@@ -285,7 +285,7 @@ export const TRACKED_USER_EVENTS_CATALOG: TrackedEventCatalogEntry[] = [
     eventType: "six_pack_source_clicked",
     category: "engagement",
     description:
-      "PDP six-pack source name link clicked (alternative A). Metadata: surface=pdp_info, source_type (producer|wholesaler), locale. No PII.",
+      "PDP six-pack source name link clicked (alternative A). Metadata: surface=pdp_info, source_type (producer|wholesaler), locale. Never company/wholesaler names or labels. No PII.",
     sources: ["client"],
   },
   {
