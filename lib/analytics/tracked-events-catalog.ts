@@ -282,6 +282,34 @@ export const TRACKED_USER_EVENTS_CATALOG: TrackedEventCatalogEntry[] = [
     sources: ["client"],
   },
   {
+    eventType: "six_pack_source_clicked",
+    category: "engagement",
+    description:
+      "PDP six-pack source name link clicked (alternative A). Metadata: surface=pdp_info, source_type (producer|wholesaler), locale. No PII.",
+    sources: ["client"],
+  },
+  {
+    eventType: "pdp_price_line_viewed",
+    category: "engagement",
+    description:
+      "PDP visible price line entered viewport (once per page view). Metadata: locale. No PII.",
+    sources: ["client"],
+  },
+  {
+    eventType: "pdp_section_opened",
+    category: "engagement",
+    description:
+      "PDP collapsible section opened. Metadata: section (e.g. price_breakdown). No PII.",
+    sources: ["client"],
+  },
+  {
+    eventType: "faq_link_clicked",
+    category: "engagement",
+    description:
+      "Link to FAQ clicked. Metadata: surface (pdp|checkout|footer|guide_hemleverans), locale. No PII.",
+    sources: ["client"],
+  },
+  {
     eventType: "pdp_reco_view",
     category: "navigation",
     description:

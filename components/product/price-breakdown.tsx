@@ -100,6 +100,10 @@ export interface PriceBreakdownProps {
   roundMoney?: "ceil" | "round";
   /** When set, opening the popover fires pdp_price_click (price_info_icon). */
   productId?: string;
+  /** Omit line keys from bar + table (e.g. consumer PDP hides margin / member discount). */
+  omitLines?: BreakdownLineKey[];
+  /** Skip the composition intro paragraph (PDP uses Camille copy above). */
+  hideIntro?: boolean;
 }
 
 /** When margin is 0, give it a small visible share; rest of bar reflects true value proportions */
@@ -154,6 +158,7 @@ function PriceBreakdownContent({
   barSegments,
   tableRows,
   roundMoney = "ceil",
+  hideIntro = false,
 }: Pick<
   PriceBreakdownProps,
   | "totalPrice"
@@ -163,6 +168,7 @@ function PriceBreakdownContent({
   | "listTotalInclVat"
   | "marginPercentage"
   | "roundMoney"
+  | "hideIntro"
 > & {
   barSegments: BarSegment[];
   tableRows: TableRow[];
@@ -203,12 +209,14 @@ function PriceBreakdownContent({
 
   return (
     <div className="space-y-3 min-w-0 overflow-clip">
-      <p className="text-sm text-muted-foreground">
-        {t("product.pdp.priceBreakdownIntro", {
-          shipping: introShipping,
-          memberDiscount: introMemberDiscount,
-        })}
-      </p>
+      {!hideIntro ? (
+        <p className="text-sm text-muted-foreground">
+          {t("product.pdp.priceBreakdownIntro", {
+            shipping: introShipping,
+            memberDiscount: introMemberDiscount,
+          })}
+        </p>
+      ) : null}
 
       <div className="flex items-center gap-4">
         <div className="flex-1 rounded-full h-3 overflow-hidden flex bg-muted/30">
@@ -380,7 +388,11 @@ function buildBreakdownRows(
     },
   ];
 
-  return { barSegments, tableRows };
+  const omit = new Set(props.omitLines ?? []);
+  return {
+    barSegments: barSegments.filter((s) => !omit.has(s.lineKey)),
+    tableRows: tableRows.filter((r) => !omit.has(r.lineKey)),
+  };
 }
 
 export function PriceBreakdown({
@@ -399,6 +411,8 @@ export function PriceBreakdown({
   variant = "popover",
   roundMoney = "ceil",
   productId,
+  omitLines,
+  hideIntro = false,
 }: PriceBreakdownProps) {
   const { t } = useTranslations();
   const [isOpen, setIsOpen] = useState(false);
@@ -443,6 +457,7 @@ export function PriceBreakdown({
       memberDiscountPercent,
       memberDiscountAmount,
       listTotalInclVat,
+      omitLines,
     },
     listBarPct,
     denomPct,
@@ -458,6 +473,7 @@ export function PriceBreakdown({
     barSegments,
     tableRows,
     roundMoney,
+    hideIntro,
   };
 
   if (variant === "inline") {
