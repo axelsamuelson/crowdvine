@@ -21,6 +21,32 @@ export const AUTH_ANALYTICS_COOKIE_MAX_AGE_SEC = 30 * 60;
 
 export type AuthWallReasonCookieValue = "existing_account" | "login_required";
 
+/** Client analytics session ids look like `session_<ms>_<random>` (never server_*). */
+export const CLIENT_ANALYTICS_SESSION_ID_RE = /^session_\d+_[a-z0-9]+$/;
+
+export function normalizeClientAnalyticsSessionId(
+  raw: string | null | undefined,
+): string | null {
+  if (typeof raw !== "string") return null;
+  const sid = raw.trim().slice(0, 128);
+  if (!CLIENT_ANALYTICS_SESSION_ID_RE.test(sid)) return null;
+  return sid;
+}
+
+/**
+ * Prefer the short-lived cookie sid (prior tab / magic-link) over a freshly
+ * minted sessionStorage id in a new tab.
+ */
+export function pickAuthAnalyticsSessionIdForResend(
+  priorFromCookie: string | null | undefined,
+  currentFromStorage: string | null | undefined,
+): string | null {
+  return (
+    normalizeClientAnalyticsSessionId(priorFromCookie) ??
+    normalizeClientAnalyticsSessionId(currentFromStorage)
+  );
+}
+
 function secureAttr(): string {
   return typeof window !== "undefined" && window.location.protocol === "https:"
     ? "; Secure"
@@ -40,26 +66,25 @@ export function setAuthEmailCookie(email: string): void {
 }
 
 /**
- * Persist analytics session + wall_reason so magic-link / PKCE / auth-code-error
- * can pair auth_email_step_completed with shown (works across new tabs).
- * No email or other PII.
+ * Persist analytics session (+ optional wall_reason) so magic-link / PKCE /
+ * auth-code-error can pair auth_email_step_completed with shown (new tabs OK).
+ * No email or other PII. Does not invent wall_reason when unknown.
  */
 export function setAuthAnalyticsCookies(input: {
   analyticsSessionId: string;
-  wallReason: AuthWallReasonCookieValue;
+  wallReason?: AuthWallReasonCookieValue | null;
 }): void {
   if (typeof document === "undefined") return;
-  const sid = input.analyticsSessionId.trim().slice(0, 128);
-  if (!sid || sid.startsWith("server_")) return;
-  if (
-    input.wallReason !== "existing_account" &&
-    input.wallReason !== "login_required"
-  ) {
-    return;
-  }
+  const sid = normalizeClientAnalyticsSessionId(input.analyticsSessionId);
+  if (!sid) return;
   const maxAge = AUTH_ANALYTICS_COOKIE_MAX_AGE_SEC;
   document.cookie = `${AUTH_ANALYTICS_SESSION_COOKIE}=${encodeURIComponent(sid)}; Path=/; Max-Age=${maxAge}; SameSite=Lax${secureAttr()}`;
-  document.cookie = `${AUTH_WALL_REASON_COOKIE}=${encodeURIComponent(input.wallReason)}; Path=/; Max-Age=${maxAge}; SameSite=Lax${secureAttr()}`;
+  if (
+    input.wallReason === "existing_account" ||
+    input.wallReason === "login_required"
+  ) {
+    document.cookie = `${AUTH_WALL_REASON_COOKIE}=${encodeURIComponent(input.wallReason)}; Path=/; Max-Age=${maxAge}; SameSite=Lax${secureAttr()}`;
+  }
 }
 
 export function readAuthCookie(name: string): string | null {
@@ -82,15 +107,21 @@ export function readAuthAnalyticsCookiesClient(): {
   analyticsSessionId: string | null;
   wallReason: AuthWallReasonCookieValue | null;
 } {
-  const sid = readAuthCookie(AUTH_ANALYTICS_SESSION_COOKIE)?.trim() || null;
+  const sid = normalizeClientAnalyticsSessionId(
+    readAuthCookie(AUTH_ANALYTICS_SESSION_COOKIE),
+  );
   const raw = readAuthCookie(AUTH_WALL_REASON_COOKIE)?.trim() || "";
   const wallReason: AuthWallReasonCookieValue | null =
     raw === "existing_account" || raw === "login_required" ? raw : null;
   return {
-    analyticsSessionId:
-      sid && !sid.startsWith("server_") ? sid.slice(0, 128) : null,
+    analyticsSessionId: sid,
     wallReason,
   };
+}
+
+/** Checkout email-step paths may attach pairing cookies; B2B etc. must not. */
+export function isCheckoutNextPath(nextPath: string | null | undefined): boolean {
+  return typeof nextPath === "string" && nextPath.startsWith("/checkout");
 }
 
 export function clearAuthEmailCookie(): void {

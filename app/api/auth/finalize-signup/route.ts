@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import type { AuthEmailWallReason } from "@/lib/analytics/auth-email-step-events";
 import {
   clearAuthAnalyticsCookies,
   finalizeSignupAfterAuth,
   readAuthAnalyticsCookiesFromRequest,
+  resolveFinalizeAnalyticsPairing,
   signupCookiesFromRequest,
   type FinalizeSignupSource,
 } from "@/lib/auth/finalize-signup";
@@ -34,6 +34,7 @@ export async function POST(request: NextRequest) {
     "checkout",
     "checkout_guest",
     "checkout_silent_guest",
+    "b2b_inquiry_otp",
     "dirtywine_open_signup",
   ];
   const source = (allowed.includes(sourceRaw as FinalizeSignupSource)
@@ -41,23 +42,17 @@ export async function POST(request: NextRequest) {
     : "checkout_otp") as FinalizeSignupSource;
 
   const fromCookie = readAuthAnalyticsCookiesFromRequest(request);
-
-  const bodySession =
-    typeof body?.analytics_session_id === "string"
-      ? body.analytics_session_id.trim().slice(0, 128)
-      : null;
-  const analyticsSessionId =
-    bodySession && !bodySession.startsWith("server_")
-      ? bodySession
-      : fromCookie.analyticsSessionId;
-
-  const wallReasonRaw =
-    typeof body?.wall_reason === "string" ? body.wall_reason.trim() : "";
-  const wallReasonFromBody: AuthEmailWallReason | null =
-    wallReasonRaw === "existing_account" || wallReasonRaw === "login_required"
-      ? wallReasonRaw
-      : null;
-  const wallReason = wallReasonFromBody ?? fromCookie.wallReason;
+  const pairing = resolveFinalizeAnalyticsPairing({
+    source,
+    bodySessionId:
+      typeof body?.analytics_session_id === "string"
+        ? body.analytics_session_id
+        : null,
+    bodyWallReason:
+      typeof body?.wall_reason === "string" ? body.wall_reason : null,
+    cookieSessionId: fromCookie.analyticsSessionId,
+    cookieWallReason: fromCookie.wallReason,
+  });
 
   const cookies = signupCookiesFromRequest(request);
   const result = await finalizeSignupAfterAuth({
@@ -68,8 +63,8 @@ export async function POST(request: NextRequest) {
     countryCode: cookies.countryCode,
     cartSessionId: cookies.cartSessionId,
     source,
-    analyticsSessionId,
-    wallReason,
+    analyticsSessionId: pairing.analyticsSessionId,
+    wallReason: pairing.wallReason,
     emitSignupCompleted: body?.emit_signup_completed !== false,
   });
 
@@ -92,6 +87,9 @@ export async function POST(request: NextRequest) {
   }
 
   const response = NextResponse.json({ ok: true });
-  clearAuthAnalyticsCookies(response);
+  // Never clear checkout pairing cookies for B2B / non-checkout finalize.
+  if (pairing.clearCookies) {
+    clearAuthAnalyticsCookies(response);
+  }
   return response;
 }

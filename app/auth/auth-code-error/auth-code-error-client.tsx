@@ -22,6 +22,8 @@ import {
   clearAuthAnalyticsCookiesClient,
   clearAuthEmailCookie,
   clearAuthNextCookieClient,
+  isCheckoutNextPath,
+  pickAuthAnalyticsSessionIdForResend,
   readAuthAnalyticsCookiesClient,
   readAuthCookie,
   setAuthAnalyticsCookies,
@@ -140,12 +142,21 @@ export default function AuthCodeErrorClient() {
         const supabase = await prepareFreshBrowserAuth();
         setAuthNextCookie(next);
         setAuthEmailCookie(trimmed);
-        const prior = readAuthAnalyticsCookiesClient();
-        setAuthAnalyticsCookies({
-          analyticsSessionId:
-            getAnalyticsSessionId() || prior.analyticsSessionId || "",
-          wallReason: prior.wallReason ?? "login_required",
-        });
+        // Checkout only: prefer prior cookie sid so a new tab / auto-resend
+        // does not overwrite with a fresh sessionStorage id. Never invent wall_reason.
+        if (isCheckoutNextPath(next)) {
+          const prior = readAuthAnalyticsCookiesClient();
+          const sid = pickAuthAnalyticsSessionIdForResend(
+            prior.analyticsSessionId,
+            getAnalyticsSessionId(),
+          );
+          if (sid) {
+            setAuthAnalyticsCookies({
+              analyticsSessionId: sid,
+              wallReason: prior.wallReason,
+            });
+          }
+        }
         const origin = window.location.origin;
         const { error: otpErr } = await supabase.auth.signInWithOtp({
           email: trimmed,
@@ -231,22 +242,32 @@ export default function AuthCodeErrorClient() {
         return;
       }
       if (data.user?.id) {
-        const analytics = readAuthAnalyticsCookiesClient();
+        const isCheckout = isCheckoutNextPath(next);
+        const analytics = isCheckout
+          ? readAuthAnalyticsCookiesClient()
+          : { analyticsSessionId: null, wallReason: null };
         await fetch("/api/auth/finalize-signup", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "include",
           body: JSON.stringify({
-            source: "checkout_otp",
+            source: isCheckout ? "checkout_otp" : "magic_link",
             emit_signup_completed: true,
-            analytics_session_id: analytics.analyticsSessionId || undefined,
-            wall_reason: analytics.wallReason || undefined,
+            ...(isCheckout
+              ? {
+                  analytics_session_id:
+                    analytics.analyticsSessionId || undefined,
+                  wall_reason: analytics.wallReason || undefined,
+                }
+              : {}),
           }),
         }).catch(() => {});
+        if (isCheckout) {
+          clearAuthAnalyticsCookiesClient();
+        }
       }
       clearAuthNextCookieClient();
       clearAuthEmailCookie();
-      clearAuthAnalyticsCookiesClient();
       router.replace(next);
       router.refresh();
     } catch (err) {

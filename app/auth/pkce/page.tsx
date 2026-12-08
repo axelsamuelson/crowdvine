@@ -74,7 +74,11 @@ function AuthPkceClient() {
       } = await supabase.auth.getUser();
 
       if (user?.id) {
-        const analytics = readAuthAnalyticsCookiesClient();
+        const isCheckout = next.startsWith("/checkout");
+        // Pairing cookies are checkout-only — B2B must not read/clear them.
+        const analytics = isCheckout
+          ? readAuthAnalyticsCookiesClient()
+          : { analyticsSessionId: null, wallReason: null };
         // Do not trust user_metadata.signup_source for access.
         // Cookie (set at OTP send) pairs completed with shown across new tabs.
         await fetch("/api/auth/finalize-signup", {
@@ -82,19 +86,24 @@ function AuthPkceClient() {
           headers: { "Content-Type": "application/json" },
           credentials: "include",
           body: JSON.stringify({
-            source: next.startsWith("/checkout")
-              ? "checkout_magic_link"
-              : "magic_link",
+            source: isCheckout ? "checkout_magic_link" : "magic_link",
             emit_signup_completed: true,
-            analytics_session_id: analytics.analyticsSessionId || undefined,
-            wall_reason: analytics.wallReason || undefined,
+            ...(isCheckout
+              ? {
+                  analytics_session_id:
+                    analytics.analyticsSessionId || undefined,
+                  wall_reason: analytics.wallReason || undefined,
+                }
+              : {}),
           }),
         }).catch(() => {});
+        if (isCheckout) {
+          clearAuthAnalyticsCookiesClient();
+        }
       }
 
       clearAuthNextCookieClient();
       clearAuthEmailCookie();
-      clearAuthAnalyticsCookiesClient();
       if (cancelled) return;
       setMessage("Inloggad — skickar dig vidare…");
       router.replace(next);

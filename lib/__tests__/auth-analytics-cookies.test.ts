@@ -5,15 +5,20 @@ import {
   AUTH_ANALYTICS_SESSION_COOKIE,
   AUTH_WALL_REASON_COOKIE,
   clearAuthAnalyticsCookiesClient,
+  normalizeClientAnalyticsSessionId,
+  pickAuthAnalyticsSessionIdForResend,
   readAuthAnalyticsCookiesClient,
   setAuthAnalyticsCookies,
 } from "@/lib/auth/auth-flow-cookies";
 import {
   clearAuthAnalyticsCookies,
   readAuthAnalyticsCookiesFromRequest,
+  resolveFinalizeAnalyticsPairing,
 } from "@/lib/auth/finalize-signup";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+
+const VALID_SID = "session_1730000000000_abc12defg";
+const PRIOR_SID = "session_1720000000000_prior9xyz";
+const NEW_TAB_SID = "session_1740000000000_newtab123";
 
 function installDocumentCookieMock() {
   const jar = new Map<string, string>();
@@ -41,6 +46,17 @@ function installDocumentCookieMock() {
   return jar;
 }
 
+describe("normalizeClientAnalyticsSessionId", () => {
+  it("accepts session_<digits>_<alnum> and rejects invalid / server ids", () => {
+    expect(normalizeClientAnalyticsSessionId(VALID_SID)).toBe(VALID_SID);
+    expect(normalizeClientAnalyticsSessionId("server_abc")).toBeNull();
+    expect(normalizeClientAnalyticsSessionId("session_client_123")).toBeNull();
+    expect(normalizeClientAnalyticsSessionId("session_abc_123")).toBeNull();
+    expect(normalizeClientAnalyticsSessionId("")).toBeNull();
+    expect(normalizeClientAnalyticsSessionId(null)).toBeNull();
+  });
+});
+
 describe("auth analytics pairing cookies", () => {
   beforeEach(() => {
     installDocumentCookieMock();
@@ -51,8 +67,6 @@ describe("auth analytics pairing cookies", () => {
   });
 
   it("setAuthAnalyticsCookies writes 30min SameSite=Lax Secure cookies (no email)", () => {
-    const jar = installDocumentCookieMock();
-    // Re-install so we can spy writes — use a capturing setter.
     const writes: string[] = [];
     vi.stubGlobal("document", {
       get cookie() {
@@ -65,7 +79,7 @@ describe("auth analytics pairing cookies", () => {
     vi.stubGlobal("window", { location: { protocol: "https:" } });
 
     setAuthAnalyticsCookies({
-      analyticsSessionId: "session_abc_123",
+      analyticsSessionId: VALID_SID,
       wallReason: "existing_account",
     });
 
@@ -83,16 +97,30 @@ describe("auth analytics pairing cookies", () => {
           !w.includes("@"),
       ),
     ).toBe(true);
-    void jar;
+  });
+
+  it("setAuthAnalyticsCookies can refresh sid without inventing wall_reason", () => {
+    setAuthAnalyticsCookies({
+      analyticsSessionId: PRIOR_SID,
+      wallReason: "existing_account",
+    });
+    setAuthAnalyticsCookies({
+      analyticsSessionId: PRIOR_SID,
+      wallReason: null,
+    });
+    expect(readAuthAnalyticsCookiesClient()).toEqual({
+      analyticsSessionId: PRIOR_SID,
+      wallReason: "existing_account",
+    });
   });
 
   it("client read/clear round-trip", () => {
     setAuthAnalyticsCookies({
-      analyticsSessionId: "session_client_xyz",
+      analyticsSessionId: VALID_SID,
       wallReason: "login_required",
     });
     expect(readAuthAnalyticsCookiesClient()).toEqual({
-      analyticsSessionId: "session_client_xyz",
+      analyticsSessionId: VALID_SID,
       wallReason: "login_required",
     });
     clearAuthAnalyticsCookiesClient();
@@ -102,14 +130,26 @@ describe("auth analytics pairing cookies", () => {
     });
   });
 
-  it("server reads cookies from request (new-tab magic link)", () => {
+  it("rejects invalid cookie session ids as null", () => {
     const req = new NextRequest("https://example.com/auth/callback", {
       headers: {
         cookie: `${AUTH_ANALYTICS_SESSION_COOKIE}=session_from_cookie; ${AUTH_WALL_REASON_COOKIE}=existing_account`,
       },
     });
     expect(readAuthAnalyticsCookiesFromRequest(req)).toEqual({
-      analyticsSessionId: "session_from_cookie",
+      analyticsSessionId: null,
+      wallReason: "existing_account",
+    });
+  });
+
+  it("server reads valid cookies from request (new-tab magic link)", () => {
+    const req = new NextRequest("https://example.com/auth/callback", {
+      headers: {
+        cookie: `${AUTH_ANALYTICS_SESSION_COOKIE}=${VALID_SID}; ${AUTH_WALL_REASON_COOKIE}=existing_account`,
+      },
+    });
+    expect(readAuthAnalyticsCookiesFromRequest(req)).toEqual({
+      analyticsSessionId: VALID_SID,
       wallReason: "existing_account",
     });
   });
@@ -123,46 +163,72 @@ describe("auth analytics pairing cookies", () => {
     expect(wall?.value).toBe("");
     expect(sid?.maxAge === 0 || sid?.maxAge === undefined).toBe(true);
   });
+});
 
-  it("wiring: send-link sets cookies; pkce/callback/auth-code-error/finalize read them", () => {
-    const checkoutAuth = readFileSync(
-      join(process.cwd(), "components/checkout/checkout-email-auth.tsx"),
-      "utf8",
-    );
-    expect(checkoutAuth).toMatch(/setAuthAnalyticsCookies/);
-    expect(checkoutAuth).toMatch(/getAnalyticsSessionId\(\)/);
+describe("Saga3 pairing behaviours", () => {
+  it("1) new tab with prior cookie keeps the prior session id (not a fresh storage id)", () => {
+    expect(
+      pickAuthAnalyticsSessionIdForResend(PRIOR_SID, NEW_TAB_SID),
+    ).toBe(PRIOR_SID);
+    expect(
+      pickAuthAnalyticsSessionIdForResend(null, NEW_TAB_SID),
+    ).toBe(NEW_TAB_SID);
+    expect(
+      pickAuthAnalyticsSessionIdForResend("server_x", "not-a-session"),
+    ).toBeNull();
+  });
 
-    const finalizeRoute = readFileSync(
-      join(process.cwd(), "app/api/auth/finalize-signup/route.ts"),
-      "utf8",
-    );
-    expect(finalizeRoute).toMatch(/readAuthAnalyticsCookiesFromRequest/);
-    expect(finalizeRoute).toMatch(/clearAuthAnalyticsCookies/);
+  it("2) B2B finalize does not read or clear checkout pairing cookies", () => {
+    const b2b = resolveFinalizeAnalyticsPairing({
+      source: "b2b_inquiry_otp",
+      bodySessionId: null,
+      bodyWallReason: null,
+      cookieSessionId: VALID_SID,
+      cookieWallReason: "existing_account",
+    });
+    expect(b2b).toEqual({
+      analyticsSessionId: null,
+      wallReason: null,
+      clearCookies: false,
+    });
 
-    const callback = readFileSync(
-      join(process.cwd(), "app/auth/callback/route.ts"),
-      "utf8",
-    );
-    expect(callback).toMatch(/readAuthAnalyticsCookiesFromRequest/);
-    expect(callback).toMatch(/analyticsSessionId:\s*analytics\.analyticsSessionId/);
-    expect(callback).toMatch(/wallReason:\s*analytics\.wallReason/);
+    const checkout = resolveFinalizeAnalyticsPairing({
+      source: "checkout_otp",
+      bodySessionId: null,
+      bodyWallReason: null,
+      cookieSessionId: VALID_SID,
+      cookieWallReason: "login_required",
+    });
+    expect(checkout).toEqual({
+      analyticsSessionId: VALID_SID,
+      wallReason: "login_required",
+      clearCookies: true,
+    });
+  });
 
-    const pkce = readFileSync(
-      join(process.cwd(), "app/auth/pkce/page.tsx"),
-      "utf8",
-    );
-    expect(pkce).toMatch(/readAuthAnalyticsCookiesClient/);
-    expect(pkce).toMatch(/analytics_session_id/);
-    expect(pkce).toMatch(/wall_reason/);
-    expect(pkce).toMatch(/clearAuthAnalyticsCookiesClient/);
+  it("3) invalid session ids from body or cookie become null", () => {
+    expect(
+      resolveFinalizeAnalyticsPairing({
+        source: "checkout_otp",
+        bodySessionId: "server_deadbeef",
+        cookieSessionId: "session_not_valid",
+        cookieWallReason: "existing_account",
+      }),
+    ).toMatchObject({
+      analyticsSessionId: null,
+      wallReason: "existing_account",
+      clearCookies: true,
+    });
 
-    const codeError = readFileSync(
-      join(process.cwd(), "app/auth/auth-code-error/auth-code-error-client.tsx"),
-      "utf8",
-    );
-    expect(codeError).toMatch(/setAuthAnalyticsCookies/);
-    expect(codeError).toMatch(/readAuthAnalyticsCookiesClient/);
-    expect(codeError).toMatch(/analytics_session_id/);
-    expect(codeError).toMatch(/clearAuthAnalyticsCookiesClient/);
+    expect(
+      resolveFinalizeAnalyticsPairing({
+        source: "checkout_magic_link",
+        bodySessionId: VALID_SID,
+        cookieSessionId: "junk",
+      }),
+    ).toMatchObject({
+      analyticsSessionId: VALID_SID,
+      clearCookies: true,
+    });
   });
 });

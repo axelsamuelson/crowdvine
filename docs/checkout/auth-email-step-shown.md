@@ -29,23 +29,27 @@ No change to customer-visible checkout or auth logic.
 
 Pair **`session_id` + `event_type`** (`auth_email_step_shown` → `auth_email_step_completed`). Do **not** require matching `source`: shown uses `source: checkout`, while completed uses `checkout` / `checkout_otp` / `checkout_magic_link` / `magic_link`.
 
+Client session ids must match `^session_\d+_[a-z0-9]+$` (body and cookie); anything else is treated as null (avoids `server_*` and junk).
+
 ### How the client session id reaches completed (incl. magic link)
 
-On OTP send (`handleSendLink`, next to `setAuthNextCookie`), checkout writes short-lived cookies (30 min, `Path=/`, `SameSite=Lax`, `Secure` on HTTPS, no PII):
+On OTP send (`handleSendLink`, next to `setAuthNextCookie`), **checkout** writes short-lived cookies (30 min, `Path=/`, `SameSite=Lax`, `Secure` on HTTPS, no PII):
 
 - `cv_auth_analytics_sid` — client `analytics_session_id`
-- `cv_auth_wall_reason` — same `wall_reason` as shown
+- `cv_auth_wall_reason` — same `wall_reason` as shown (only when known — never invent)
 
 Those cookies are readable when the magic link opens in a **new tab**. Paths that emit completed:
 
 | Path | How pairing fields are supplied |
 | --- | --- |
 | Same-tab OTP (`CheckoutEmailAuth` / finalize body) | Body `analytics_session_id` + `wall_reason` (cookie as fallback) |
-| `/auth/pkce` | Reads cookie → POST `/api/auth/finalize-signup` body (+ cookie) |
-| `/auth/callback` `token_hash` | Server reads cookie → `finalizeSignupAfterAuth` |
-| `/auth/auth-code-error` OTP | Reads cookie → finalize body (+ cookie) |
+| `/auth/pkce` | Only when `next` starts with `/checkout`: cookie → finalize body; then clear |
+| `/auth/callback` `token_hash` | Only when `next` starts with `/checkout`: server reads cookie → finalize; then clear |
+| `/auth/auth-code-error` OTP | Only when `next` starts with `/checkout`: prefer prior cookie sid on resend (`prior \|\| getAnalyticsSessionId()`), then finalize body (+ cookie); then clear |
 
-`/api/auth/finalize-signup` prefers body, falls back to cookies, then clears the analytics cookies. Avoid `server_*` session ids so `analytics_sessions_clean` keeps the row.
+`/api/auth/finalize-signup` uses cookies **only** for checkout sources (`checkout` / `checkout_otp` / `checkout_magic_link`), prefers validated body over cookie, then clears. Non-checkout sources (e.g. **`b2b_inquiry_otp`** from B2B inquiry account offer) must not read or clear the checkout pairing cookies.
+
+Avoid `server_*` / invalid session ids so `analytics_sessions_clean` keeps the row.
 
 ## Silent guest (not email-step)
 

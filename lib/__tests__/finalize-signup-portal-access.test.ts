@@ -131,19 +131,36 @@ describe("finalizeSignupAfterAuth analytics pairing", () => {
       userId: "user-1",
       email: "taken@example.com",
       source: "checkout_otp",
-      analyticsSessionId: "session_client_123",
+      analyticsSessionId: "session_1730000000000_client123",
       wallReason: "existing_account",
       emitSignupCompleted: true,
     });
     expect(logUserEventServer).toHaveBeenCalledWith(
       expect.objectContaining({
-        sessionId: "session_client_123",
+        sessionId: "session_1730000000000_client123",
         eventType: "auth_email_step_completed",
         eventCategory: "auth",
         metadata: expect.objectContaining({
           source: "checkout_otp",
           wall_reason: "existing_account",
         }),
+      }),
+    );
+  });
+
+  it("rejects invalid analytics_session_id as null", async () => {
+    await finalizeSignupAfterAuth({
+      userId: "user-1",
+      email: "taken@example.com",
+      source: "checkout_otp",
+      analyticsSessionId: "session_client_123",
+      wallReason: "existing_account",
+      emitSignupCompleted: true,
+    });
+    expect(logUserEventServer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sessionId: null,
+        eventType: "auth_email_step_completed",
       }),
     );
   });

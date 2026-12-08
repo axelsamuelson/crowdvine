@@ -11,6 +11,7 @@ import {
 import {
   AUTH_ANALYTICS_SESSION_COOKIE,
   AUTH_WALL_REASON_COOKIE,
+  normalizeClientAnalyticsSessionId,
 } from "@/lib/auth/auth-flow-cookies";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { reconcileSessionCartForUser } from "@/lib/cart/reconcile-on-auth";
@@ -22,7 +23,57 @@ export type FinalizeSignupSource =
   | "checkout"
   | "checkout_guest"
   | "checkout_silent_guest"
+  | "b2b_inquiry_otp"
   | "dirtywine_open_signup";
+
+/** Sources that may read/clear checkout email-step pairing cookies. */
+export function isCheckoutAuthAnalyticsSource(
+  source: FinalizeSignupSource,
+): boolean {
+  return (
+    source === "checkout" ||
+    source === "checkout_otp" ||
+    source === "checkout_magic_link"
+  );
+}
+
+/**
+ * Resolve pairing fields for finalize-signup.
+ * Checkout sources may fall back to cookies; B2B / other sources never do.
+ */
+export function resolveFinalizeAnalyticsPairing(opts: {
+  source: FinalizeSignupSource;
+  bodySessionId?: string | null;
+  bodyWallReason?: string | null;
+  cookieSessionId?: string | null;
+  cookieWallReason?: AuthEmailWallReason | null;
+}): {
+  analyticsSessionId: string | null;
+  wallReason: AuthEmailWallReason | null;
+  clearCookies: boolean;
+} {
+  const useCookies = isCheckoutAuthAnalyticsSource(opts.source);
+  const bodySession = normalizeClientAnalyticsSessionId(opts.bodySessionId);
+  const cookieSession = useCookies
+    ? normalizeClientAnalyticsSessionId(opts.cookieSessionId)
+    : null;
+
+  const wallRaw =
+    typeof opts.bodyWallReason === "string" ? opts.bodyWallReason.trim() : "";
+  const wallFromBody: AuthEmailWallReason | null =
+    wallRaw === "existing_account" || wallRaw === "login_required"
+      ? wallRaw
+      : null;
+  const wallReason = useCookies
+    ? (wallFromBody ?? opts.cookieWallReason ?? null)
+    : wallFromBody;
+
+  return {
+    analyticsSessionId: bodySession ?? cookieSession,
+    wallReason,
+    clearCookies: useCookies,
+  };
+}
 
 /** Silent ensure-session account creation — not an OTP email-step completion. */
 function isSilentGuestSource(source: FinalizeSignupSource): boolean {
@@ -115,12 +166,9 @@ export async function finalizeSignupAfterAuth(opts: {
         ? "auth_silent_guest_account_created"
         : "auth_email_step_completed";
       const source = silentGuest ? "checkout_silent_guest" : opts.source;
-      const analyticsSessionId =
-        typeof opts.analyticsSessionId === "string" &&
-        opts.analyticsSessionId.trim() &&
-        !opts.analyticsSessionId.trim().startsWith("server_")
-          ? opts.analyticsSessionId.trim().slice(0, 128)
-          : null;
+      const analyticsSessionId = normalizeClientAnalyticsSessionId(
+        opts.analyticsSessionId,
+      );
       const wallReason =
         !silentGuest &&
         (opts.wallReason === "existing_account" ||
@@ -194,9 +242,7 @@ export function readAuthAnalyticsCookiesFromRequest(request: NextRequest): {
   } catch {
     // keep raw
   }
-  sid = sid.trim().slice(0, 128);
-  const analyticsSessionId =
-    sid && !sid.startsWith("server_") ? sid : null;
+  const analyticsSessionId = normalizeClientAnalyticsSessionId(sid);
 
   const wallRaw =
     request.cookies.get(AUTH_WALL_REASON_COOKIE)?.value?.trim() || "";
@@ -227,6 +273,7 @@ export function clearAuthAnalyticsCookies(response: NextResponse): void {
   });
 }
 
+/** Clears next/email only — analytics pairing cookies are cleared separately for checkout. */
 export function clearAuthNextCookie(response: NextResponse): void {
   response.cookies.set("cv_auth_next", "", {
     path: "/",
@@ -238,5 +285,4 @@ export function clearAuthNextCookie(response: NextResponse): void {
     maxAge: 0,
     sameSite: "lax",
   });
-  clearAuthAnalyticsCookies(response);
 }

@@ -95,7 +95,11 @@ export async function GET(request: NextRequest) {
 
   if (user?.id) {
     const cookies = signupCookiesFromRequest(request);
-    const analytics = readAuthAnalyticsCookiesFromRequest(request);
+    const isCheckout = next.startsWith("/checkout");
+    // Pairing cookies are checkout-only — B2B magic links must not read/clear them.
+    const analytics = isCheckout
+      ? readAuthAnalyticsCookiesFromRequest(request)
+      : { analyticsSessionId: null, wallReason: null };
     // Do not trust user_metadata.signup_source for access — finalize only
     // fills empty portal_access and never changes role/roles.
     await finalizeSignupAfterAuth({
@@ -105,14 +109,14 @@ export async function GET(request: NextRequest) {
       firstTouchCookie: cookies.firstTouchCookie,
       countryCode: cookies.countryCode,
       cartSessionId: cookies.cartSessionId,
-      source: next.startsWith("/checkout")
-        ? "checkout_magic_link"
-        : "magic_link",
+      source: isCheckout ? "checkout_magic_link" : "magic_link",
       analyticsSessionId: analytics.analyticsSessionId,
       wallReason: analytics.wallReason,
       emitSignupCompleted: true,
     });
-    clearAuthAnalyticsCookies(response);
+    if (isCheckout) {
+      clearAuthAnalyticsCookies(response);
+    }
   }
 
   return response;
