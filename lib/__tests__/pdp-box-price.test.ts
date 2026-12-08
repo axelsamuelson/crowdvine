@@ -1,9 +1,12 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   formatSixBottleBoxAmount,
   sixBottleBoxPriceSek,
   sixBottleBoxPriceSekFromProduct,
 } from "@/lib/pdp/box-price";
+import { translate } from "@/lib/i18n/messages";
 
 describe("sixBottleBoxPriceSek", () => {
   it("multiplies whole-kronor bottle price by 6", () => {
@@ -54,5 +57,21 @@ describe("formatSixBottleBoxAmount", () => {
   it("formats amounts under 1000 without thousands sep", () => {
     expect(formatSixBottleBoxAmount(996, "sv")).toBe("996\u00a0kr");
     expect(formatSixBottleBoxAmount(996, "en")).toBe("SEK\u00a0996");
+  });
+});
+
+describe("PDP box line + fallback B copy", () => {
+  it("keeps the whole box price line on one row (whitespace-nowrap)", () => {
+    const src = readFileSync(
+      resolve(process.cwd(), "components/product/pdp-box-price-line.tsx"),
+      "utf8",
+    );
+    expect(src).toMatch(/whitespace-nowrap/);
+  });
+
+  it("EN fallback B says mix different wines (not freely)", () => {
+    const en = translate("en", "commerce.minSixSameSender");
+    expect(en).toContain("mix different wines in the box");
+    expect(en.toLowerCase()).not.toContain("freely");
   });
 });
