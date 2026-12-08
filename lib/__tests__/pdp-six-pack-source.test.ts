@@ -1,12 +1,23 @@
 import { describe, expect, it } from "vitest";
+import { wholesalerPublicPackSlug } from "@/lib/pdp/public-pack-slug";
 import {
   resolvePdpSixPackSource,
   sixPackSourceCatalogEntryFromWine,
   type SixPackSourceCatalogEntry,
 } from "@/lib/pdp/six-pack-source";
+import { filterProductsByPackingSource } from "@/lib/shop/filter-products-by-packing-source";
+import type { Product } from "@/lib/shopify/types";
+
+describe("wholesalerPublicPackSlug", () => {
+  it("builds blandlada-{region} without company names", () => {
+    expect(wholesalerPublicPackSlug("Languedoc")).toBe("blandlada-languedoc");
+    expect(wholesalerPublicPackSlug(null)).toBe("blandlada-france");
+    expect(wholesalerPublicPackSlug("Loire")).not.toMatch(/clos|gabriel|gamma/i);
+  });
+});
 
 describe("resolvePdpSixPackSource — producer (single sender)", () => {
-  it("links to the producer shop collection with the customer-facing name", () => {
+  it("links to the producer shop collection with från/{from} preposition", () => {
     const result = resolvePdpSixPackSource({
       locale: "sv",
       sourceType: "producer",
@@ -18,6 +29,7 @@ describe("resolvePdpSixPackSource — producer (single sender)", () => {
     if (result.mode !== "linked") return;
     expect(result.sourceType).toBe("producer");
     expect(result.label).toBe("Domaine Nicolas Prigent");
+    expect(result.linkPreposition).toBe("from");
     expect(result.href).toMatch(/^\/vin\//);
     expect(result.href).not.toContain("fpack=");
   });
@@ -34,6 +46,7 @@ describe("resolvePdpSixPackSource — producer (single sender)", () => {
       sourceType: "producer",
       label: null,
       href: null,
+      linkPreposition: null,
     });
   });
 });
@@ -43,19 +56,25 @@ describe("resolvePdpSixPackSource — wholesaler / mixed box", () => {
     packingSourceId: "wholesaler:alpha",
     kind: "wholesaler",
     customerLabel: "Blandlåda från Loire",
+    region: "Loire",
+    publicSlug: "blandlada-loire",
   };
   const loireB: SixPackSourceCatalogEntry = {
     packingSourceId: "wholesaler:beta",
     kind: "wholesaler",
     customerLabel: "Blandlåda från Loire",
+    region: "Loire",
+    publicSlug: "blandlada-loire",
   };
   const languedocOnly: SixPackSourceCatalogEntry = {
     packingSourceId: "wholesaler:gamma wines sa",
     kind: "wholesaler",
     customerLabel: "Blandlåda från Languedoc",
+    region: "Languedoc",
+    publicSlug: "blandlada-languedoc",
   };
 
-  it("uses cart-style Blandlåda label and fpack href when the region label is unique", () => {
+  it("uses cart Blandlåda label, i/in preposition, and public fpack slug (no company name)", () => {
     const result = resolvePdpSixPackSource({
       locale: "sv",
       sourceType: "wholesaler",
@@ -67,7 +86,9 @@ describe("resolvePdpSixPackSource — wholesaler / mixed box", () => {
     if (result.mode !== "linked") return;
     expect(result.label).toBe("Blandlåda från Languedoc");
     expect(result.label).not.toMatch(/Gamma|grossist|wholesaler/i);
-    expect(result.href).toBe("/vin?fpack=wholesaler%3Agamma+wines+sa");
+    expect(result.linkPreposition).toBe("in");
+    expect(result.href).toBe("/vin?fpack=blandlada-languedoc");
+    expect(result.href).not.toMatch(/gamma|wines|sa|clos|gabriel/i);
     expect(result.sourceType).toBe("wholesaler");
   });
 
@@ -84,15 +105,18 @@ describe("resolvePdpSixPackSource — wholesaler / mixed box", () => {
       sourceType: "wholesaler",
       label: null,
       href: null,
+      linkPreposition: null,
     });
   });
 
-  it("EN mixed box uses Mixed box from {region}", () => {
+  it("EN mixed box uses Mixed box from {region} with in-preposition and same public slug", () => {
     const catalog: SixPackSourceCatalogEntry[] = [
       {
         packingSourceId: "wholesaler:gamma wines sa",
         kind: "wholesaler",
         customerLabel: "Mixed box from Languedoc",
+        region: "Languedoc",
+        publicSlug: "blandlada-languedoc",
       },
     ];
     const result = resolvePdpSixPackSource({
@@ -105,7 +129,9 @@ describe("resolvePdpSixPackSource — wholesaler / mixed box", () => {
     expect(result.mode).toBe("linked");
     if (result.mode !== "linked") return;
     expect(result.label).toBe("Mixed box from Languedoc");
-    expect(result.href).toBe("/wine?fpack=wholesaler%3Agamma+wines+sa");
+    expect(result.linkPreposition).toBe("in");
+    expect(result.href).toBe("/wine?fpack=blandlada-languedoc");
+    expect(result.href).not.toMatch(/gamma|wines/i);
   });
 
   it("falls back with empty catalog (cannot prove uniqueness)", () => {
@@ -121,7 +147,7 @@ describe("resolvePdpSixPackSource — wholesaler / mixed box", () => {
 });
 
 describe("sixPackSourceCatalogEntryFromWine", () => {
-  it("builds wholesaler catalog rows with cart labels", () => {
+  it("builds wholesaler catalog rows with cart labels and public slug (no company in slug)", () => {
     const entry = sixPackSourceCatalogEntryFromWine(
       {
         sourceType: "wholesaler",
@@ -132,5 +158,94 @@ describe("sixPackSourceCatalogEntryFromWine", () => {
     );
     expect(entry.packingSourceId).toBe("wholesaler:hidden co");
     expect(entry.customerLabel).toBe("Blandlåda från Loire");
+    expect(entry.publicSlug).toBe("blandlada-loire");
+    expect(entry.publicSlug).not.toMatch(/hidden/i);
+  });
+});
+
+describe("filterProductsByPackingSource (public slug)", () => {
+  function wine(partial: {
+    id: string;
+    sourceType: string;
+    sourceName?: string;
+    producerId?: string;
+    region?: string;
+  }): Product {
+    return {
+      id: partial.id,
+      title: partial.id,
+      handle: partial.id,
+      description: "",
+      descriptionHtml: "",
+      featuredImage: {
+        id: "i",
+        url: "/",
+        altText: "",
+        width: 1,
+        height: 1,
+      },
+      currencyCode: "SEK",
+      priceRange: {
+        minVariantPrice: { amount: "100", currencyCode: "SEK" },
+        maxVariantPrice: { amount: "100", currencyCode: "SEK" },
+      },
+      seo: { title: "", description: "" },
+      options: [],
+      tags: [],
+      variants: [],
+      images: [],
+      availableForSale: true,
+      sourceType: partial.sourceType,
+      sourceName: partial.sourceName ?? null,
+      producerId: partial.producerId,
+      region: partial.region ?? null,
+    } as Product;
+  }
+
+  it("filters to only the unique sender for blandlada-languedoc", () => {
+    const products = [
+      wine({
+        id: "w1",
+        sourceType: "wholesaler",
+        sourceName: "Gamma Wines SA",
+        region: "Languedoc",
+      }),
+      wine({
+        id: "w2",
+        sourceType: "producer",
+        producerId: "p1",
+        region: "Languedoc",
+      }),
+      wine({
+        id: "w3",
+        sourceType: "wholesaler",
+        sourceName: "Other Co",
+        region: "Loire",
+      }),
+    ];
+    const out = filterProductsByPackingSource(products, [
+      "blandlada-languedoc",
+    ]);
+    expect(out.map((p) => p.id)).toEqual(["w1"]);
+  });
+
+  it("returns empty when two wholesalers share the region slug", () => {
+    const products = [
+      wine({
+        id: "a",
+        sourceType: "wholesaler",
+        sourceName: "Alpha",
+        region: "Loire",
+      }),
+      wine({
+        id: "b",
+        sourceType: "wholesaler",
+        sourceName: "Beta",
+        region: "Loire",
+      }),
+    ];
+    expect(filterProductsByPackingSource(products, ["blandlada-loire"])).toEqual(
+      [],
+    );
   });
 });
