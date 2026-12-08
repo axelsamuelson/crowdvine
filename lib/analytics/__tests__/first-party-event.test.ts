@@ -81,6 +81,8 @@ describe("validateFirstPartyEventPayload", () => {
       event_metadata: {
         email: "ada@example.com",
         phone: "0701234567",
+        fullname: "Ada Lovelace",
+        firstname: "Ada",
         postal_digits: "11428",
         postal_code: "114 28",
         postcode: "11428",
@@ -97,6 +99,48 @@ describe("validateFirstPartyEventPayload", () => {
     });
     expect(result.event.event_metadata).not.toHaveProperty("postal_digits");
     expect(result.event.event_metadata).not.toHaveProperty("email");
+    expect(result.event.event_metadata).not.toHaveProperty("fullname");
+    expect(result.event.event_metadata).not.toHaveProperty("firstname");
+  });
+
+  it("drops invalid postal_prefix (must be exactly 3 digits)", () => {
+    const result = validateFirstPartyEventPayload({
+      ...base,
+      event_metadata: {
+        postal_prefix: "11428",
+        productId: "wine-1",
+      },
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.event.event_metadata).toEqual({ productId: "wine-1" });
+  });
+
+  it("scrubs first_touch / nested URL-like metadata fields", () => {
+    const result = validateFirstPartyEventPayload({
+      ...base,
+      event_metadata: {
+        first_touch: {
+          first_landing_page: "/signup?email=a@b.se&utm_source=x",
+          first_referrer:
+            "https://evil.example/?token=sekret#access_token=at",
+          first_utm_source: "x",
+        },
+        landing_url: "/reservation-status?email=a@b.se",
+        landing_path: "/auth/auth-code-error?otp=123456&utm_campaign=y",
+      },
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.event.event_metadata).toEqual({
+      first_touch: {
+        first_landing_page: "/signup?utm_source=x",
+        first_referrer: "https://evil.example/",
+        first_utm_source: "x",
+      },
+      landing_url: "/reservation-status",
+      landing_path: "/auth/auth-code-error?utm_campaign=y",
+    });
   });
 
   it("scrubs email and auth tokens from page_url while keeping utm_*", () => {

@@ -1,7 +1,10 @@
 import type { EventCategory, EventType } from "@/lib/analytics/event-tracker";
 import { TRACKED_USER_EVENTS_CATALOG } from "@/lib/analytics/tracked-events-catalog";
 import type { AnalyticsEventSite } from "@/lib/analytics/request-site";
-import { scrubSensitiveUrlParams } from "@/lib/analytics/scrub-sensitive-url";
+import {
+  scrubSensitiveUrlParams,
+  URL_LIKE_METADATA_KEYS,
+} from "@/lib/analytics/scrub-sensitive-url";
 
 export { scrubSensitiveUrlParams } from "@/lib/analytics/scrub-sensitive-url";
 
@@ -62,6 +65,7 @@ export const BLOCKED_METADATA_KEYS = new Set([
   "e-mail",
   "mail",
   "name",
+  "fullname",
   "full_name",
   "firstname",
   "lastname",
@@ -126,7 +130,17 @@ function truncate(s: string, max: number): string {
   return s.length <= max ? s : s.slice(0, max);
 }
 
+function looksLikeUrlString(value: string): boolean {
+  return (
+    value.includes("?") ||
+    value.includes("#") ||
+    /^https?:\/\//i.test(value) ||
+    (value.startsWith("/") && (value.includes("=") || value.includes("%40")))
+  );
+}
+
 function sanitizeMetadataValue(
+  key: string,
   value: unknown,
   depth: number,
 ): unknown {
@@ -137,10 +151,21 @@ function sanitizeMetadataValue(
     return value;
   }
   if (typeof value === "string") {
+    const keyLower = key.toLowerCase();
+    if (
+      URL_LIKE_METADATA_KEYS.has(keyLower) ||
+      looksLikeUrlString(value)
+    ) {
+      const scrubbed = scrubSensitiveUrlParams(value);
+      if (scrubbed == null) return null;
+      return truncate(scrubbed, 500) || null;
+    }
     return truncate(value, 500);
   }
   if (Array.isArray(value)) {
-    return value.slice(0, 40).map((item) => sanitizeMetadataValue(item, depth + 1));
+    return value
+      .slice(0, 40)
+      .map((item) => sanitizeMetadataValue(key, item, depth + 1));
   }
   if (isPlainObject(value)) {
     return sanitizeMetadataObject(value, depth + 1);
@@ -158,9 +183,22 @@ function sanitizeMetadataObject(
     if (keys >= FIRST_PARTY_METADATA_MAX_KEYS) break;
     const k = key.trim().slice(0, 64);
     if (!k) continue;
-    if (BLOCKED_METADATA_KEYS.has(k.toLowerCase())) continue;
-    // Nested objects may still contain blocked keys.
-    out[k] = sanitizeMetadataValue(value, depth);
+    const keyLower = k.toLowerCase();
+    if (BLOCKED_METADATA_KEYS.has(keyLower)) continue;
+
+    // postal_prefix must be exactly 3 digits — otherwise drop the field.
+    if (keyLower === "postal_prefix") {
+      if (typeof value !== "string") continue;
+      const prefix = value.trim();
+      if (!/^\d{3}$/.test(prefix)) continue;
+      out[k] = prefix;
+      keys += 1;
+      continue;
+    }
+
+    const sanitized = sanitizeMetadataValue(k, value, depth);
+    if (sanitized === undefined) continue;
+    out[k] = sanitized;
     keys += 1;
   }
   return out;
