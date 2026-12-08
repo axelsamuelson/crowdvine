@@ -21,13 +21,16 @@ import {
   AUTH_EMAIL_COOKIE,
   clearAuthAnalyticsCookiesClient,
   clearAuthEmailCookie,
+  clearAuthFlowCookieClient,
   clearAuthNextCookieClient,
+  isCheckoutReturnPath,
   pickAuthAnalyticsSessionIdForResend,
   readAuthAnalyticsCookiesClient,
   readAuthCookie,
   readAuthFlowCookieClient,
   setAuthAnalyticsCookies,
   setAuthEmailCookie,
+  setAuthFlowCheckoutCookie,
   setAuthNextCookie,
   shouldUseCheckoutAuthAnalytics,
 } from "@/lib/auth/auth-flow-cookies";
@@ -38,10 +41,15 @@ import {
 
 const RESEND_COOLDOWN_MS = 60_000;
 
-/** Redirect target only — must NOT decide checkout analytics pairing. */
-function safeNextPath(raw: string | null): string {
+/** Safe absolute-path next from query, or null when missing/invalid. */
+function rawQueryNext(raw: string | null): string | null {
   if (raw && raw.startsWith("/") && !raw.startsWith("//")) return raw;
-  return "/checkout";
+  return null;
+}
+
+/** Redirect only — missing next → `/` (never counts as checkout). */
+function redirectTarget(rawNext: string | null): string {
+  return rawNext ?? "/";
 }
 
 function otpResentKey(email: string): string {
@@ -97,8 +105,16 @@ function startCooldown(email: string): void {
 export default function AuthCodeErrorClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const rawNext = searchParams.get("next");
-  const next = safeNextPath(rawNext);
+  const rawNext = rawQueryNext(searchParams.get("next"));
+  const next = redirectTarget(rawNext);
+  // If PKCE cleared cv_auth_flow but sid remains + next is checkout, restore flow for recovery.
+  if (
+    isCheckoutReturnPath(rawNext) &&
+    readAuthAnalyticsCookiesClient().analyticsSessionId &&
+    readAuthFlowCookieClient() !== "checkout"
+  ) {
+    setAuthFlowCheckoutCookie();
+  }
   const isCheckoutPairing = shouldUseCheckoutAuthAnalytics({
     authFlowCookie: readAuthFlowCookieClient(),
     rawNext,
@@ -174,6 +190,7 @@ export default function AuthCodeErrorClient() {
         });
         if (otpErr) {
           const msg = otpErr.message || "";
+          clearAuthFlowCookieClient();
           setError(
             isRateLimitError(msg)
               ? "För många försök. Vänta en stund och försök igen."
@@ -192,6 +209,7 @@ export default function AuthCodeErrorClient() {
       } catch (err) {
         const msg =
           err instanceof Error ? err.message : "Kunde inte skicka ny kod";
+        clearAuthFlowCookieClient();
         setError(
           isRateLimitError(msg)
             ? "För många försök. Vänta en stund och försök igen."

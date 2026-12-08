@@ -182,6 +182,12 @@ export function clearAuthNextCookieClient(): void {
   document.cookie = `${AUTH_NEXT_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`;
 }
 
+/** Clear only the flow marker (keep sid/wall for possible OTP recovery). */
+export function clearAuthFlowCookieClient(): void {
+  if (typeof document === "undefined") return;
+  document.cookie = `${AUTH_FLOW_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`;
+}
+
 export function clearAuthAnalyticsCookiesClient(): void {
   if (typeof document === "undefined") return;
   document.cookie = `${AUTH_ANALYTICS_SESSION_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`;

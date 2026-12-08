@@ -7,16 +7,33 @@ import {
 } from "@/lib/auth/auth-flow-cookies";
 import {
   clearAuthAnalyticsCookies,
+  clearAuthFlowCookie,
   clearAuthNextCookie,
   finalizeSignupAfterAuth,
   readAuthAnalyticsCookiesFromRequest,
   signupCookiesFromRequest,
 } from "@/lib/auth/finalize-signup";
 
-/** Redirect target only — must NOT decide checkout analytics pairing. */
-function safeNextPath(raw: string | null | undefined): string {
-  if (raw && raw.startsWith("/") && !raw.startsWith("//")) return raw;
-  return "/checkout";
+/**
+ * Only the query `?next` counts for checkout pairing — never cv_auth_next.
+ * Returns a safe absolute-path next, or null when missing/invalid (omit param).
+ */
+export function rawQueryNextParam(
+  raw: string | null | undefined,
+): string | null {
+  if (typeof raw !== "string") return null;
+  const path = raw.trim();
+  if (!path.startsWith("/") || path.startsWith("//")) return null;
+  return path;
+}
+
+/** Redirect target when query next is absent — not used for checkout pairing. */
+function redirectTarget(rawNext: string | null): string {
+  return rawNext ?? "/";
+}
+
+function appendNextIfPresent(url: URL, rawNext: string | null): void {
+  if (rawNext) url.searchParams.set("next", rawNext);
 }
 
 /**
@@ -41,31 +58,32 @@ export async function GET(request: NextRequest) {
   const code = searchParams.get("code");
   const tokenHash = searchParams.get("token_hash");
   const typeParam = searchParams.get("type");
-  // RAW next before default — pairing must not treat missing next as /checkout.
-  const rawNext =
-    searchParams.get("next") ?? request.cookies.get("cv_auth_next")?.value;
-  const next = safeNextPath(rawNext);
+  // Query ?next only — never fall back to cv_auth_next (set by all flows, 60 min).
+  const rawNext = rawQueryNextParam(searchParams.get("next"));
+  const redirectTo = redirectTarget(rawNext);
 
   const errorUrl = new URL("/auth/auth-code-error", origin);
-  errorUrl.searchParams.set("next", next);
+  appendNextIfPresent(errorUrl, rawNext);
   const emailHint = request.cookies.get("cv_auth_email")?.value;
   if (emailHint) {
     errorUrl.searchParams.set("email", emailHint);
   }
 
   if (!code && !(tokenHash && typeParam)) {
-    return NextResponse.redirect(errorUrl);
+    const res = NextResponse.redirect(errorUrl);
+    clearAuthFlowCookie(res);
+    return res;
   }
 
   // PKCE authorization code → browser exchange only (see file header).
   if (code) {
     const pkce = new URL("/auth/pkce", origin);
     pkce.searchParams.set("code", code);
-    pkce.searchParams.set("next", next);
+    appendNextIfPresent(pkce, rawNext);
     return NextResponse.redirect(pkce);
   }
 
-  let response = NextResponse.redirect(new URL(next, origin));
+  let response = NextResponse.redirect(new URL(redirectTo, origin));
   clearAuthNextCookie(response);
 
   const supabase = createServerClient(
@@ -92,7 +110,10 @@ export async function GET(request: NextRequest) {
 
   if (exchangeError) {
     console.error("[auth/callback] verifyOtp failed:", exchangeError.message);
-    return NextResponse.redirect(errorUrl);
+    const errorRes = NextResponse.redirect(errorUrl);
+    // Link/verify failed — clear flow marker only (sid/wall may help recovery).
+    clearAuthFlowCookie(errorRes);
+    return errorRes;
   }
 
   const {
@@ -101,11 +122,11 @@ export async function GET(request: NextRequest) {
 
   if (user?.id) {
     const cookies = signupCookiesFromRequest(request);
+    // Checkout pairing: cv_auth_flow + query ?next only (never cv_auth_next cookie).
     const isCheckout = shouldUseCheckoutAuthAnalytics({
       authFlowCookie: request.cookies.get(AUTH_FLOW_COOKIE)?.value ?? null,
       rawNext,
     });
-    // Pairing cookies are checkout-only — forgot-password / B2B must not read/clear.
     const analytics = isCheckout
       ? readAuthAnalyticsCookiesFromRequest(request)
       : { analyticsSessionId: null, wallReason: null };

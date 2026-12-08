@@ -39,7 +39,7 @@ On OTP send (`handleSendLink`, next to `setAuthNextCookie`), **checkout only** w
 - `cv_auth_analytics_sid` — client `analytics_session_id`
 - `cv_auth_wall_reason` — same `wall_reason` as shown when known (never invent; cleared if sid is rewritten without one)
 
-**Checkout pairing decision** (callback / pkce / auth-code-error): `cv_auth_flow=checkout` **and** the **raw** `next` (before `safeNextPath` default) is exactly `/checkout`, `/checkout/...`, or `/checkout?...` — not `startsWith("/checkout")` (rejects `/checkoutfoo`). Missing `next` is not treated as checkout. `safeNextPath` only chooses the redirect URL.
+**Checkout pairing decision** (callback / pkce / auth-code-error): `cv_auth_flow=checkout` **and** the **query** `?next` is exactly `/checkout`, `/checkout/...`, or `/checkout?...` — not `startsWith("/checkout")` (rejects `/checkoutfoo`). Missing `?next` is not treated as checkout. `/auth/callback` never falls back to `cv_auth_next` for pairing or for forwarding `next` to pkce/auth-code-error (omit the param when absent). Redirect without `?next` goes to `/` and is not counted as checkout. `cv_auth_flow` is cleared when OTP send / magic-link verify / PKCE fails.
 
 Those cookies are readable when the magic link opens in a **new tab**. Paths that emit completed:
 

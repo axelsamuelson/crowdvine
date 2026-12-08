@@ -6,16 +6,22 @@ import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   clearAuthAnalyticsCookiesClient,
   clearAuthEmailCookie,
+  clearAuthFlowCookieClient,
   clearAuthNextCookieClient,
   readAuthAnalyticsCookiesClient,
   readAuthFlowCookieClient,
   shouldUseCheckoutAuthAnalytics,
 } from "@/lib/auth/auth-flow-cookies";
 
-/** Redirect target only — must NOT decide checkout analytics pairing. */
-function safeNextPath(raw: string | null): string {
+/** Safe absolute-path next from query, or null when missing/invalid. */
+function rawQueryNext(raw: string | null): string | null {
   if (raw && raw.startsWith("/") && !raw.startsWith("//")) return raw;
-  return "/checkout";
+  return null;
+}
+
+/** Redirect only — missing next → `/` (never counts as checkout). */
+function redirectTarget(rawNext: string | null): string {
+  return rawNext ?? "/";
 }
 
 /**
@@ -38,12 +44,18 @@ function AuthPkceClient() {
 
     async function run() {
       const code = searchParams.get("code");
-      const rawNext = searchParams.get("next");
-      const next = safeNextPath(rawNext);
-      const errorQs = new URLSearchParams({ next });
+      const rawNext = rawQueryNext(searchParams.get("next"));
+      const next = redirectTarget(rawNext);
+      const errorQs = new URLSearchParams();
+      if (rawNext) errorQs.set("next", rawNext);
 
       if (!code) {
-        router.replace(`/auth/auth-code-error?${errorQs.toString()}`);
+        clearAuthFlowCookieClient();
+        router.replace(
+          errorQs.toString()
+            ? `/auth/auth-code-error?${errorQs.toString()}`
+            : "/auth/auth-code-error",
+        );
         return;
       }
 
@@ -67,7 +79,12 @@ function AuthPkceClient() {
           } = await supabase.auth.getSession());
           if (!session) {
             console.error("[auth/pkce] exchange failed:", error.message);
-            router.replace(`/auth/auth-code-error?${errorQs.toString()}`);
+            clearAuthFlowCookieClient();
+            router.replace(
+              errorQs.toString()
+                ? `/auth/auth-code-error?${errorQs.toString()}`
+                : "/auth/auth-code-error",
+            );
             return;
           }
         }

@@ -262,6 +262,15 @@ export function readAuthAnalyticsCookiesFromRequest(request: NextRequest): {
   return { analyticsSessionId, wallReason };
 }
 
+/** Clear only cv_auth_flow (keep sid/wall for OTP recovery after link/PKCE failure). */
+export function clearAuthFlowCookie(response: NextResponse): void {
+  response.cookies.set(AUTH_FLOW_COOKIE, "", {
+    path: "/",
+    maxAge: 0,
+    sameSite: "lax",
+  });
+}
+
 export function clearAuthAnalyticsCookies(response: NextResponse): void {
   response.cookies.set(AUTH_ANALYTICS_SESSION_COOKIE, "", {
     path: "/",
@@ -273,11 +282,7 @@ export function clearAuthAnalyticsCookies(response: NextResponse): void {
     maxAge: 0,
     sameSite: "lax",
   });
-  response.cookies.set(AUTH_FLOW_COOKIE, "", {
-    path: "/",
-    maxAge: 0,
-    sameSite: "lax",
-  });
+  clearAuthFlowCookie(response);
 }
 
 /** Clears next/email only — analytics pairing cookies are cleared separately for checkout. */

@@ -23,6 +23,7 @@ import {
   prepareFreshBrowserAuth,
 } from "@/lib/supabase/client";
 import {
+  clearAuthFlowCookieClient,
   setAuthAnalyticsCookies,
   setAuthFlowCheckoutCookie,
   setAuthEmailCookie,
@@ -221,6 +222,7 @@ export function CheckoutEmailAuth({
         },
       });
       if (otpErr) {
+        clearAuthFlowCookieClient();
         setError(otpErr.message);
         return;
       }
@@ -237,6 +239,7 @@ export function CheckoutEmailAuth({
         },
       });
     } catch (err) {
+      clearAuthFlowCookieClient();
       setError(err instanceof Error ? err.message : "Kunde inte skicka länk");
     } finally {
       setSending(false);
