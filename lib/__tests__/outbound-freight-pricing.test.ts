@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it, expect } from "vitest";
 import {
   budbeeLightSwedenRateCard,
@@ -8,6 +10,10 @@ import {
   roundUpToHalfKg,
   volumetricWeightKgFromMeters,
 } from "../outbound-freight-pricing";
+import {
+  OUTBOUND_SURCHARGE_DIGITAL_ID,
+  PACT_OUTBOUND_SELECTED_SURCHARGE_CODES,
+} from "../outbound-freight-quotes";
 import {
   allocatePoolByWeights,
   buildReservationItemEconomicsRows,
@@ -31,6 +37,26 @@ describe("volumetric weight + rounding", () => {
     expect(roundUpToHalfKg(0.51)).toBe(1.0);
     expect(roundUpToHalfKg(1.0)).toBe(1.0);
     expect(roundUpToHalfKg(1.01)).toBe(1.5);
+  });
+});
+
+describe("PACT outbound DIGITAL_ID selection", () => {
+  it("always selects DIGITAL_ID for PACT outbound quotes", () => {
+    expect(OUTBOUND_SURCHARGE_DIGITAL_ID).toBe("DIGITAL_ID");
+    expect(PACT_OUTBOUND_SELECTED_SURCHARGE_CODES).toContain(
+      OUTBOUND_SURCHARGE_DIGITAL_ID,
+    );
+  });
+
+  it("confirm checkout passes PACT_OUTBOUND_SELECTED_SURCHARGE_CODES", () => {
+    const confirmSrc = readFileSync(
+      join(process.cwd(), "app/api/checkout/confirm/route.ts"),
+      "utf8",
+    );
+    expect(confirmSrc).toMatch(/PACT_OUTBOUND_SELECTED_SURCHARGE_CODES/);
+    expect(confirmSrc).toMatch(
+      /selectedSurchargeCodes:\s*\[\.\.\.PACT_OUTBOUND_SELECTED_SURCHARGE_CODES\]/,
+    );
   });
 });
 
@@ -104,7 +130,7 @@ describe("Budbee Light pricing", () => {
     expect(b.totalAmountCents).toBe(7900 + 9900);
   });
 
-  it("digital ID +5 when selected", () => {
+  it("digital ID +5 SEK per parcel when selected (1 parcel)", () => {
     const b = calculateOutboundFreightQuoteBreakdown({
       rate,
       destinationCountry: "SE",
@@ -124,7 +150,84 @@ describe("Budbee Light pricing", () => {
         },
       ],
     });
+    expect(b.parcelCount).toBe(1);
     expect(b.totalAmountCents).toBe(7900 + 500);
+    expect(b.components.find((c) => c.code === "DIGITAL_ID")).toMatchObject({
+      applied: true,
+      amountCents: 500,
+    });
+  });
+
+  it("digital ID +5 SEK per parcel when selected (2 parcels)", () => {
+    const b = calculateOutboundFreightQuoteBreakdown({
+      rate,
+      destinationCountry: "SE",
+      bottleCount: 12,
+      maxBottlesPerParcel: 6,
+      lengthM: 0.1,
+      widthM: 0.1,
+      heightM: 0.1,
+      asOfDate: "2026-08-01",
+      surcharges: [
+        {
+          code: "DIGITAL_ID",
+          name: "Digital ID",
+          amountCentsPerUnit: 500,
+          calculationType: "PER_PARCEL",
+          selected: true,
+        },
+      ],
+    });
+    expect(b.parcelCount).toBe(2);
+    expect(b.totalAmountCents).toBe(2 * 7900 + 2 * 500);
+    expect(b.components.find((c) => c.code === "DIGITAL_ID")).toMatchObject({
+      applied: true,
+      amountCents: 1000,
+    });
+  });
+
+  it("quote without DIGITAL_ID in rate surcharges does not crash", () => {
+    const b = calculateOutboundFreightQuoteBreakdown({
+      rate,
+      destinationCountry: "SE",
+      bottleCount: 6,
+      maxBottlesPerParcel: 6,
+      lengthM: 0.1,
+      widthM: 0.1,
+      heightM: 0.1,
+      asOfDate: "2026-08-01",
+      surcharges: [],
+    });
+    expect(b.canCalculate).toBe(true);
+    expect(b.totalAmountCents).toBe(7900);
+    expect(b.components.find((c) => c.code === "DIGITAL_ID")).toBeUndefined();
+  });
+
+  it("DIGITAL_ID present but not selected is ignored (0 surcharge)", () => {
+    const b = calculateOutboundFreightQuoteBreakdown({
+      rate,
+      destinationCountry: "SE",
+      bottleCount: 6,
+      maxBottlesPerParcel: 6,
+      lengthM: 0.1,
+      widthM: 0.1,
+      heightM: 0.1,
+      asOfDate: "2026-08-01",
+      surcharges: [
+        {
+          code: "DIGITAL_ID",
+          name: "Digital ID",
+          amountCentsPerUnit: 500,
+          calculationType: "PER_PARCEL",
+          selected: false,
+        },
+      ],
+    });
+    expect(b.totalAmountCents).toBe(7900);
+    expect(b.components.find((c) => c.code === "DIGITAL_ID")).toMatchObject({
+      applied: false,
+      amountCents: null,
+    });
   });
 
   it("remote area NOT applied for Sweden", () => {
