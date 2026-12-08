@@ -56,7 +56,7 @@ function SignupPageContent() {
           void AnalyticsTracker.trackEvent({
             eventType: "auth_email_step_shown",
             eventCategory: "auth",
-            metadata: { source: "direct" },
+            metadata: { source: "direct", is_guest: false },
           });
         })();
       });

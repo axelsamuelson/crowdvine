@@ -4,11 +4,14 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  releaseAuthEmailStepShownOnUnmount,
+  trackAuthEmailStepShown,
+} from "@/lib/analytics/auth-email-step-events";
 import { AnalyticsTracker } from "@/lib/analytics/event-tracker";
 import {
   claimSignupCompletedOnce,
   clearClaim,
-  emitOnce,
   SIGNUP_STARTED_CHECKOUT_KEY,
 } from "@/lib/analytics/once-per-session";
 import {
@@ -30,6 +33,11 @@ type Props = {
   onWallShown?: () => void;
   /** Prefill (e.g. delivery email after ensure-session requiresLogin). */
   initialEmail?: string;
+  /**
+   * Open-platform guest checkout (platformOpen). Tags auth_email_step_shown
+   * with is_guest and still fires even if a stale browser session exists.
+   */
+  isGuest?: boolean;
 };
 
 async function finalizeClientSignup(source: string) {
@@ -61,6 +69,7 @@ export function CheckoutEmailAuth({
   onAuthenticated,
   onWallShown,
   initialEmail = "",
+  isGuest = false,
 }: Props) {
   const [email, setEmail] = useState(() => initialEmail.trim());
   const emailRef = useRef(initialEmail.trim());
@@ -73,8 +82,8 @@ export function CheckoutEmailAuth({
   const completedRef = useRef(false);
   const notifiedRef = useRef(false);
   const emailEnteredRef = useRef(false);
-  const shownRef = useRef(false);
   const finalizedRef = useRef(false);
+  const guestWall = isGuest === true;
 
   useEffect(() => {
     emailRef.current = email;
@@ -87,33 +96,50 @@ export function CheckoutEmailAuth({
   };
 
   useEffect(() => {
-    if (shownRef.current) return;
-    shownRef.current = true;
+    let cancelled = false;
     void (async () => {
-      try {
-        const supabase = getSupabaseBrowserClient();
-        const {
-          data: { user },
-        } = await supabase.auth.getUser();
-        if (user?.id) return;
-      } catch {
-        // proceed as anonymous
+      // Closed-platform auth wall: skip if already signed in.
+      // Guest OTP wall (requiresLogin): always emit — a stale session must not
+      // hide auth_email_step_shown from the guest funnel.
+      if (!guestWall) {
+        try {
+          const supabase = getSupabaseBrowserClient();
+          const {
+            data: { user },
+          } = await supabase.auth.getUser();
+          if (user?.id) return;
+        } catch {
+          // proceed as anonymous
+        }
       }
-      emitOnce(SIGNUP_STARTED_CHECKOUT_KEY, () => {
-        onWallShown?.();
-        void AnalyticsTracker.trackEvent({
-          eventType: "auth_email_step_shown",
-          eventCategory: "auth",
-          metadata: { source: "checkout" },
-        });
-        void AnalyticsTracker.trackEvent({
-          eventType: "checkout_login_wall_shown",
-          eventCategory: "checkout",
-          metadata: { source: "checkout", step: "payment" },
-        });
+      if (cancelled) return;
+
+      const fired = trackAuthEmailStepShown({
+        source: "checkout",
+        isGuest: guestWall,
+      });
+      if (!fired) return;
+
+      onWallShown?.();
+      void AnalyticsTracker.trackEvent({
+        eventType: "checkout_login_wall_shown",
+        eventCategory: "checkout",
+        metadata: {
+          source: "checkout",
+          step: "payment",
+          is_guest: guestWall,
+        },
       });
     })();
-  }, [onWallShown]);
+
+    return () => {
+      cancelled = true;
+      releaseAuthEmailStepShownOnUnmount({
+        source: "checkout",
+        isGuest: guestWall,
+      });
+    };
+  }, [onWallShown, guestWall]);
 
   useEffect(() => {
     const supabase = getSupabaseBrowserClient();

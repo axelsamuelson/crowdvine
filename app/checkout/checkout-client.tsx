@@ -7083,6 +7083,7 @@ function CheckoutContent({
                       <>
                         {authChecked && !authReady && !platformOpen ? (
                           <CheckoutEmailAuth
+                            isGuest={false}
                             emailHint={t("checkout.otpEmailHint")}
                             checkInbox={t("checkout.otpCheckInbox")}
                             emailLabel={t("checkout.otpEmailLabel")}
@@ -7102,6 +7103,7 @@ function CheckoutContent({
                         {authChecked && !authReady && platformOpen ? (
                           guestRequiresLogin ? (
                             <CheckoutEmailAuth
+                              isGuest
                               initialEmail={
                                 (deliveryDraft?.email ?? "").trim().toLowerCase()
                               }

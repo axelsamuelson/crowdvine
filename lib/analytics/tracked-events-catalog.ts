@@ -55,7 +55,7 @@ export const TRACKED_USER_EVENTS_CATALOG: TrackedEventCatalogEntry[] = [
     eventType: "auth_email_step_shown",
     category: "auth",
     description:
-      "E-post/inloggnings-UI visades (checkout “Skicka inloggningslänk” eller /signup). Legacy: signup_started.",
+      "E-post/inloggnings-UI visades (checkout OTP-vägg “Skicka inloggningslänk”, inkl. guest requiresLogin med is_guest=true, eller /signup med is_guest=false). Metadata: source (checkout|direct), is_guest. Once per display; resets when the step unmounts (Strict Mode safe). Legacy: signup_started.",
     sources: ["client"],
   },
   {
