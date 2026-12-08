@@ -22,13 +22,14 @@ import {
   clearAuthAnalyticsCookiesClient,
   clearAuthEmailCookie,
   clearAuthNextCookieClient,
-  isCheckoutNextPath,
   pickAuthAnalyticsSessionIdForResend,
   readAuthAnalyticsCookiesClient,
   readAuthCookie,
+  readAuthFlowCookieClient,
   setAuthAnalyticsCookies,
   setAuthEmailCookie,
   setAuthNextCookie,
+  shouldUseCheckoutAuthAnalytics,
 } from "@/lib/auth/auth-flow-cookies";
 import {
   getSupabaseBrowserClient,
@@ -37,6 +38,7 @@ import {
 
 const RESEND_COOLDOWN_MS = 60_000;
 
+/** Redirect target only — must NOT decide checkout analytics pairing. */
 function safeNextPath(raw: string | null): string {
   if (raw && raw.startsWith("/") && !raw.startsWith("//")) return raw;
   return "/checkout";
@@ -95,7 +97,12 @@ function startCooldown(email: string): void {
 export default function AuthCodeErrorClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const next = safeNextPath(searchParams.get("next"));
+  const rawNext = searchParams.get("next");
+  const next = safeNextPath(rawNext);
+  const isCheckoutPairing = shouldUseCheckoutAuthAnalytics({
+    authFlowCookie: readAuthFlowCookieClient(),
+    rawNext,
+  });
 
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
@@ -142,9 +149,9 @@ export default function AuthCodeErrorClient() {
         const supabase = await prepareFreshBrowserAuth();
         setAuthNextCookie(next);
         setAuthEmailCookie(trimmed);
-        // Checkout only: prefer prior cookie sid so a new tab / auto-resend
-        // does not overwrite with a fresh sessionStorage id. Never invent wall_reason.
-        if (isCheckoutNextPath(next)) {
+        // Checkout only (cv_auth_flow + raw next): prefer prior cookie sid.
+        // Never invent wall_reason; never write cookies for forgot-password etc.
+        if (isCheckoutPairing) {
           const prior = readAuthAnalyticsCookiesClient();
           const sid = pickAuthAnalyticsSessionIdForResend(
             prior.analyticsSessionId,
@@ -193,7 +200,7 @@ export default function AuthCodeErrorClient() {
         setStatus("error");
       }
     },
-    [next, refreshCooldown],
+    [next, isCheckoutPairing, refreshCooldown],
   );
 
   // Auto-resend exactly once per email (survives reloads via sessionStorage).
@@ -242,8 +249,7 @@ export default function AuthCodeErrorClient() {
         return;
       }
       if (data.user?.id) {
-        const isCheckout = isCheckoutNextPath(next);
-        const analytics = isCheckout
+        const analytics = isCheckoutPairing
           ? readAuthAnalyticsCookiesClient()
           : { analyticsSessionId: null, wallReason: null };
         await fetch("/api/auth/finalize-signup", {
@@ -251,9 +257,9 @@ export default function AuthCodeErrorClient() {
           headers: { "Content-Type": "application/json" },
           credentials: "include",
           body: JSON.stringify({
-            source: isCheckout ? "checkout_otp" : "magic_link",
+            source: isCheckoutPairing ? "checkout_otp" : "magic_link",
             emit_signup_completed: true,
-            ...(isCheckout
+            ...(isCheckoutPairing
               ? {
                   analytics_session_id:
                     analytics.analyticsSessionId || undefined,
@@ -262,7 +268,7 @@ export default function AuthCodeErrorClient() {
               : {}),
           }),
         }).catch(() => {});
-        if (isCheckout) {
+        if (isCheckoutPairing) {
           clearAuthAnalyticsCookiesClient();
         }
       }

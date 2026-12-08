@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import {
+  AUTH_FLOW_COOKIE,
+  shouldUseCheckoutAuthAnalytics,
+} from "@/lib/auth/auth-flow-cookies";
+import {
   clearAuthAnalyticsCookies,
   clearAuthNextCookie,
   finalizeSignupAfterAuth,
@@ -9,6 +13,7 @@ import {
   signupCookiesFromRequest,
 } from "@/lib/auth/finalize-signup";
 
+/** Redirect target only — must NOT decide checkout analytics pairing. */
 function safeNextPath(raw: string | null | undefined): string {
   if (raw && raw.startsWith("/") && !raw.startsWith("//")) return raw;
   return "/checkout";
@@ -36,9 +41,10 @@ export async function GET(request: NextRequest) {
   const code = searchParams.get("code");
   const tokenHash = searchParams.get("token_hash");
   const typeParam = searchParams.get("type");
-  const next = safeNextPath(
-    searchParams.get("next") ?? request.cookies.get("cv_auth_next")?.value,
-  );
+  // RAW next before default — pairing must not treat missing next as /checkout.
+  const rawNext =
+    searchParams.get("next") ?? request.cookies.get("cv_auth_next")?.value;
+  const next = safeNextPath(rawNext);
 
   const errorUrl = new URL("/auth/auth-code-error", origin);
   errorUrl.searchParams.set("next", next);
@@ -95,8 +101,11 @@ export async function GET(request: NextRequest) {
 
   if (user?.id) {
     const cookies = signupCookiesFromRequest(request);
-    const isCheckout = next.startsWith("/checkout");
-    // Pairing cookies are checkout-only — B2B magic links must not read/clear them.
+    const isCheckout = shouldUseCheckoutAuthAnalytics({
+      authFlowCookie: request.cookies.get(AUTH_FLOW_COOKIE)?.value ?? null,
+      rawNext,
+    });
+    // Pairing cookies are checkout-only — forgot-password / B2B must not read/clear.
     const analytics = isCheckout
       ? readAuthAnalyticsCookiesFromRequest(request)
       : { analyticsSessionId: null, wallReason: null };

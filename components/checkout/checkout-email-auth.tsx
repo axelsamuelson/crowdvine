@@ -24,6 +24,7 @@ import {
 } from "@/lib/supabase/client";
 import {
   setAuthAnalyticsCookies,
+  setAuthFlowCheckoutCookie,
   setAuthEmailCookie,
   setAuthNextCookie,
 } from "@/lib/auth/auth-flow-cookies";
@@ -206,7 +207,8 @@ export function CheckoutEmailAuth({
       const returnPath = "/checkout";
       setAuthNextCookie(returnPath);
       setAuthEmailCookie(trimmed);
-      // Pair magic-link / PKCE / auth-code-error completed with shown (new tab OK).
+      // Flow marker + pairing cookies (checkout only — never invent for other flows).
+      setAuthFlowCheckoutCookie();
       setAuthAnalyticsCookies({
         analyticsSessionId: getAnalyticsSessionId(),
         wallReason,

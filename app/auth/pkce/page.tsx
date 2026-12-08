@@ -8,8 +8,11 @@ import {
   clearAuthEmailCookie,
   clearAuthNextCookieClient,
   readAuthAnalyticsCookiesClient,
+  readAuthFlowCookieClient,
+  shouldUseCheckoutAuthAnalytics,
 } from "@/lib/auth/auth-flow-cookies";
 
+/** Redirect target only — must NOT decide checkout analytics pairing. */
 function safeNextPath(raw: string | null): string {
   if (raw && raw.startsWith("/") && !raw.startsWith("//")) return raw;
   return "/checkout";
@@ -35,7 +38,8 @@ function AuthPkceClient() {
 
     async function run() {
       const code = searchParams.get("code");
-      const next = safeNextPath(searchParams.get("next"));
+      const rawNext = searchParams.get("next");
+      const next = safeNextPath(rawNext);
       const errorQs = new URLSearchParams({ next });
 
       if (!code) {
@@ -74,8 +78,11 @@ function AuthPkceClient() {
       } = await supabase.auth.getUser();
 
       if (user?.id) {
-        const isCheckout = next.startsWith("/checkout");
-        // Pairing cookies are checkout-only — B2B must not read/clear them.
+        const isCheckout = shouldUseCheckoutAuthAnalytics({
+          authFlowCookie: readAuthFlowCookieClient(),
+          rawNext,
+        });
+        // Pairing cookies are checkout-only — B2B / forgot-password must not touch them.
         const analytics = isCheckout
           ? readAuthAnalyticsCookiesClient()
           : { analyticsSessionId: null, wallReason: null };

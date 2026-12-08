@@ -10,6 +10,7 @@ import {
 } from "@/lib/analytics/visitor-identity";
 import {
   AUTH_ANALYTICS_SESSION_COOKIE,
+  AUTH_FLOW_COOKIE,
   AUTH_WALL_REASON_COOKIE,
   normalizeClientAnalyticsSessionId,
 } from "@/lib/auth/auth-flow-cookies";
@@ -24,7 +25,8 @@ export type FinalizeSignupSource =
   | "checkout_guest"
   | "checkout_silent_guest"
   | "b2b_inquiry_otp"
-  | "dirtywine_open_signup";
+  | "dirtywine_open_signup"
+  | "unknown";
 
 /** Sources that may read/clear checkout email-step pairing cookies. */
 export function isCheckoutAuthAnalyticsSource(
@@ -267,6 +269,11 @@ export function clearAuthAnalyticsCookies(response: NextResponse): void {
     sameSite: "lax",
   });
   response.cookies.set(AUTH_WALL_REASON_COOKIE, "", {
+    path: "/",
+    maxAge: 0,
+    sameSite: "lax",
+  });
+  response.cookies.set(AUTH_FLOW_COOKIE, "", {
     path: "/",
     maxAge: 0,
     sameSite: "lax",

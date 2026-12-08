@@ -26,7 +26,8 @@ export async function POST(request: NextRequest) {
     wall_reason?: unknown;
   } | null;
 
-  const sourceRaw = typeof body?.source === "string" ? body.source : "checkout_otp";
+  const sourceRaw =
+    typeof body?.source === "string" ? body.source.trim() : "";
   const allowed: FinalizeSignupSource[] = [
     "checkout_magic_link",
     "magic_link",
@@ -36,10 +37,12 @@ export async function POST(request: NextRequest) {
     "checkout_silent_guest",
     "b2b_inquiry_otp",
     "dirtywine_open_signup",
+    "unknown",
   ];
+  // Missing/unknown source must NOT become checkout_otp (would clear pairing cookies).
   const source = (allowed.includes(sourceRaw as FinalizeSignupSource)
     ? sourceRaw
-    : "checkout_otp") as FinalizeSignupSource;
+    : "unknown") as FinalizeSignupSource;
 
   const fromCookie = readAuthAnalyticsCookiesFromRequest(request);
   const pairing = resolveFinalizeAnalyticsPairing({
@@ -87,7 +90,7 @@ export async function POST(request: NextRequest) {
   }
 
   const response = NextResponse.json({ ok: true });
-  // Never clear checkout pairing cookies for B2B / non-checkout finalize.
+  // Never clear checkout pairing cookies for B2B / unknown / non-checkout finalize.
   if (pairing.clearCookies) {
     clearAuthAnalyticsCookies(response);
   }

@@ -33,21 +33,24 @@ Client session ids must match `^session_\d+_[a-z0-9]+$` (body and cookie); anyth
 
 ### How the client session id reaches completed (incl. magic link)
 
-On OTP send (`handleSendLink`, next to `setAuthNextCookie`), **checkout** writes short-lived cookies (30 min, `Path=/`, `SameSite=Lax`, `Secure` on HTTPS, no PII):
+On OTP send (`handleSendLink`, next to `setAuthNextCookie`), **checkout only** writes short-lived cookies (30 min, `Path=/`, `SameSite=Lax`, `Secure` on HTTPS, no PII):
 
+- `cv_auth_flow=checkout` — flow marker (only `CheckoutEmailAuth` sets this)
 - `cv_auth_analytics_sid` — client `analytics_session_id`
-- `cv_auth_wall_reason` — same `wall_reason` as shown (only when known — never invent)
+- `cv_auth_wall_reason` — same `wall_reason` as shown when known (never invent; cleared if sid is rewritten without one)
+
+**Checkout pairing decision** (callback / pkce / auth-code-error): `cv_auth_flow=checkout` **and** the **raw** `next` (before `safeNextPath` default) is exactly `/checkout`, `/checkout/...`, or `/checkout?...` — not `startsWith("/checkout")` (rejects `/checkoutfoo`). Missing `next` is not treated as checkout. `safeNextPath` only chooses the redirect URL.
 
 Those cookies are readable when the magic link opens in a **new tab**. Paths that emit completed:
 
 | Path | How pairing fields are supplied |
 | --- | --- |
 | Same-tab OTP (`CheckoutEmailAuth` / finalize body) | Body `analytics_session_id` + `wall_reason` (cookie as fallback) |
-| `/auth/pkce` | Only when `next` starts with `/checkout`: cookie → finalize body; then clear |
-| `/auth/callback` `token_hash` | Only when `next` starts with `/checkout`: server reads cookie → finalize; then clear |
-| `/auth/auth-code-error` OTP | Only when `next` starts with `/checkout`: prefer prior cookie sid on resend (`prior \|\| getAnalyticsSessionId()`), then finalize body (+ cookie); then clear |
+| `/auth/pkce` | Only when checkout pairing decision is true: cookie → finalize body; then clear |
+| `/auth/callback` `token_hash` | Only when checkout pairing decision is true: server reads cookie → finalize; then clear |
+| `/auth/auth-code-error` OTP | Only when checkout pairing decision is true: prefer prior cookie sid on resend; then finalize; then clear |
 
-`/api/auth/finalize-signup` uses cookies **only** for checkout sources (`checkout` / `checkout_otp` / `checkout_magic_link`), prefers validated body over cookie, then clears. Non-checkout sources (e.g. **`b2b_inquiry_otp`** from B2B inquiry account offer) must not read or clear the checkout pairing cookies.
+`/api/auth/finalize-signup` uses cookies **only** for checkout sources (`checkout` / `checkout_otp` / `checkout_magic_link`), prefers validated body over cookie, then clears. Missing/unknown `source` becomes **`unknown`** (not `checkout_otp`) and does not read/clear cookies. Non-checkout sources (e.g. **`b2b_inquiry_otp`**) must not read or clear the checkout pairing cookies.
 
 Avoid `server_*` / invalid session ids so `analytics_sessions_clean` keeps the row.
 

@@ -3,12 +3,16 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   AUTH_ANALYTICS_COOKIE_MAX_AGE_SEC,
   AUTH_ANALYTICS_SESSION_COOKIE,
+  AUTH_FLOW_COOKIE,
   AUTH_WALL_REASON_COOKIE,
   clearAuthAnalyticsCookiesClient,
+  isCheckoutReturnPath,
   normalizeClientAnalyticsSessionId,
   pickAuthAnalyticsSessionIdForResend,
   readAuthAnalyticsCookiesClient,
   setAuthAnalyticsCookies,
+  setAuthFlowCheckoutCookie,
+  shouldUseCheckoutAuthAnalytics,
 } from "@/lib/auth/auth-flow-cookies";
 import {
   clearAuthAnalyticsCookies,
@@ -99,7 +103,7 @@ describe("auth analytics pairing cookies", () => {
     ).toBe(true);
   });
 
-  it("setAuthAnalyticsCookies can refresh sid without inventing wall_reason", () => {
+  it("setAuthAnalyticsCookies clears stale wall_reason when rewriting sid without one", () => {
     setAuthAnalyticsCookies({
       analyticsSessionId: PRIOR_SID,
       wallReason: "existing_account",
@@ -110,7 +114,7 @@ describe("auth analytics pairing cookies", () => {
     });
     expect(readAuthAnalyticsCookiesClient()).toEqual({
       analyticsSessionId: PRIOR_SID,
-      wallReason: "existing_account",
+      wallReason: null,
     });
   });
 
@@ -230,5 +234,103 @@ describe("Saga3 pairing behaviours", () => {
       analyticsSessionId: VALID_SID,
       clearCookies: true,
     });
+  });
+});
+
+describe("Saga4 checkout pairing gate (callback/pkce/auth-code-error)", () => {
+  it("rejects missing next even when flow cookie is checkout (safeNextPath must not decide)", () => {
+    expect(
+      shouldUseCheckoutAuthAnalytics({
+        authFlowCookie: "checkout",
+        rawNext: null,
+      }),
+    ).toBe(false);
+    expect(
+      shouldUseCheckoutAuthAnalytics({
+        authFlowCookie: "checkout",
+        rawNext: undefined,
+      }),
+    ).toBe(false);
+  });
+
+  it("rejects /checkoutfoo (startsWith would wrongly match)", () => {
+    expect(isCheckoutReturnPath("/checkoutfoo")).toBe(false);
+    expect(
+      shouldUseCheckoutAuthAnalytics({
+        authFlowCookie: "checkout",
+        rawNext: "/checkoutfoo",
+      }),
+    ).toBe(false);
+  });
+
+  it("accepts /checkout, /checkout/…, /checkout?… only with flow cookie", () => {
+    expect(
+      shouldUseCheckoutAuthAnalytics({
+        authFlowCookie: "checkout",
+        rawNext: "/checkout",
+      }),
+    ).toBe(true);
+    expect(
+      shouldUseCheckoutAuthAnalytics({
+        authFlowCookie: "checkout",
+        rawNext: "/checkout/success",
+      }),
+    ).toBe(true);
+    expect(
+      shouldUseCheckoutAuthAnalytics({
+        authFlowCookie: "checkout",
+        rawNext: "/checkout?step=delivery",
+      }),
+    ).toBe(true);
+    expect(
+      shouldUseCheckoutAuthAnalytics({
+        authFlowCookie: null,
+        rawNext: "/checkout",
+      }),
+    ).toBe(false);
+  });
+
+  it("forgot-password / no cv_auth_flow → no pairing (cookies stay for later checkout)", () => {
+    const jar = installDocumentCookieMock();
+    setAuthFlowCheckoutCookie();
+    setAuthAnalyticsCookies({
+      analyticsSessionId: VALID_SID,
+      wallReason: "existing_account",
+    });
+    // Simulate forgot-password: clear only flow (other flows never set it).
+    document.cookie = `${AUTH_FLOW_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`;
+
+    const forgotPassword = shouldUseCheckoutAuthAnalytics({
+      authFlowCookie: null,
+      rawNext: "/forgot-password",
+    });
+    expect(forgotPassword).toBe(false);
+
+    // Pairing cookies remain untouched when gate is false.
+    expect(readAuthAnalyticsCookiesClient()).toEqual({
+      analyticsSessionId: VALID_SID,
+      wallReason: "existing_account",
+    });
+    void jar;
+  });
+
+  it("finalize-signup without / unknown source does not read or clear cookies", () => {
+    const missing = resolveFinalizeAnalyticsPairing({
+      source: "unknown",
+      bodySessionId: null,
+      cookieSessionId: VALID_SID,
+      cookieWallReason: "login_required",
+    });
+    expect(missing).toEqual({
+      analyticsSessionId: null,
+      wallReason: null,
+      clearCookies: false,
+    });
+  });
+
+  it("clearAuthAnalyticsCookies also expires cv_auth_flow", () => {
+    const res = NextResponse.json({ ok: true });
+    clearAuthAnalyticsCookies(res);
+    expect(res.cookies.get(AUTH_FLOW_COOKIE)?.value).toBe("");
   });
 });
