@@ -180,6 +180,62 @@ function heroMetaParts(
   return parts;
 }
 
+type FactEntry = {
+  id: string;
+  label: string;
+  value: string;
+  href?: string;
+  richText?: boolean;
+  /** Full grid row — never leave a half-width card alone. */
+  fullWidth: boolean;
+};
+
+/**
+ * Half-width fact cells at 390px are ~160–170px / ~18ch. Unbroken tokens
+ * longer than that (e.g. domainethomaschany.fr) overflow the card border;
+ * spaced phrases can wrap instead.
+ */
+const FACT_HALF_WIDTH_TOKEN_MAX_CHARS = 18;
+
+function factValueNeedsFullWidth(value: string, richText?: boolean): boolean {
+  if (richText) return true;
+  const tokens = value.trim().split(/\s+/).filter(Boolean);
+  const longest = tokens.reduce((max, token) => Math.max(max, token.length), 0);
+  return longest > FACT_HALF_WIDTH_TOKEN_MAX_CHARS;
+}
+
+/**
+ * Ensure no half-width fact card sits alone on a row: odd runs of half-width
+ * cards get their last card promoted to full width.
+ */
+export function resolveFactCardFullWidth(entries: FactEntry[]): FactEntry[] {
+  const out = entries.map((entry) => ({
+    ...entry,
+    fullWidth:
+      entry.fullWidth || factValueNeedsFullWidth(entry.value, entry.richText),
+  }));
+
+  let runStart = 0;
+  const flush = (endExclusive: number) => {
+    const halfIndices: number[] = [];
+    for (let i = runStart; i < endExclusive; i++) {
+      if (!out[i].fullWidth) halfIndices.push(i);
+    }
+    if (halfIndices.length % 2 === 1) {
+      out[halfIndices[halfIndices.length - 1]].fullWidth = true;
+    }
+  };
+
+  for (let i = 0; i < out.length; i++) {
+    if (out[i].fullWidth) {
+      flush(i);
+      runStart = i + 1;
+    }
+  }
+  flush(out.length);
+  return out;
+}
+
 function SpecCell({
   label,
   value,
@@ -192,12 +248,12 @@ function SpecCell({
   href?: string;
   /** When true, render markdown links inside `value`. */
   richText?: boolean;
-  /** Extra grid span classes (e.g. full-width certification on mobile). */
+  /** Extra grid span classes (e.g. full-width certification). */
   className?: string;
 }) {
   return (
     <div
-      className={`rounded-xl border bg-background px-4 py-3${className ? ` ${className}` : ""}`}
+      className={`min-w-0 rounded-xl border bg-background px-4 py-3${className ? ` ${className}` : ""}`}
     >
       <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
         {label}
@@ -207,16 +263,16 @@ function SpecCell({
           href={href}
           target="_blank"
           rel="noopener"
-          className="mt-1 flex min-h-[44px] items-center text-sm text-foreground underline underline-offset-4"
+          className="mt-1 flex min-h-[44px] items-center break-words text-sm text-foreground underline underline-offset-4"
         >
           {value}
         </a>
       ) : richText ? (
-        <p className="mt-1 text-sm text-foreground">
+        <p className="mt-1 text-sm leading-snug text-foreground">
           {renderArticleRichText(value, `fact-${label}`)}
         </p>
       ) : (
-        <p className="mt-1 text-sm text-foreground">{value}</p>
+        <p className="mt-1 break-words text-sm text-foreground">{value}</p>
       )}
     </div>
   );
@@ -371,27 +427,19 @@ export async function renderProducerPublicPage(options: {
     producerCertificationRegistryUrl(producer.certification_verified_url),
   );
 
-  type FactEntry = {
-    id: string;
-    label: string;
-    value: string;
-    href?: string;
-    richText?: boolean;
-    wideOnMobile: boolean;
-  };
-
   let factEntries: FactEntry[];
 
   if (useProfileLayout && profileCopy && profile) {
     const websiteUrl = profile.websiteUrl;
     const websiteLabel = websiteUrl ? websiteDisplayLabel(websiteUrl) : null;
+    const instagramUrl = instagramProfileUrl(producer.instagram_handle);
     const profileFactCandidates: Array<FactEntry | null> = [
       producer.region?.trim()
         ? {
             id: "region",
             label: "Region",
             value: producer.region.trim(),
-            wideOnMobile: false,
+            fullWidth: false,
           }
         : null,
       profileCopy.municipality?.trim()
@@ -399,7 +447,7 @@ export async function renderProducerPublicPage(options: {
             id: "municipality",
             label: locale === "sv" ? "Kommun" : "Municipality",
             value: profileCopy.municipality.trim(),
-            wideOnMobile: false,
+            fullWidth: false,
           }
         : null,
       profileCopy.area?.trim()
@@ -407,7 +455,7 @@ export async function renderProducerPublicPage(options: {
             id: "area",
             label: locale === "sv" ? "Område" : "Area",
             value: profileCopy.area.trim(),
-            wideOnMobile: false,
+            fullWidth: false,
           }
         : null,
       foundedLabel
@@ -415,7 +463,7 @@ export async function renderProducerPublicPage(options: {
             id: "founded",
             label: locale === "sv" ? "Startår" : "Founded",
             value: foundedLabel,
-            wideOnMobile: false,
+            fullWidth: false,
           }
         : null,
       websiteLabel && websiteUrl
@@ -424,7 +472,16 @@ export async function renderProducerPublicPage(options: {
             label: locale === "sv" ? "Webb" : "Website",
             value: websiteLabel,
             href: websiteUrl,
-            wideOnMobile: false,
+            fullWidth: false,
+          }
+        : null,
+      instagramUrl && producer.instagram_handle?.trim()
+        ? {
+            id: "instagram",
+            label: "Instagram",
+            value: `@${producer.instagram_handle.trim()}`,
+            href: instagramUrl,
+            fullWidth: false,
           }
         : null,
       profileCopy.certification?.trim()
@@ -433,12 +490,14 @@ export async function renderProducerPublicPage(options: {
             label: certificationLabel,
             value: profileCopy.certification.trim(),
             richText: true,
-            wideOnMobile: true,
+            fullWidth: true,
           }
         : null,
     ];
-    factEntries = profileFactCandidates.filter(
-      (entry): entry is FactEntry => entry != null,
+    factEntries = resolveFactCardFullWidth(
+      profileFactCandidates.filter(
+        (entry): entry is FactEntry => entry != null,
+      ),
     );
   } else {
     const certificationEntries = producerHasLapsedOrganicCertification(
@@ -450,7 +509,7 @@ export async function renderProducerPublicPage(options: {
             label: farmingLabel,
             value: formatProducerLapsedOrganicFarming(locale),
             href: undefined as string | undefined,
-            wideOnMobile: true,
+            fullWidth: true,
           },
         ]
       : producer.certification?.trim() === "biodynamic_certified" &&
@@ -461,7 +520,7 @@ export async function renderProducerPublicPage(options: {
               label: farmingLabel,
               value: formatProducerOrganicAndBiodynamicFarming(locale),
               href: undefined as string | undefined,
-              wideOnMobile: true,
+              fullWidth: true,
             },
           ]
         : formatProducerCertificationLabels(
@@ -473,7 +532,7 @@ export async function renderProducerPublicPage(options: {
             label: certificationLabel,
             value: label.text,
             href: label.href ?? undefined,
-            wideOnMobile: true,
+            fullWidth: true,
           }));
 
     const specEntries = [
@@ -516,21 +575,21 @@ export async function renderProducerPublicPage(options: {
         : null,
     ].filter((entry): entry is NonNullable<typeof entry> => entry !== null);
 
-    factEntries = [
+    factEntries = resolveFactCardFullWidth([
       ...specEntries.map((entry) => ({
         ...entry,
         href:
           "href" in entry && typeof entry.href === "string"
             ? entry.href
             : undefined,
-        wideOnMobile:
-          "wideOnMobile" in entry && entry.wideOnMobile === true,
+        fullWidth:
+          "fullWidth" in entry && entry.fullWidth === true,
       })),
       ...linkEntries.map((entry) => ({
         ...entry,
-        wideOnMobile: false,
+        fullWidth: false,
       })),
-    ];
+    ]);
   }
 
   const producerPageUrl = `${PACT_PUBLIC_ORIGIN}${producerPagePath(slug, pathSegment)}`;
@@ -664,21 +723,23 @@ export async function renderProducerPublicPage(options: {
           )}
         >
           <Breadcrumb>
-            <BreadcrumbList>
-              <BreadcrumbItem>
+            <BreadcrumbList className="flex-nowrap overflow-hidden">
+              <BreadcrumbItem className="shrink-0">
                 <BreadcrumbLink asChild>
                   <Link href={paths.shop}>{t("nav.shopAll")}</Link>
                 </BreadcrumbLink>
               </BreadcrumbItem>
-              <BreadcrumbSeparator />
-              <BreadcrumbItem>
+              <BreadcrumbSeparator className="shrink-0" />
+              <BreadcrumbItem className="shrink-0">
                 <BreadcrumbLink asChild>
                   <Link href={paths.producers}>{t("shop.producers")}</Link>
                 </BreadcrumbLink>
               </BreadcrumbItem>
-              <BreadcrumbSeparator />
-              <BreadcrumbItem>
-                <BreadcrumbPage>{shownProducerName}</BreadcrumbPage>
+              <BreadcrumbSeparator className="shrink-0" />
+              <BreadcrumbItem className="min-w-0">
+                <BreadcrumbPage className="block truncate">
+                  {shownProducerName}
+                </BreadcrumbPage>
               </BreadcrumbItem>
             </BreadcrumbList>
           </Breadcrumb>
@@ -720,16 +781,14 @@ export async function renderProducerPublicPage(options: {
           {factEntries.length > 0 ? (
             <div className="mt-4 grid grid-cols-2 gap-3">
               {factEntries.map(
-                ({ id, label, value, href, richText, wideOnMobile }) => (
+                ({ id, label, value, href, richText, fullWidth }) => (
                   <SpecCell
                     key={id}
                     label={label}
                     value={value}
                     href={href}
                     richText={richText}
-                    className={
-                      wideOnMobile ? "col-span-2 sm:col-span-1" : undefined
-                    }
+                    className={fullWidth ? "col-span-2" : undefined}
                   />
                 ),
               )}
@@ -804,7 +863,7 @@ export async function renderProducerPublicPage(options: {
             <p className="mt-6 text-sm">
               <Link
                 href={profileCopy.belowGridLink.href}
-                className="underline underline-offset-4 hover:text-foreground"
+                className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground"
               >
                 {profileCopy.belowGridLink.label}
               </Link>

@@ -70,6 +70,8 @@ describe("producer profile v4.1 content", () => {
       "La Graine Sauvage — natural wine producer in Languedoc",
     );
     expect(graineEn.title).not.toContain("Sybil");
+    expect(graineEn.byline).toBe("Axel Samuelson, founder of PACT");
+    expect(graineEn.byline).not.toMatch(/^By /);
   });
 
   it("avoids forbidden sulphite and jargon phrases", () => {

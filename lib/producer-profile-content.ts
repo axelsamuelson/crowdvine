@@ -36,7 +36,8 @@ export type ProducerProfileContent = {
 };
 
 const BYLINE_SV = "Av Axel Samuelson, grundare av PACT";
-const BYLINE_EN = "By Axel Samuelson, founder of PACT";
+/** EN byline without leading "By" (Inès PR358 review). */
+const BYLINE_EN = "Axel Samuelson, founder of PACT";
 
 const SOURCE_SV =
   "Uppgifterna om odling, vinifikation och tillsatser kommer från producenten.";
