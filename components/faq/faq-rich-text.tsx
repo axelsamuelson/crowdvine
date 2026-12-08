@@ -35,8 +35,19 @@ export function renderFaqRichText(
     } else if (italic) {
       nodes.push(<em key={`${keyPrefix}-i-${match.index}`}>{italic}</em>);
     } else if (label && markdownHref) {
+      const mailto = /^mailto:/i.test(markdownHref);
       const external = /^https?:\/\//.test(markdownHref);
-      if (external) {
+      if (mailto) {
+        nodes.push(
+          <a
+            key={`${keyPrefix}-a-${match.index}`}
+            href={markdownHref}
+            className={LINK_CLASS}
+          >
+            {label}
+          </a>,
+        );
+      } else if (external) {
         nodes.push(
           <a
             key={`${keyPrefix}-a-${match.index}`}

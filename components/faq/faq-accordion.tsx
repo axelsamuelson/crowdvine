@@ -4,7 +4,7 @@ import * as AccordionPrimitive from "@radix-ui/react-accordion";
 import { ChevronRight } from "lucide-react";
 import { useCallback, useState } from "react";
 
-import { renderFaqRichText } from "@/components/faq/faq-rich-text";
+import { FaqAnswerBody } from "@/components/faq/faq-answers-markup";
 import { AnalyticsTracker } from "@/lib/analytics/event-tracker";
 import type { AppLocale } from "@/lib/i18n/locale";
 import type { FaqQuestion } from "@/lib/i18n/faq-page-content";
@@ -68,18 +68,13 @@ export function FaqAccordion({ questions, locale }: FaqAccordionProps) {
             </AccordionPrimitive.Trigger>
           </AccordionPrimitive.Header>
           <AccordionPrimitive.Content
-            // No height keyframe animation: overflow+height anims clip long
-            // answers mid-open (and can leave content truncated). Chevron still rotates.
+            // Keep answers in the DOM (SSR + closed) for SEO / FAQPage parity.
+            // Hide closed panels with CSS — no height keyframes (those clipped).
+            forceMount
             className="data-[state=closed]:hidden"
             data-testid={`faq-content-${item.id}`}
           >
-            <div className="space-y-4 pb-4 text-[17px] leading-[1.75] text-foreground/80">
-              {item.answerParagraphs.map((paragraph, index) => (
-                <p key={`${item.id}-${index}`}>
-                  {renderFaqRichText(paragraph, `${item.id}-${index}`)}
-                </p>
-              ))}
-            </div>
+            <FaqAnswerBody question={item} />
           </AccordionPrimitive.Content>
         </AccordionPrimitive.Item>
       ))}

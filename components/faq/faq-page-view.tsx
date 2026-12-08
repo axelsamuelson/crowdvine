@@ -43,7 +43,7 @@ export function FaqPageView({
           </div>
 
           <p className="mt-10 text-[17px] leading-[1.75] text-foreground/80">
-            {content.closing}
+            {renderFaqRichText(content.closing, "faq-closing")}
           </p>
         </div>
       </main>

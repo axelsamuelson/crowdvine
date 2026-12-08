@@ -48,7 +48,8 @@ function buildSvContent(): FaqPageContent {
     h1: "Vanliga frågor",
     intro:
       "Så här beställer du naturvin från PACT. Priser och frakt är i svenska kronor och inkluderar moms. Den juridiska texten finns i [köpvillkoren](/villkor).",
-    closing: "Hittar du inte svaret? Mejla customer@pactwines.com.",
+    closing:
+      "Hittar du inte svaret? Mejla [customer@pactwines.com](mailto:customer@pactwines.com).",
     questions: [
       {
         id: "how_to_order",
@@ -70,7 +71,7 @@ function buildSvContent(): FaqPageContent {
         question: "Vilka leveranssätt finns?",
         answerParagraphs: [
           "Två sätt, du väljer i kassan.",
-          "*Delad pall* — lägre flaskpris. Frakt 99 kr per order inkl. moms. Inget debiteras nu. Kortet debiteras först när pallen stänger. Leverans inom 30 dagar efter stängningen, normalt 2–3 veckor. Fram till att pallen stänger kan du avbryta utan kostnad. Har du ett konto gör du det där, annars mejlar du customer@pactwines.com.",
+          "*Delad pall* — lägre flaskpris. Frakt 99 kr per order inkl. moms. Inget debiteras nu. Kortet debiteras först när pallen stänger. Leverans inom 30 dagar efter stängningen, normalt 2–3 veckor. Fram till att pallen stänger kan du avbryta utan kostnad. Har du ett konto gör du det där, annars mejlar du [customer@pactwines.com](mailto:customer@pactwines.com).",
           "*Direktleverans* — med UPS Standard. Flaskpriset är 5 % högre än pallpriset, avrundat till hela kronor. Frakt 149 kr inkl. moms per låda om 6 flaskor. Kortet debiteras när du köper. Leverans normalt inom 5–10 arbetsdagar från att ordern är bekräftad och betald. UPS kontrollerar vid överlämningen att du har fyllt 20 år.",
           `Läs mer i ${guide}.`,
         ],
@@ -117,7 +118,8 @@ function buildEnContent(): FaqPageContent {
     h1: "Frequently asked questions",
     intro:
       "This is how you order natural wine from PACT. Prices and shipping are in Swedish kronor and include VAT. The legal terms are in the [terms of purchase](/terms).",
-    closing: "Can't find the answer? Email customer@pactwines.com.",
+    closing:
+      "Can't find the answer? Email [customer@pactwines.com](mailto:customer@pactwines.com).",
     questions: [
       {
         id: "how_to_order",
@@ -139,7 +141,7 @@ function buildEnContent(): FaqPageContent {
         question: "What are the delivery options?",
         answerParagraphs: [
           "Two options, chosen at checkout.",
-          "*Shared pallet* — lower bottle price. Shipping is SEK 99 per order incl. VAT. Nothing is charged now. Your card is charged only when the pallet closes. Delivery within 30 days after closing, normally 2–3 weeks. Until the pallet closes you can cancel free of charge. If you have an account you can do it there; otherwise email customer@pactwines.com.",
+          "*Shared pallet* — lower bottle price. Shipping is SEK 99 per order incl. VAT. Nothing is charged now. Your card is charged only when the pallet closes. Delivery within 30 days after closing, normally 2–3 weeks. Until the pallet closes you can cancel free of charge. If you have an account you can do it there; otherwise email [customer@pactwines.com](mailto:customer@pactwines.com).",
           "*Direct delivery* — with UPS Standard. The bottle price is 5% higher than the pallet price, rounded to whole kronor. Shipping is SEK 149 incl. VAT per box of 6 bottles. Your card is charged when you buy. Delivery is normally 5–10 business days from when the order is confirmed and paid. UPS checks at handover that you are 20 or older.",
           `Read more in ${guide}.`,
         ],
@@ -196,8 +198,8 @@ export function faqPageUrls(baseUrl: string): {
   return {
     en: `${baseUrl}/faq`,
     sv: `${baseUrl}/vanliga-fragor`,
-    // Sweden-first CRO surface: unmatched languages land on Swedish.
-    xDefault: `${baseUrl}/vanliga-fragor`,
+    // Match other bilingual pages (about/legal): x-default → English.
+    xDefault: `${baseUrl}/faq`,
   };
 }
 

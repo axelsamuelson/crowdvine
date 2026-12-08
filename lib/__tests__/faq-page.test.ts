@@ -1,5 +1,10 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { FaqAnswerBody } from "@/components/faq/faq-answers-markup";
 import {
   buildStandaloneFaqPageJsonLd,
   FAQ_FROM_GUIDE_LINK_LABEL,
@@ -37,8 +42,11 @@ describe("FAQ page content", () => {
       "Hur fungerar lådorna om 6 flaskor?",
     );
     expect(sv.questions[6]?.question).toBe("Behöver jag ett konto?");
-    expect(sv.closing).toBe(
-      "Hittar du inte svaret? Mejla customer@pactwines.com.",
+    expect(sv.closing).toContain(
+      "[customer@pactwines.com](mailto:customer@pactwines.com)",
+    );
+    expect(sv.questions[2]?.answerParagraphs.join(" ")).toContain(
+      "[customer@pactwines.com](mailto:customer@pactwines.com)",
     );
   });
 
@@ -49,8 +57,11 @@ describe("FAQ page content", () => {
     expect(en.intro).toContain("terms of purchase");
     expect(en.intro).toContain("/terms");
     expect(en.questions[0]?.question).toBe("How do I order?");
-    expect(en.closing).toBe(
-      "Can't find the answer? Email customer@pactwines.com.",
+    expect(en.closing).toContain(
+      "[customer@pactwines.com](mailto:customer@pactwines.com)",
+    );
+    expect(en.questions[2]?.answerParagraphs.join(" ")).toContain(
+      "[customer@pactwines.com](mailto:customer@pactwines.com)",
     );
   });
 
@@ -100,8 +111,15 @@ describe("FAQ page content", () => {
         expect(entity.acceptedAnswer["@type"]).toBe("Answer");
         expect(entity.acceptedAnswer.text).toBe(faqAnswerPlainText(question));
         expect(entity.acceptedAnswer.text).not.toContain("](");
+        expect(entity.acceptedAnswer.text).not.toContain("mailto:");
         expect(entity.acceptedAnswer.text).not.toMatch(/\*[^*]+\*/);
       }
+      expect(faqAnswerPlainText(content.questions[2]!)).toContain(
+        "customer@pactwines.com",
+      );
+      expect(faqAnswerPlainText(content.questions[2]!)).not.toContain(
+        "mailto:",
+      );
     }
   });
 
@@ -122,7 +140,7 @@ describe("FAQ page content", () => {
     const urls = faqPageUrls("https://pactwines.com");
     expect(urls.sv).toBe("https://pactwines.com/vanliga-fragor");
     expect(urls.en).toBe("https://pactwines.com/faq");
-    expect(urls.xDefault).toBe("https://pactwines.com/vanliga-fragor");
+    expect(urls.xDefault).toBe("https://pactwines.com/faq");
   });
 
   it("adds Margaux-approved FAQ link from the home-delivery guide without renaming existing labels", () => {
@@ -142,5 +160,51 @@ describe("FAQ page content", () => {
       (link) => link.href.sv === "/guider/kopa-naturvin-online",
     );
     expect(buyLink?.label.sv).toBe("Köp naturvin online →");
+  });
+
+  it("SSR-renders all seven answer bodies with guide + mailto links in the HTML", () => {
+    const accordionSrc = readFileSync(
+      join(process.cwd(), "components/faq/faq-accordion.tsx"),
+      "utf8",
+    );
+    expect(accordionSrc).toMatch(/forceMount/);
+    expect(accordionSrc).toMatch(/data-\[state=closed\]:hidden/);
+
+    for (const locale of ["sv", "en"] as const) {
+      const content = faqPageContentForLocale(locale);
+      const html = content.questions
+        .map((question) =>
+          renderToStaticMarkup(
+            createElement(FaqAnswerBody, { question }),
+          ),
+        )
+        .join("\n");
+
+      expect(html.match(/data-testid="faq-answer-body-/g)?.length).toBe(7);
+      for (const question of content.questions) {
+        expect(html).toContain(`data-testid="faq-answer-body-${question.id}"`);
+        // First paragraph text is present (plain, not joined across <p> tags).
+        const firstPara = question.answerParagraphs[0] ?? "";
+        const snippet = firstPara.replace(/\*[^*]+\*/g, "").slice(0, 32);
+        expect(html).toContain(snippet);
+      }
+      expect(html).toContain('href="mailto:customer@pactwines.com"');
+      if (locale === "sv") {
+        expect(html).toContain('href="/guider/hemleverans-av-naturvin"');
+        expect(html).toContain("Så fungerar hemleverans");
+        expect(
+          (html.match(/href="\/guider\/hemleverans-av-naturvin"/g) || [])
+            .length,
+        ).toBeGreaterThanOrEqual(2);
+      } else {
+        expect(html).toContain('href="/guides/natural-wine-home-delivery"');
+        expect(html).toContain("How home delivery works");
+        expect(
+          (
+            html.match(/href="\/guides\/natural-wine-home-delivery"/g) || []
+          ).length,
+        ).toBeGreaterThanOrEqual(2);
+      }
+    }
   });
 });
