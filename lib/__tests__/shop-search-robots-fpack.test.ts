@@ -55,4 +55,11 @@ describe("shopSearchParamsRobots + fpack", () => {
     );
     expect(src).toMatch(/FpackSeoEffects/);
   });
+
+  it("middleware sets X-Robots-Tag noindex,follow for shop ?fpack=", () => {
+    const src = readFileSync(resolve(process.cwd(), "middleware.ts"), "utf8");
+    expect(src).toMatch(/X-Robots-Tag/);
+    expect(src).toMatch(/noindex, follow/);
+    expect(src).toMatch(/searchParams\.has\("fpack"\)/);
+  });
 });

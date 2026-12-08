@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import {
   packingSourceShortHash,
@@ -31,9 +30,8 @@ describe("wholesalerPublicPackSlug", () => {
       /^blandlada-france-[a-f0-9]{8}$/,
     );
     expect(slug).not.toMatch(/clos|gabriel|gamma|wines|sa/i);
-    expect(
-      createHash("sha256").update(id, "utf8").digest("hex").slice(0, 8),
-    ).toBe(packingSourceShortHash(id));
+    expect(packingSourceShortHash(id)).toMatch(/^[a-f0-9]{8}$/);
+    expect(packingSourceShortHash(id)).toBe(packingSourceShortHash(id));
   });
 
   it("differs by packing source even for the same region", () => {

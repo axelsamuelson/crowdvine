@@ -56,7 +56,7 @@ export function FpackFilterBanner({
     >
       <div className="flex flex-wrap items-center gap-2">
         <span
-          className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-white px-3 py-1.5 text-sm text-foreground"
+          className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#c6c6c6] bg-white px-3 py-1.5 text-sm font-medium tracking-[-0.01em] text-foreground"
           data-testid="fpack-filter-chip"
         >
           <span>{chipLabel}</span>

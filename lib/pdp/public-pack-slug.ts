@@ -7,7 +7,6 @@
  * readability; the hash selects the exact sender.
  */
 
-import { createHash } from "node:crypto";
 import type { AppLocale } from "@/lib/i18n/locale";
 import { wholesalerBoxRegionLabel } from "@/lib/cart/packing-source-display";
 import type { PackingSourceKind } from "@/lib/cart/packing-source";
@@ -26,12 +25,19 @@ export function slugifyPackLabel(raw: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
-/** Opaque 8-char hex token of packingSourceId — never company name. */
+/**
+ * Opaque 8-char hex token of packingSourceId — never company name.
+ * Isomorphic (no node:crypto) so PLP client filters can import this module.
+ * FNV-1a 32-bit, hex-padded — stable across Node and browsers.
+ */
 export function packingSourceShortHash(packingSourceId: string): string {
-  return createHash("sha256")
-    .update(String(packingSourceId ?? ""), "utf8")
-    .digest("hex")
-    .slice(0, 8);
+  const input = String(packingSourceId ?? "");
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < input.length; i++) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, "0");
 }
 
 /**
