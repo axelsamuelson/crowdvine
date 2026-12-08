@@ -78,7 +78,61 @@ const BREAKDOWN_SEGMENT_STYLES: Record<
   },
 };
 
-function getSegmentStyle(lineKey: BreakdownLineKey) {
+/** Consumer PDP / balanceToDisplayedPrice — foreground / muted / border only. */
+const MONOCHROME_SEGMENT_STYLES: Record<
+  BreakdownLineKey,
+  { bar: string; value: string; dot: string }
+> = {
+  bottleCost: {
+    bar: "bg-foreground",
+    value: "text-foreground",
+    dot: "bg-foreground",
+  },
+  alcoholTax: {
+    bar: "bg-foreground/70",
+    value: "text-foreground",
+    dot: "bg-foreground/70",
+  },
+  shipping: {
+    bar: "bg-muted-foreground",
+    value: "text-muted-foreground",
+    dot: "bg-muted-foreground",
+  },
+  margin: {
+    bar: "bg-foreground/55",
+    value: "text-foreground",
+    dot: "bg-foreground/55",
+  },
+  vat: {
+    bar: "bg-muted-foreground/80",
+    value: "text-muted-foreground",
+    dot: "bg-muted-foreground/80",
+  },
+  handling: {
+    bar: "bg-border",
+    value: "text-muted-foreground",
+    dot: "bg-border",
+  },
+  memberDiscount: {
+    bar: "bg-foreground/40",
+    value: "text-muted-foreground",
+    dot: "bg-foreground/40",
+  },
+};
+
+function getSegmentStyle(
+  lineKey: BreakdownLineKey,
+  monochrome = false,
+) {
+  if (monochrome) {
+    return (
+      MONOCHROME_SEGMENT_STYLES[lineKey] ?? {
+        bar: "bg-muted-foreground",
+        value: "text-foreground",
+        dot: "bg-muted-foreground",
+      }
+    );
+  }
   return (
     BREAKDOWN_SEGMENT_STYLES[lineKey] ?? {
       bar: "bg-muted-foreground",
@@ -173,6 +227,7 @@ function PriceBreakdownContent({
   tableRows,
   roundMoney = "ceil",
   hideIntro = false,
+  monochrome = false,
 }: Pick<
   PriceBreakdownProps,
   | "totalPrice"
@@ -186,6 +241,7 @@ function PriceBreakdownContent({
 > & {
   barSegments: BarSegment[];
   tableRows: TableRow[];
+  monochrome?: boolean;
 }) {
   const { t } = useTranslations();
   const { formatSek } = useDisplayMoney();
@@ -239,7 +295,7 @@ function PriceBreakdownContent({
       <div className="flex items-center gap-4">
         <div className="flex-1 rounded-full h-3 overflow-hidden flex bg-muted/30">
           {barSegments.map((component, index) => {
-            const segmentStyle = getSegmentStyle(component.lineKey);
+            const segmentStyle = getSegmentStyle(component.lineKey, monochrome);
             const widthPct = widthPcts[index];
             const label = lineLabel(component.lineKey);
             return (
@@ -262,7 +318,7 @@ function PriceBreakdownContent({
 
       <div className="space-y-2">
         {tableRows.map((row) => {
-          const segmentStyle = getSegmentStyle(row.lineKey);
+          const segmentStyle = getSegmentStyle(row.lineKey, monochrome);
           const label = lineLabel(row.lineKey);
           const amountStr =
             row.lineKey === "memberDiscount"
@@ -518,6 +574,7 @@ export function PriceBreakdown({
     tableRows,
     roundMoney,
     hideIntro,
+    monochrome: balanceToDisplayedPrice,
   };
 
   if (variant === "inline") {

@@ -160,6 +160,8 @@
     "searchConfirm": "Confirm",
     "searchSuggestionsAria": "Search suggestions",
     "clearSearch": "Clear search",
+    "fpackMixHint": "These wines can be mixed in the same box of six.",
+    "fpackClearAria": "Clear filter: {label}",
     "noProductsFound": "No products found",
     "noSearchResults": "No wines match “{query}”",
     "noSearchResultsHint": "Try a producer name, wine title, grape, or color — accents and spelling variants are fine.",

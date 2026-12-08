@@ -6,6 +6,7 @@ import { B2cOnly } from "@/components/commerce/b2c-only";
 import { CategoryFaqSection } from "@/components/shop/category-faq-section";
 import { CategoryPillLinks } from "@/components/shop/category-pill-links";
 import { ShopRegionLinks } from "@/components/shop/shop-region-links";
+import { FpackSeoEffects } from "@/components/shop/fpack-seo-effects";
 import { mapProductDataToShopProducts } from "@/lib/map-product-data-to-shop-product";
 import { getIndexableRegionLinks } from "@/lib/shop/indexable-region-links";
 import { getCachedShopProducts } from "@/lib/shop/cached-shop-products";
@@ -245,6 +246,9 @@ export async function MainShopContent({
 
   return (
     <>
+      <Suspense fallback={null}>
+        <FpackSeoEffects />
+      </Suspense>
       <Suspense fallback={null}>
         <ShopRootJsonLd locale={locale} />
       </Suspense>

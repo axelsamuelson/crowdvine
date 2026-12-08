@@ -36,6 +36,8 @@ import { filterProductsByFarming } from "@/lib/shop/farming-filter";
 import { filterProductsByRegions } from "@/lib/shop/filter-products-by-region";
 import { filterProductsBySource } from "@/lib/shop/filter-products-by-source";
 import { filterProductsByPackingSource } from "@/lib/shop/filter-products-by-packing-source";
+import { FpackFilterBanner } from "@/components/shop/fpack-filter-banner";
+
 interface ProductListContentProps {
   products: Product[];
   collections: ShopProducerLink[];
@@ -347,6 +349,10 @@ export function ProductListContent({
         </div>
       ) : null}
 
+      {packingSourceFilters.length > 0 ? (
+        <FpackFilterBanner products={filteredProducts} />
+      ) : null}
+
       {filteredProducts.length > 0 ? (
         staticGrid ? (
           <ProductListHydrationGate staticGrid={staticGrid}>
@@ -357,6 +363,7 @@ export function ProductListContent({
                   product={product}
                   index={index}
                   listSearchQuery={activeSearchQuery}
+                  plainAnchor={packingSourceFilters.length > 0}
                 />
               ))}
             </ProductGrid>
@@ -369,6 +376,7 @@ export function ProductListContent({
                 product={product}
                 index={index}
                 listSearchQuery={activeSearchQuery}
+                plainAnchor={packingSourceFilters.length > 0}
               />
             ))}
           </ProductGrid>

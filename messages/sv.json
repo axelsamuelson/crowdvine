@@ -160,6 +160,8 @@
     "searchConfirm": "Bekräfta",
     "searchSuggestionsAria": "Sökförslag",
     "clearSearch": "Rensa sökning",
+    "fpackMixHint": "Vinerna här kan blandas i samma låda om sex flaskor.",
+    "fpackClearAria": "Rensa filter: {label}",
     "noProductsFound": "Inga produkter hittades",
     "noSearchResults": "Inga viner matchar ”{query}”",
     "noSearchResultsHint": "Prova producent, vin, druva eller färg — accenter och stavningsvarianter funkar.",
