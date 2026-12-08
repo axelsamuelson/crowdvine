@@ -372,7 +372,7 @@
       "priceBreakdownSharedBody": "Flaskpriset ovan. Frakt 99 kr per order inkl. moms. Inget debiteras nu; kortet debiteras först när pallen stänger. Leverans inom 30 dagar efter stängningen, normalt 2–3 veckor.",
       "priceBreakdownDirectHeading": "Direktleverans",
       "priceBreakdownDirectBody": "Med UPS Standard. Flaskpriset är 5 % högre, avrundat till hela kronor. Frakt 149 kr inkl. moms per låda om 6 flaskor. Kortet debiteras när du köper. Leverans normalt 5–10 arbetsdagar. UPS kontrollerar vid överlämningen att du har fyllt 20 år.",
-      "priceBreakdownExample": "Exempel: 6 flaskor à 496 kr blir 3 075 kr med delad pall (frakt 99 kr) och 3 275 kr med direktleverans (6 × 521 kr + 149 kr). Inga andra avgifter tillkommer.",
+      "priceBreakdownExample": "Exempel: {packBottles} flaskor à {bottle} kr blir {sharedTotal} kr med delad pall (frakt {sharedShipping} kr) och {directTotal} kr med direktleverans ({packBottles} × {directBottle} kr + {directShipping} kr). Inga andra avgifter tillkommer.",
       "boxOfSixPrice": "Låda om 6 flaskor: {amount}",
       "faqLink": "Vanliga frågor",
       "palletLoading": "Laddar pallstatus…",
