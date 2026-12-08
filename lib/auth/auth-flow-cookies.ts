@@ -160,7 +160,7 @@ export function isCheckoutReturnPath(
 /**
  * Checkout email-step pairing: flow cookie set by CheckoutEmailAuth AND
  * raw next is a real checkout path (missing next / /checkoutfoo → false).
- * safeNextPath defaults must not influence this decision.
+ * safeNextPath / cv_auth_next must not influence this decision.
  */
 export function shouldUseCheckoutAuthAnalytics(opts: {
   authFlowCookie: string | null | undefined;
@@ -169,6 +169,20 @@ export function shouldUseCheckoutAuthAnalytics(opts: {
   return (
     opts.authFlowCookie === AUTH_FLOW_CHECKOUT &&
     isCheckoutReturnPath(opts.rawNext)
+  );
+}
+
+/**
+ * auth-code-error recovery: pair when query ?next is checkout AND a valid
+ * analytics sid cookie remains — without writing cv_auth_flow during render.
+ */
+export function shouldPairCheckoutOnAuthCodeError(opts: {
+  rawNext: string | null | undefined;
+  analyticsSessionId: string | null | undefined;
+}): boolean {
+  return (
+    isCheckoutReturnPath(opts.rawNext) &&
+    Boolean(normalizeClientAnalyticsSessionId(opts.analyticsSessionId))
   );
 }
 

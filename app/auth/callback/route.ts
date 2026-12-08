@@ -3,6 +3,7 @@ import { createServerClient } from "@supabase/ssr";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import {
   AUTH_FLOW_COOKIE,
+  AUTH_NEXT_COOKIE,
   shouldUseCheckoutAuthAnalytics,
 } from "@/lib/auth/auth-flow-cookies";
 import {
@@ -27,9 +28,15 @@ export function rawQueryNextParam(
   return path;
 }
 
-/** Redirect target when query next is absent — not used for checkout pairing. */
-function redirectTarget(rawNext: string | null): string {
-  return rawNext ?? "/";
+/**
+ * Where the user is sent after login (not used for checkout analytics).
+ * Query ?next → cv_auth_next → `/`.
+ */
+export function postAuthRedirectTarget(
+  queryNext: string | null,
+  nextCookie: string | null | undefined,
+): string {
+  return queryNext ?? rawQueryNextParam(nextCookie) ?? "/";
 }
 
 function appendNextIfPresent(url: URL, rawNext: string | null): void {
@@ -58,9 +65,13 @@ export async function GET(request: NextRequest) {
   const code = searchParams.get("code");
   const tokenHash = searchParams.get("token_hash");
   const typeParam = searchParams.get("type");
-  // Query ?next only — never fall back to cv_auth_next (set by all flows, 60 min).
+  // (a) Checkout pairing: query ?next only — never cv_auth_next.
   const rawNext = rawQueryNextParam(searchParams.get("next"));
-  const redirectTo = redirectTarget(rawNext);
+  // (b) Redirect UX: query → cv_auth_next → / (does not count as checkout).
+  const redirectTo = postAuthRedirectTarget(
+    rawNext,
+    request.cookies.get(AUTH_NEXT_COOKIE)?.value,
+  );
 
   const errorUrl = new URL("/auth/auth-code-error", origin);
   appendNextIfPresent(errorUrl, rawNext);
@@ -76,6 +87,7 @@ export async function GET(request: NextRequest) {
   }
 
   // PKCE authorization code → browser exchange only (see file header).
+  // Forward query next only (omit when absent); pkce uses cookie for redirect UX.
   if (code) {
     const pkce = new URL("/auth/pkce", origin);
     pkce.searchParams.set("code", code);
@@ -122,7 +134,7 @@ export async function GET(request: NextRequest) {
 
   if (user?.id) {
     const cookies = signupCookiesFromRequest(request);
-    // Checkout pairing: cv_auth_flow + query ?next only (never cv_auth_next cookie).
+    // Checkout pairing: cv_auth_flow + query ?next only (never cv_auth_next).
     const isCheckout = shouldUseCheckoutAuthAnalytics({
       authFlowCookie: request.cookies.get(AUTH_FLOW_COOKIE)?.value ?? null,
       rawNext,

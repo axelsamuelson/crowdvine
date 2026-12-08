@@ -4,11 +4,13 @@ import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
+  AUTH_NEXT_COOKIE,
   clearAuthAnalyticsCookiesClient,
   clearAuthEmailCookie,
   clearAuthFlowCookieClient,
   clearAuthNextCookieClient,
   readAuthAnalyticsCookiesClient,
+  readAuthCookie,
   readAuthFlowCookieClient,
   shouldUseCheckoutAuthAnalytics,
 } from "@/lib/auth/auth-flow-cookies";
@@ -19,9 +21,10 @@ function rawQueryNext(raw: string | null): string | null {
   return null;
 }
 
-/** Redirect only — missing next → `/` (never counts as checkout). */
+/** Redirect only — query → cv_auth_next → `/` (never counts as checkout). */
 function redirectTarget(rawNext: string | null): string {
-  return rawNext ?? "/";
+  if (rawNext) return rawNext;
+  return rawQueryNext(readAuthCookie(AUTH_NEXT_COOKIE)) ?? "/";
 }
 
 /**

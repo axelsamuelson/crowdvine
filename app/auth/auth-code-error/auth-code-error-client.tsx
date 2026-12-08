@@ -19,20 +19,19 @@ import { getAnalyticsSessionId } from "@/lib/analytics/event-tracker";
 import { claimOnce } from "@/lib/analytics/emit-once";
 import {
   AUTH_EMAIL_COOKIE,
+  AUTH_NEXT_COOKIE,
   clearAuthAnalyticsCookiesClient,
   clearAuthEmailCookie,
   clearAuthFlowCookieClient,
   clearAuthNextCookieClient,
-  isCheckoutReturnPath,
   pickAuthAnalyticsSessionIdForResend,
   readAuthAnalyticsCookiesClient,
   readAuthCookie,
-  readAuthFlowCookieClient,
   setAuthAnalyticsCookies,
   setAuthEmailCookie,
   setAuthFlowCheckoutCookie,
   setAuthNextCookie,
-  shouldUseCheckoutAuthAnalytics,
+  shouldPairCheckoutOnAuthCodeError,
 } from "@/lib/auth/auth-flow-cookies";
 import {
   getSupabaseBrowserClient,
@@ -47,9 +46,11 @@ function rawQueryNext(raw: string | null): string | null {
   return null;
 }
 
-/** Redirect only — missing next → `/` (never counts as checkout). */
+/** Redirect only — query → cv_auth_next → `/` (never counts as checkout). */
 function redirectTarget(rawNext: string | null): string {
-  return rawNext ?? "/";
+  if (rawNext) return rawNext;
+  const fromCookie = rawQueryNext(readAuthCookie(AUTH_NEXT_COOKIE));
+  return fromCookie ?? "/";
 }
 
 function otpResentKey(email: string): string {
@@ -107,17 +108,11 @@ export default function AuthCodeErrorClient() {
   const searchParams = useSearchParams();
   const rawNext = rawQueryNext(searchParams.get("next"));
   const next = redirectTarget(rawNext);
-  // If PKCE cleared cv_auth_flow but sid remains + next is checkout, restore flow for recovery.
-  if (
-    isCheckoutReturnPath(rawNext) &&
-    readAuthAnalyticsCookiesClient().analyticsSessionId &&
-    readAuthFlowCookieClient() !== "checkout"
-  ) {
-    setAuthFlowCheckoutCookie();
-  }
-  const isCheckoutPairing = shouldUseCheckoutAuthAnalytics({
-    authFlowCookie: readAuthFlowCookieClient(),
+  // Decide checkout from query ?next + valid sid cookie — do not write cv_auth_flow here.
+  const priorAnalytics = readAuthAnalyticsCookiesClient();
+  const isCheckoutPairing = shouldPairCheckoutOnAuthCodeError({
     rawNext,
+    analyticsSessionId: priorAnalytics.analyticsSessionId,
   });
 
   const [email, setEmail] = useState("");
@@ -178,6 +173,8 @@ export default function AuthCodeErrorClient() {
               analyticsSessionId: sid,
               wallReason: prior.wallReason,
             });
+            // Successful checkout recovery send — mark flow for magic-link callback.
+            setAuthFlowCheckoutCookie();
           }
         }
         const origin = window.location.origin;
