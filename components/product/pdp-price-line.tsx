@@ -135,9 +135,10 @@ export function PdpPriceLine({
               <PriceBreakdown
                 costAmount={breakdown.cost}
                 alcoholTax={breakdown.alcoholTax}
-                shipping={breakdown.shipping}
                 margin={0}
                 vat={breakdown.vat}
+                // Bottle price actually shown in the view (pallet list unit today;
+                // pass direct-delivery +5% here if that becomes the on-screen price).
                 totalPrice={breakdown.listTotalInclVat ?? breakdown.total}
                 marginPercentage={0}
                 originalMarginPercentage={0}
@@ -147,7 +148,8 @@ export function PdpPriceLine({
                 listTotalInclVat={breakdown.listTotalInclVat}
                 roundMoney="ceil"
                 variant="inline"
-                omitLines={["margin", "memberDiscount"]}
+                omitLines={["margin", "memberDiscount", "shipping"]}
+                balanceToDisplayedPrice
                 hideIntro
               />
             </div>

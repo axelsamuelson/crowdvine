@@ -162,7 +162,21 @@ export function resolvePdpSixPackSource(
   const catalog = input.catalog ?? [];
   const owners = countLabelOwners(catalog, label);
   // Must be exactly one sender with this customer-facing name.
+  // Juliette: each packing source must have a unique customer-facing name.
+  // If two wholesalers collapse to the same Blandlåda/Mixed-box label (e.g.
+  // two Languedoc senders → "Blandlåda från Languedoc"), a shop link would be
+  // ambiguous — fall back to B (no link) and warn so ops can rename sources.
   if (owners !== 1) {
+    if (owners > 1) {
+      console.warn(
+        "[pdp] six-pack source label is not unique — using fallback B (no link)",
+        {
+          customerLabel: label,
+          ownerCount: owners,
+          region: input.region ?? null,
+        },
+      );
+    }
     return {
       mode: "fallback",
       sourceType: "wholesaler",

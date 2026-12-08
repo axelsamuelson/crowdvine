@@ -12,8 +12,10 @@ import {
   calculateListCompositionPercentages,
   calculatePercentages,
 } from "@/lib/price-breakdown";
+import { buildConsumerPriceBreakdownDisplay } from "@/lib/pdp/consumer-price-breakdown";
 import { useDisplayMoney } from "@/lib/hooks/use-display-money";
 import { useTranslations } from "@/lib/hooks/use-translations";
+import { roundAmountForDisplay } from "@/lib/shopping-context/format";
 
 export type BreakdownLineKey =
   | "bottleCost"
@@ -21,6 +23,7 @@ export type BreakdownLineKey =
   | "shipping"
   | "margin"
   | "vat"
+  | "handling"
   | "memberDiscount";
 
 const BREAKDOWN_LINE_MESSAGE_KEYS: Record<BreakdownLineKey, string> = {
@@ -29,6 +32,7 @@ const BREAKDOWN_LINE_MESSAGE_KEYS: Record<BreakdownLineKey, string> = {
   shipping: "product.pdp.lineShipping",
   margin: "product.pdp.lineMargin",
   vat: "product.pdp.lineVat",
+  handling: "product.pdp.lineHandling",
   memberDiscount: "product.pdp.lineMemberDiscount",
 };
 
@@ -61,6 +65,11 @@ const BREAKDOWN_SEGMENT_STYLES: Record<
     bar: "bg-rose-500",
     value: "text-rose-600",
     dot: "bg-rose-500",
+  },
+  handling: {
+    bar: "bg-stone-500",
+    value: "text-stone-600",
+    dot: "bg-stone-500",
   },
   memberDiscount: {
     bar: "bg-emerald-500",
@@ -104,6 +113,11 @@ export interface PriceBreakdownProps {
   omitLines?: BreakdownLineKey[];
   /** Skip the composition intro paragraph (PDP uses Camille copy above). */
   hideIntro?: boolean;
+  /**
+   * Consumer PDP (Ingrid): round row amounts in SEK first, add “Hantering och PACT”
+   * so visible rows sum to the bottle price shown in the view. Not Frakt/Shipping.
+   */
+  balanceToDisplayedPrice?: boolean;
 }
 
 /** When margin is 0, give it a small visible share; rest of bar reflects true value proportions */
@@ -175,8 +189,12 @@ function PriceBreakdownContent({
 }) {
   const { t } = useTranslations();
   const { formatSek } = useDisplayMoney();
-  const formatCurrency = (amount: number) =>
-    formatSek(amount, { round: roundMoney });
+  // Round in SEK first, then format the whole-kronor figure. Avoids locale /
+  // currency convert-then-ceil drift (Camille: same wine 88 EN vs 90 SV).
+  const formatCurrency = (amount: number) => {
+    const roundedSek = roundAmountForDisplay(amount, "SEK", roundMoney);
+    return formatSek(roundedSek, { round: "round" });
+  };
   const lineLabel = (lineKey: BreakdownLineKey) =>
     t(BREAKDOWN_LINE_MESSAGE_KEYS[lineKey]);
 
@@ -313,7 +331,30 @@ function buildBreakdownRows(
     hasMemberDiscount,
     memberDiscountAmount = 0,
     memberDiscountPercent = 0,
+    balanceToDisplayedPrice = false,
+    roundMoney = "ceil",
   } = props;
+
+  if (balanceToDisplayedPrice) {
+    const display = buildConsumerPriceBreakdownDisplay({
+      costSek: costAmount,
+      alcoholTaxSek: alcoholTax,
+      vatSek: vat,
+      displayedPriceSek: totalPrice,
+      round: roundMoney,
+    });
+    const tableRows: TableRow[] = display.rows.map((row) => ({
+      lineKey: row.lineKey,
+      amount: row.amountSek,
+      rowPercent: row.percent,
+    }));
+    const barSegments: BarSegment[] = display.rows.map((row) => ({
+      lineKey: row.lineKey,
+      amount: row.amountSek,
+      percentage: row.percent,
+    }));
+    return { barSegments, tableRows };
+  }
 
   const barFromList = listBarPct != null;
   const bp = barFromList
@@ -413,6 +454,7 @@ export function PriceBreakdown({
   productId,
   omitLines,
   hideIntro = false,
+  balanceToDisplayedPrice = false,
 }: PriceBreakdownProps) {
   const { t } = useTranslations();
   const [isOpen, setIsOpen] = useState(false);
@@ -458,6 +500,8 @@ export function PriceBreakdown({
       memberDiscountAmount,
       listTotalInclVat,
       omitLines,
+      balanceToDisplayedPrice,
+      roundMoney,
     },
     listBarPct,
     denomPct,

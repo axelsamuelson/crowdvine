@@ -35,7 +35,8 @@ export function PdpBoxPriceLine({
   return (
     <p
       className={cn(
-        "text-sm text-muted-foreground tabular-nums",
+        // Whole line stays on one row at the ~510px two-column breakpoint.
+        "whitespace-nowrap text-sm text-muted-foreground tabular-nums",
         className,
       )}
       data-testid="pdp-box-price-line"

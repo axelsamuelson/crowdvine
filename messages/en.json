@@ -397,6 +397,7 @@
       "lineShipping": "Shipping",
       "lineMargin": "Margin",
       "lineVat": "VAT",
+      "lineHandling": "Handling and PACT",
       "lineMemberDiscount": "Member discount",
       "breadcrumbProducerWines": "{producer} wines",
       "recommendationsTitle": "Recommended Wines",
@@ -448,7 +449,7 @@
   },
   "commerce": {
     "minSixMix": "Boxes of 6 bottles – mix in the same box.",
-    "minSixSameSender": "Boxes of 6 bottles from the same sender – mix freely in the box.",
+    "minSixSameSender": "Boxes of 6 bottles from the same sender – mix different wines in the box.",
     "minSixMixFromBefore": "Boxes of 6 bottles – mix with other wines from ",
     "minSixMixInBefore": "Boxes of 6 bottles – mix with other wines in ",
     "minSixMixFromAfter": ".",

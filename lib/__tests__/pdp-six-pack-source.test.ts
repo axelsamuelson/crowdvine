@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { wholesalerPublicPackSlug } from "@/lib/pdp/public-pack-slug";
 import {
   resolvePdpSixPackSource,
@@ -93,20 +93,49 @@ describe("resolvePdpSixPackSource — wholesaler / mixed box", () => {
   });
 
   it("falls back when two wholesalers share the same region label", () => {
-    const result = resolvePdpSixPackSource({
-      locale: "sv",
-      sourceType: "wholesaler",
-      sourceName: "Alpha",
-      region: "Loire",
-      catalog: [loireA, loireB, languedocOnly],
-    });
-    expect(result).toEqual({
-      mode: "fallback",
-      sourceType: "wholesaler",
-      label: null,
-      href: null,
-      linkPreposition: null,
-    });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const result = resolvePdpSixPackSource({
+        locale: "sv",
+        sourceType: "wholesaler",
+        sourceName: "Alpha",
+        region: "Loire",
+        catalog: [loireA, loireB, languedocOnly],
+      });
+      expect(result).toEqual({
+        mode: "fallback",
+        sourceType: "wholesaler",
+        label: null,
+        href: null,
+        linkPreposition: null,
+      });
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("warns and uses fallback B when multiple wholesalers share one customer-facing name", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const result = resolvePdpSixPackSource({
+        locale: "sv",
+        sourceType: "wholesaler",
+        sourceName: "Alpha",
+        region: "Loire",
+        catalog: [loireA, loireB, languedocOnly],
+      });
+      expect(result.mode).toBe("fallback");
+      expect(result.href).toBeNull();
+      expect(warn).toHaveBeenCalled();
+      const [message, meta] = warn.mock.calls[0] ?? [];
+      expect(String(message)).toMatch(/not unique|fallback B/i);
+      expect(meta).toMatchObject({
+        customerLabel: "Blandlåda från Loire",
+        ownerCount: 2,
+      });
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it("EN mixed box uses Mixed box from {region} with in-preposition and same public slug", () => {
