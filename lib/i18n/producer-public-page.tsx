@@ -15,7 +15,9 @@ import { Footer } from "@/components/layout/footer";
 import { ProducerGuideList } from "@/components/producer/producer-guide-list";
 import { ProducersDirectoryMapLazy } from "@/components/producer/producers-directory-map-lazy";
 import { ProducerWineList } from "@/components/producer/producer-wine-list";
+import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { articleLinkText } from "@/lib/guides/guide-types";
 import { fetchIndexableProducersFromDb } from "@/lib/crowdvine/indexable-producers";
 import { getProducerBySlugForLocale } from "@/lib/crowdvine/producer-by-slug-data";
 import { fetchCollectionProductsData } from "@/lib/crowdvine/products-data";
@@ -180,59 +182,129 @@ function heroMetaParts(
   return parts;
 }
 
+/**
+ * Fact-card width modes (Tailwind `sm` = 640px):
+ * - half: always half of the 2-col grid
+ * - fullMobile: full width below 640px, half from 640px (long unbroken URLs)
+ * - fullAlways: full width at all breakpoints (long certification prose)
+ */
+export type FactCardWidthMode = "half" | "fullMobile" | "fullAlways";
+
 type FactEntry = {
   id: string;
   label: string;
   value: string;
   href?: string;
   richText?: boolean;
-  /** Full grid row — never leave a half-width card alone. */
-  fullWidth: boolean;
+  widthMode: FactCardWidthMode;
 };
 
 /**
- * Half-width fact cells at 390px are ~160–170px / ~18ch. Unbroken tokens
- * longer than that (e.g. domainethomaschany.fr) overflow the card border;
- * spaced phrases can wrap instead.
+ * Below 640px, half-width cells are ~160–170px / ~18ch. Unbroken tokens longer
+ * than that overflow the border; from 640px the same token fits in half width.
  */
-const FACT_HALF_WIDTH_TOKEN_MAX_CHARS = 18;
+const FACT_MOBILE_HALF_TOKEN_MAX_CHARS = 18;
 
-function factValueNeedsFullWidth(value: string, richText?: boolean): boolean {
-  if (richText) return true;
+/** Plain certification text above this stays full-width on desktop too. */
+const FACT_CERT_FULL_ALWAYS_MIN_CHARS = 56;
+
+function longestUnbrokenToken(value: string): number {
   const tokens = value.trim().split(/\s+/).filter(Boolean);
-  const longest = tokens.reduce((max, token) => Math.max(max, token.length), 0);
-  return longest > FACT_HALF_WIDTH_TOKEN_MAX_CHARS;
+  return tokens.reduce((max, token) => Math.max(max, token.length), 0);
+}
+
+export function initialFactCardWidthMode(
+  entry: Pick<FactEntry, "value" | "richText" | "widthMode">,
+): FactCardWidthMode {
+  if (entry.widthMode === "fullAlways" || entry.widthMode === "fullMobile") {
+    return entry.widthMode;
+  }
+  if (entry.richText) {
+    const plain = articleLinkText(entry.value);
+    return plain.length >= FACT_CERT_FULL_ALWAYS_MIN_CHARS
+      ? "fullAlways"
+      : "half";
+  }
+  if (longestUnbrokenToken(entry.value) > FACT_MOBILE_HALF_TOKEN_MAX_CHARS) {
+    return "fullMobile";
+  }
+  return "half";
+}
+
+export function factCardWidthClass(mode: FactCardWidthMode): string | undefined {
+  if (mode === "fullAlways") return "col-span-2";
+  if (mode === "fullMobile") return "col-span-2 sm:col-span-1";
+  return undefined;
 }
 
 /**
- * Ensure no half-width fact card sits alone on a row: odd runs of half-width
- * cards get their last card promoted to full width.
+ * No orphan half-width cards:
+ * - Mobile (<640): `fullMobile` + `fullAlways` break rows; orphan `half` → `fullMobile`
+ * - Desktop (≥640): only `fullAlways` breaks rows; orphan prefers demoting a
+ *   neighboring `fullAlways` to `half` so short cards are not stretched empty.
  */
-export function resolveFactCardFullWidth(entries: FactEntry[]): FactEntry[] {
+export function resolveFactCardWidths(entries: FactEntry[]): FactEntry[] {
   const out = entries.map((entry) => ({
     ...entry,
-    fullWidth:
-      entry.fullWidth || factValueNeedsFullWidth(entry.value, entry.richText),
+    widthMode: initialFactCardWidthMode(entry),
   }));
 
-  let runStart = 0;
-  const flush = (endExclusive: number) => {
-    const halfIndices: number[] = [];
-    for (let i = runStart; i < endExclusive; i++) {
-      if (!out[i].fullWidth) halfIndices.push(i);
+  const flushMobile = (start: number, endExclusive: number) => {
+    const halves: number[] = [];
+    for (let i = start; i < endExclusive; i++) {
+      if (out[i].widthMode === "half") halves.push(i);
     }
-    if (halfIndices.length % 2 === 1) {
-      out[halfIndices[halfIndices.length - 1]].fullWidth = true;
+    if (halves.length % 2 === 1) {
+      out[halves[halves.length - 1]].widthMode = "fullMobile";
     }
   };
 
+  let runStart = 0;
   for (let i = 0; i < out.length; i++) {
-    if (out[i].fullWidth) {
-      flush(i);
+    if (out[i].widthMode !== "half") {
+      flushMobile(runStart, i);
       runStart = i + 1;
     }
   }
-  flush(out.length);
+  flushMobile(runStart, out.length);
+
+  const isDesktopHalf = (mode: FactCardWidthMode) => mode !== "fullAlways";
+
+  const flushDesktop = (start: number, endExclusive: number) => {
+    const halves: number[] = [];
+    for (let i = start; i < endExclusive; i++) {
+      if (isDesktopHalf(out[i].widthMode)) halves.push(i);
+    }
+    if (halves.length % 2 !== 1) return;
+
+    const orphanIdx = halves[halves.length - 1];
+    // Prefer sharing a row with the following full-always card (Instagram | Cert).
+    if (
+      endExclusive < out.length &&
+      out[endExclusive].widthMode === "fullAlways"
+    ) {
+      out[endExclusive].widthMode = "half";
+      return;
+    }
+    if (start > 0 && out[start - 1].widthMode === "fullAlways") {
+      out[start - 1].widthMode = "half";
+      return;
+    }
+    // Last resort: keep mobile-only full rather than a half-empty always-full card.
+    if (out[orphanIdx].widthMode === "half") {
+      out[orphanIdx].widthMode = "fullMobile";
+    }
+  };
+
+  runStart = 0;
+  for (let i = 0; i < out.length; i++) {
+    if (out[i].widthMode === "fullAlways") {
+      flushDesktop(runStart, i);
+      runStart = i + 1;
+    }
+  }
+  flushDesktop(runStart, out.length);
+
   return out;
 }
 
@@ -439,7 +511,7 @@ export async function renderProducerPublicPage(options: {
             id: "region",
             label: "Region",
             value: producer.region.trim(),
-            fullWidth: false,
+            widthMode: "half",
           }
         : null,
       profileCopy.municipality?.trim()
@@ -447,7 +519,7 @@ export async function renderProducerPublicPage(options: {
             id: "municipality",
             label: locale === "sv" ? "Kommun" : "Municipality",
             value: profileCopy.municipality.trim(),
-            fullWidth: false,
+            widthMode: "half",
           }
         : null,
       profileCopy.area?.trim()
@@ -455,7 +527,7 @@ export async function renderProducerPublicPage(options: {
             id: "area",
             label: locale === "sv" ? "Område" : "Area",
             value: profileCopy.area.trim(),
-            fullWidth: false,
+            widthMode: "half",
           }
         : null,
       foundedLabel
@@ -463,7 +535,7 @@ export async function renderProducerPublicPage(options: {
             id: "founded",
             label: locale === "sv" ? "Startår" : "Founded",
             value: foundedLabel,
-            fullWidth: false,
+            widthMode: "half",
           }
         : null,
       websiteLabel && websiteUrl
@@ -472,7 +544,7 @@ export async function renderProducerPublicPage(options: {
             label: locale === "sv" ? "Webb" : "Website",
             value: websiteLabel,
             href: websiteUrl,
-            fullWidth: false,
+            widthMode: "half",
           }
         : null,
       instagramUrl && producer.instagram_handle?.trim()
@@ -481,7 +553,7 @@ export async function renderProducerPublicPage(options: {
             label: "Instagram",
             value: `@${producer.instagram_handle.trim()}`,
             href: instagramUrl,
-            fullWidth: false,
+            widthMode: "half",
           }
         : null,
       profileCopy.certification?.trim()
@@ -490,11 +562,11 @@ export async function renderProducerPublicPage(options: {
             label: certificationLabel,
             value: profileCopy.certification.trim(),
             richText: true,
-            fullWidth: true,
+            widthMode: "half",
           }
         : null,
     ];
-    factEntries = resolveFactCardFullWidth(
+    factEntries = resolveFactCardWidths(
       profileFactCandidates.filter(
         (entry): entry is FactEntry => entry != null,
       ),
@@ -509,7 +581,7 @@ export async function renderProducerPublicPage(options: {
             label: farmingLabel,
             value: formatProducerLapsedOrganicFarming(locale),
             href: undefined as string | undefined,
-            fullWidth: true,
+            widthMode: "half" as const,
           },
         ]
       : producer.certification?.trim() === "biodynamic_certified" &&
@@ -520,7 +592,7 @@ export async function renderProducerPublicPage(options: {
               label: farmingLabel,
               value: formatProducerOrganicAndBiodynamicFarming(locale),
               href: undefined as string | undefined,
-              fullWidth: true,
+              widthMode: "half" as const,
             },
           ]
         : formatProducerCertificationLabels(
@@ -532,7 +604,7 @@ export async function renderProducerPublicPage(options: {
             label: certificationLabel,
             value: label.text,
             href: label.href ?? undefined,
-            fullWidth: true,
+            widthMode: "half" as const,
           }));
 
     const specEntries = [
@@ -575,19 +647,24 @@ export async function renderProducerPublicPage(options: {
         : null,
     ].filter((entry): entry is NonNullable<typeof entry> => entry !== null);
 
-    factEntries = resolveFactCardFullWidth([
+    factEntries = resolveFactCardWidths([
       ...specEntries.map((entry) => ({
         ...entry,
         href:
           "href" in entry && typeof entry.href === "string"
             ? entry.href
             : undefined,
-        fullWidth:
-          "fullWidth" in entry && entry.fullWidth === true,
+        widthMode:
+          "widthMode" in entry &&
+          (entry.widthMode === "half" ||
+            entry.widthMode === "fullMobile" ||
+            entry.widthMode === "fullAlways")
+            ? entry.widthMode
+            : ("half" as const),
       })),
       ...linkEntries.map((entry) => ({
         ...entry,
-        fullWidth: false,
+        widthMode: "half" as const,
       })),
     ]);
   }
@@ -723,23 +800,22 @@ export async function renderProducerPublicPage(options: {
           )}
         >
           <Breadcrumb>
-            <BreadcrumbList className="flex-nowrap overflow-hidden">
-              <BreadcrumbItem className="shrink-0">
+            <BreadcrumbList>
+              <BreadcrumbItem>
                 <BreadcrumbLink asChild>
                   <Link href={paths.shop}>{t("nav.shopAll")}</Link>
                 </BreadcrumbLink>
               </BreadcrumbItem>
-              <BreadcrumbSeparator className="shrink-0" />
-              <BreadcrumbItem className="shrink-0">
+              <BreadcrumbSeparator />
+              <BreadcrumbItem>
                 <BreadcrumbLink asChild>
                   <Link href={paths.producers}>{t("shop.producers")}</Link>
                 </BreadcrumbLink>
               </BreadcrumbItem>
-              <BreadcrumbSeparator className="shrink-0" />
-              <BreadcrumbItem className="min-w-0">
-                <BreadcrumbPage className="block truncate">
-                  {shownProducerName}
-                </BreadcrumbPage>
+              {/* Last › + name stay together so the name wraps as a whole unit. */}
+              <BreadcrumbItem className="whitespace-nowrap">
+                <ChevronRight className="size-3.5" aria-hidden="true" />
+                <BreadcrumbPage>{shownProducerName}</BreadcrumbPage>
               </BreadcrumbItem>
             </BreadcrumbList>
           </Breadcrumb>
@@ -781,14 +857,14 @@ export async function renderProducerPublicPage(options: {
           {factEntries.length > 0 ? (
             <div className="mt-4 grid grid-cols-2 gap-3">
               {factEntries.map(
-                ({ id, label, value, href, richText, fullWidth }) => (
+                ({ id, label, value, href, richText, widthMode }) => (
                   <SpecCell
                     key={id}
                     label={label}
                     value={value}
                     href={href}
                     richText={richText}
-                    className={fullWidth ? "col-span-2" : undefined}
+                    className={factCardWidthClass(widthMode)}
                   />
                 ),
               )}
