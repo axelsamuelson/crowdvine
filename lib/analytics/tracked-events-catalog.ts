@@ -369,8 +369,8 @@ export const TRACKED_USER_EVENTS_CATALOG: TrackedEventCatalogEntry[] = [
     eventType: "shipping_quote_failed",
     category: "checkout",
     description:
-      "Fraktpris kunde inte beräknas. Metadata: delivery_type (shared_pallet|direct_box), reason (short code e.g. quote_error, quote_timeout, auth_required). Deduped once per session+delivery_type+reason. Never PII. Guest 401 before session is auth_required (not quote_error).",
-    sources: ["client"],
+      "Fraktpris/carrier-quote kunde inte beräknas. Client quote UI: delivery_type + reason (quote_error|quote_timeout|auth_required|…). Instabee/Budbee outbound at confirm (stage=confirm): reason incomplete|error|empty, provider, fallback_used (derived — true when checkout continues without usable outbound), postal_prefix (3 digits), cart_value (=expectedFinalSek / same as reservation_completed), checkout_group_id, optional quote_id/quote_status/error_code (e.g. RATE_EXPIRED). Aggregate by quote_id when present; else one event per confirm attempt. Never full address/PII. Guest 401 before session is auth_required (not quote_error).",
+    sources: ["client", "server"],
   },
   {
     eventType: "shipping_preview_failed",
