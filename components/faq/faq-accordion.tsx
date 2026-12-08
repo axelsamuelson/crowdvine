@@ -4,7 +4,7 @@ import * as AccordionPrimitive from "@radix-ui/react-accordion";
 import { ChevronRight } from "lucide-react";
 import { useCallback, useState } from "react";
 
-import { renderArticleRichText } from "@/lib/guides/article-guide-shell";
+import { renderFaqRichText } from "@/components/faq/faq-rich-text";
 import { AnalyticsTracker } from "@/lib/analytics/event-tracker";
 import type { AppLocale } from "@/lib/i18n/locale";
 import type { FaqQuestion } from "@/lib/i18n/faq-page-content";
@@ -74,7 +74,7 @@ export function FaqAccordion({ questions, locale }: FaqAccordionProps) {
             <div className="space-y-4 pb-4 text-[17px] leading-[1.75] text-foreground/80">
               {item.answerParagraphs.map((paragraph, index) => (
                 <p key={`${item.id}-${index}`}>
-                  {renderArticleRichText(paragraph, `${item.id}-${index}`)}
+                  {renderFaqRichText(paragraph, `${item.id}-${index}`)}
                 </p>
               ))}
             </div>

@@ -1,15 +1,16 @@
 import { FaqAccordion } from "@/components/faq/faq-accordion";
 import { FaqPageViewTracker } from "@/components/faq/faq-page-view-tracker";
 import { Footer } from "@/components/layout/footer";
-import {
-  ARTICLE_GUIDE_H1_CLASS,
-  renderArticleRichText,
-} from "@/lib/guides/article-guide-shell";
+import { renderFaqRichText } from "@/components/faq/faq-rich-text";
 import type { AppLocale } from "@/lib/i18n/locale";
 import {
   buildStandaloneFaqPageJsonLd,
   type FaqPageContent,
 } from "@/lib/i18n/faq-page-content";
+
+/** Same H1 scale as guide articles (Geist), without importing the guide shell. */
+const FAQ_H1_CLASS =
+  "mt-6 text-3xl font-medium tracking-[-0.02em] md:text-4xl";
 
 export function FaqPageView({
   content,
@@ -32,9 +33,9 @@ export function FaqPageView({
       <FaqPageViewTracker locale={locale} />
       <main className="min-h-screen bg-background">
         <div className="mx-auto max-w-[720px] px-6 pt-top-spacing pb-16">
-          <h1 className={ARTICLE_GUIDE_H1_CLASS}>{content.h1}</h1>
+          <h1 className={FAQ_H1_CLASS}>{content.h1}</h1>
           <p className="mt-4 text-xl leading-relaxed text-muted-foreground">
-            {renderArticleRichText(content.intro, "faq-intro")}
+            {renderFaqRichText(content.intro, "faq-intro")}
           </p>
 
           <div className="mt-10">
