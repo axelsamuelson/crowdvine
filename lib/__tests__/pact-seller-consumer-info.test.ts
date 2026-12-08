@@ -106,24 +106,28 @@ describe("PDP + /vin wiring (PACT only)", () => {
     expect(src).not.toMatch(/reservation/i);
   });
 
-  it("PDP shows seller/withdrawal near buy and shared pallet next to direct-box", () => {
+  it("PDP commerce block shows seller/withdrawal, delivery lines, and six-pack near buy", () => {
     const layout = readFileSync(
       resolve(process.cwd(), "components/product/product-pdp-layout.tsx"),
       "utf8",
     );
-    expect(layout).toMatch(/PactSellerConsumerInfo/);
-    expect(layout).toMatch(/showSharedPallet=\{false\}/);
-    expect(layout).toMatch(/showSharedPalletPromise=/);
+    expect(layout).toMatch(/PdpCommerceInfoBlock/);
+    expect(layout).toMatch(/PdpPriceLine/);
+    expect(layout).toMatch(/PdpBoxPriceLine/);
     expect(layout).toMatch(/product\.productType === "wine"/);
     expect(layout).not.toMatch(/getIsDirtywineSiteFromHeaders/);
+    // Old live min-six + PalletStatusBar wiring left the buy column.
+    expect(layout).not.toMatch(/MinSixBottlesHint/);
+    expect(layout).not.toMatch(/PalletStatusBar/);
 
-    const bar = readFileSync(
-      resolve(process.cwd(), "components/pdp/pallet-status-bar.tsx"),
+    const block = readFileSync(
+      resolve(process.cwd(), "components/product/pdp-commerce-info-block.tsx"),
       "utf8",
     );
-    expect(bar).toMatch(/showSharedPalletPromise/);
-    expect(bar).toMatch(/DirectBoxDeliveryPromise/);
-    expect(bar).toMatch(/PactSellerConsumerInfo/);
+    expect(block).toMatch(/commerce\.pdpSharedPalletLine/);
+    expect(block).toMatch(/commerce\.pdpDirectDeliveryLine/);
+    expect(block).toMatch(/TERMS_SECTION_SELLER_ID/);
+    expect(block).toMatch(/PdpSixPackSourceLine/);
   });
 
   it("listing PLP has no seller/withdrawal/pallet trust box (link-rules §5)", () => {

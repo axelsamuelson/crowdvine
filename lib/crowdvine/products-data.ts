@@ -480,6 +480,7 @@ export async function fetchProductsData(params?: {
       is_natural,
       available_for_sale,
       source_type,
+      source_name,
       created_at,
       producers!inner(name, display_name, is_live, boost_active, country_code, ${PRODUCER_ORGANIC_VERIFY_SELECT})
     `;
@@ -565,7 +566,7 @@ export async function fetchProductsData(params?: {
       id, wine_name, vintage, grape_varieties, color, handle, base_price_cents,
       cost_amount, cost_currency, exchange_rate, alcohol_tax_cents, margin_percentage,
       b2b_margin_percentage, b2b_stock, label_image_path, producer_id, description,
-      description_html, tags, farming, region, is_natural, available_for_sale, source_type, created_at,
+      description_html, tags, farming, region, is_natural, available_for_sale, source_type, source_name, created_at,
       producers!inner(${producerEmbed})
     `;
     if (
@@ -797,6 +798,11 @@ export async function fetchProductsData(params?: {
       sourceType:
         typeof i.source_type === "string" && i.source_type.trim()
           ? i.source_type.trim()
+          : null,
+      sourceName:
+        typeof (i as { source_name?: string | null }).source_name === "string" &&
+        (i as { source_name?: string | null }).source_name!.trim()
+          ? (i as { source_name?: string | null }).source_name!.trim()
           : null,
       producerBoostActive: (i.producers as { boost_active?: boolean } | null)?.boost_active === true,
       ...producerOrganicVerificationFields(i.producers),
@@ -1095,6 +1101,7 @@ export async function fetchCollectionProductsData(
       region,
       available_for_sale,
       source_type,
+      source_name,
       producers(name, display_name, boost_active, ${PRODUCER_ORGANIC_VERIFY_SELECT})
     `;
   let collQuery = applyWineCollectionSearch(
@@ -1240,6 +1247,11 @@ export async function fetchCollectionProductsData(
       sourceType:
         typeof i.source_type === "string" && i.source_type.trim()
           ? i.source_type.trim()
+          : null,
+      sourceName:
+        typeof (i as { source_name?: string | null }).source_name === "string" &&
+        (i as { source_name?: string | null }).source_name!.trim()
+          ? (i as { source_name?: string | null }).source_name!.trim()
           : null,
       producerBoostActive:
         collectionProducerBoostActive ||

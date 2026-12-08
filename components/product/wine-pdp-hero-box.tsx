@@ -17,6 +17,8 @@ interface WinePdpHeroBoxProps {
   locale?: AppLocale;
   price: React.ReactNode;
   compareAtPrice?: React.ReactNode;
+  /** Price line + box-of-6 total under the bottle price (above Köp). */
+  belowPrice?: ReactNode;
   /** Hero tabs behind the top-left corner (early bird / privilege on PACT, stock on Dirty Wine). */
   topLeftBadges?: ReactNode;
   /** Show case-purchase help (?) in bottom-right of the white box. */
@@ -38,6 +40,7 @@ export function WinePdpHeroBox({
   locale = "en",
   price,
   compareAtPrice,
+  belowPrice,
   topLeftBadges,
   showCaseHelp = false,
   productId,
@@ -95,12 +98,19 @@ export function WinePdpHeroBox({
           </div>
         ) : null}
 
-        <div className="flex flex-wrap items-center gap-2 max-md:mt-3 md:col-start-2 md:row-start-1 md:justify-self-end md:self-start">
-          {price}
-          {compareAtPrice}
-          {/* Inline with price so the title box stays tight when there is no lead copy. */}
-          {showCaseHelp ? (
-            <CasePurchaseHelpTrigger variant="plain" productId={productId} />
+        <div className="flex flex-col gap-1 max-md:mt-3 md:col-start-2 md:row-start-1 md:justify-self-end md:self-start md:items-end">
+          <div className="flex flex-wrap items-center gap-2 md:justify-end">
+            {price}
+            {compareAtPrice}
+            {/* Inline with price so the title box stays tight when there is no lead copy. */}
+            {showCaseHelp ? (
+              <CasePurchaseHelpTrigger variant="plain" productId={productId} />
+            ) : null}
+          </div>
+          {belowPrice ? (
+            <div className="w-full min-w-0 space-y-1 md:text-right">
+              {belowPrice}
+            </div>
           ) : null}
         </div>
 

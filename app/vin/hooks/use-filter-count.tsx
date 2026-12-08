@@ -43,6 +43,10 @@ export function useFilterCount() {
     "fsource",
     parseAsArrayOf(parseAsString).withDefault([]),
   );
+  const [packingSources] = useQueryState(
+    "fpack",
+    parseAsArrayOf(parseAsString).withDefault([]),
+  );
   const [farming] = useQueryState(
     "ffarming",
     parseAsArrayOf(parseAsString).withDefault([]),
@@ -76,6 +80,10 @@ export function useFilterCount() {
   // Count competitor/source filters
   if (sources.length > 0) {
     count += sources.length;
+  }
+
+  if (packingSources.length > 0) {
+    count += packingSources.length;
   }
 
   if (regions.length > 0) {

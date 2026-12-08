@@ -35,6 +35,7 @@ import { filterProductsByGrapes } from "@/lib/shop/filter-products-by-grape";
 import { filterProductsByFarming } from "@/lib/shop/farming-filter";
 import { filterProductsByRegions } from "@/lib/shop/filter-products-by-region";
 import { filterProductsBySource } from "@/lib/shop/filter-products-by-source";
+import { filterProductsByPackingSource } from "@/lib/shop/filter-products-by-packing-source";
 interface ProductListContentProps {
   products: Product[];
   collections: ShopProducerLink[];
@@ -93,6 +94,10 @@ export function ProductListContent({
     "fsource",
     parseAsArrayOf(parseAsString).withDefault([]),
   );
+  const [packingSourceFilters] = useQueryState(
+    "fpack",
+    parseAsArrayOf(parseAsString).withDefault([]),
+  );
   const [farmingFilters] = useQueryState(
     "ffarming",
     parseAsArrayOf(parseAsString).withDefault([]),
@@ -127,6 +132,9 @@ export function ProductListContent({
     if (sourceFilters.length) {
       out = filterProductsBySource(out, sourceFilters, wineSourceSlugs);
     }
+    if (packingSourceFilters.length) {
+      out = filterProductsByPackingSource(out, packingSourceFilters);
+    }
     return out;
   }, [
     products,
@@ -135,6 +143,7 @@ export function ProductListContent({
     farmingFilters,
     regionFilters,
     sourceFilters,
+    packingSourceFilters,
     wineSourceSlugs,
   ]);
 
