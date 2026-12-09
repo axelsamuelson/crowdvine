@@ -824,8 +824,8 @@
     "successShipping": "Shipping",
     "haveDiscountCode": "Have a discount code?",
     "couponHalfOrderCapNotice": "The coupon can cover up to half the value of the wine.",
-    "promoEmailMismatch": "This discount code is tied to a different email address.",
-    "promoEmailRequired": "Enter the checkout email address to use this code."
+    "promoEmailMismatch": "This discount code is linked to a different email address. Check the email address under {step}.",
+    "promoEmailRequired": "Enter your email address under {step} to use this code."
   },
   "tasteQuiz": {
     "unknownProducer": "Unknown producer",

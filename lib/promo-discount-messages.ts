@@ -1,5 +1,15 @@
 import type { AppLocale } from "@/lib/i18n/locale";
 import { isAppLocale } from "@/lib/i18n/locale";
+import { translate } from "@/lib/i18n/messages";
+
+/** Stable codes for client-side rendering with checkout step titles. */
+export const PROMO_EMAIL_ERROR_CODES = {
+  emailMismatch: "promo_email_mismatch",
+  emailRequired: "promo_email_required",
+} as const;
+
+export type PromoEmailErrorCode =
+  (typeof PROMO_EMAIL_ERROR_CODES)[keyof typeof PROMO_EMAIL_ERROR_CODES];
 
 /** Customer-facing promo validation errors (SV + EN). */
 export const PROMO_DISCOUNT_ERRORS = {
@@ -18,14 +28,6 @@ export const PROMO_DISCOUNT_ERRORS = {
   accountMismatch: {
     sv: "Den här koden är inte giltig för ditt konto.",
     en: "This code is not valid for your account.",
-  },
-  emailMismatch: {
-    sv: "Den här rabattkoden är knuten till en annan e-postadress.",
-    en: "This discount code is tied to a different email address.",
-  },
-  emailRequired: {
-    sv: "Ange e-postadressen i kassan för att använda den här koden.",
-    en: "Enter the checkout email address to use this code.",
   },
   maxUses: {
     sv: "Koden har nått sitt maximala antal användningar.",
@@ -52,4 +54,33 @@ export function promoDiscountError(
 ): string {
   const loc = resolvePromoLocale(locale);
   return PROMO_DISCOUNT_ERRORS[key][loc];
+}
+
+/**
+ * Email-lock errors use checkout.stepAddress (same source as the Steg 2 heading)
+ * so copy stays in sync if the step is renamed.
+ */
+export function promoEmailLockError(
+  kind: "emailMismatch" | "emailRequired",
+  locale?: string | null,
+): { error: string; error_code: PromoEmailErrorCode } {
+  const loc = resolvePromoLocale(locale);
+  const step = translate(loc, "checkout.stepAddress");
+  const key =
+    kind === "emailMismatch"
+      ? "checkout.promoEmailMismatch"
+      : "checkout.promoEmailRequired";
+  return {
+    error: translate(loc, key, { step }),
+    error_code: PROMO_EMAIL_ERROR_CODES[kind],
+  };
+}
+
+export function isPromoEmailErrorCode(
+  value: string | null | undefined,
+): value is PromoEmailErrorCode {
+  return (
+    value === PROMO_EMAIL_ERROR_CODES.emailMismatch ||
+    value === PROMO_EMAIL_ERROR_CODES.emailRequired
+  );
 }

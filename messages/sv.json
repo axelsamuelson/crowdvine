@@ -824,8 +824,8 @@
     "successShipping": "Frakt",
     "haveDiscountCode": "Har du en rabattkod?",
     "couponHalfOrderCapNotice": "Kupongen kan användas för högst halva vinvärdet.",
-    "promoEmailMismatch": "Den här rabattkoden är knuten till en annan e-postadress.",
-    "promoEmailRequired": "Ange e-postadressen i kassan för att använda den här koden."
+    "promoEmailMismatch": "Den här rabattkoden gäller för en annan e-postadress. Kontrollera e-postadressen under {step}.",
+    "promoEmailRequired": "Fyll i din e-postadress under {step} för att använda den här koden."
   },
   "tasteQuiz": {
     "unknownProducer": "Okänd producent",

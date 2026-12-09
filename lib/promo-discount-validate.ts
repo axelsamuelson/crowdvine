@@ -11,7 +11,11 @@ import {
   type ExitDiscountCheckoutContext,
 } from "@/lib/exit-discount/validate";
 import { normalizeEmail } from "@/lib/exit-discount/eligibility";
-import { promoDiscountError } from "@/lib/promo-discount-messages";
+import {
+  promoDiscountError,
+  promoEmailLockError,
+  type PromoEmailErrorCode,
+} from "@/lib/promo-discount-messages";
 
 export type PromoDiscountPurpose = "normal" | "testkop";
 
@@ -34,6 +38,8 @@ export type PromoValidationSuccess = {
 export type PromoValidationFailure = {
   ok: false;
   error: string;
+  /** Present for email-lock failures so the client can re-render with step titles. */
+  error_code?: PromoEmailErrorCode;
 };
 
 async function countUsesForEmailLock(opts: {
@@ -159,16 +165,12 @@ export async function validatePromoDiscountCode(params: {
   if (lockedEmail) {
     const checkoutEmail = normalizeEmail(params.userEmail);
     if (!checkoutEmail) {
-      return {
-        ok: false,
-        error: promoDiscountError("emailRequired", locale),
-      };
+      const emailErr = promoEmailLockError("emailRequired", locale);
+      return { ok: false, ...emailErr };
     }
     if (checkoutEmail !== lockedEmail) {
-      return {
-        ok: false,
-        error: promoDiscountError("emailMismatch", locale),
-      };
+      const emailErr = promoEmailLockError("emailMismatch", locale);
+      return { ok: false, ...emailErr };
     }
   }
 

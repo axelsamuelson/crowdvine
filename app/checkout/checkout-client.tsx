@@ -4506,9 +4506,12 @@ function CheckoutContent({
     setPendingTestkopDiscount(null);
   };
 
+  const lastAttemptedPromoCodeRef = useRef<string | null>(null);
+
   const applyDiscountCode = async (codeOverride?: string) => {
     const code = (codeOverride ?? discountCodeInput).trim();
     if (!code) return;
+    lastAttemptedPromoCodeRef.current = code.toUpperCase();
     if (codeOverride) setDiscountCodeInput(code);
     setDiscountError(null);
     setDiscountApplying(true);
@@ -4567,11 +4570,24 @@ function CheckoutContent({
       if (!res.ok) {
         setAppliedDiscount(null);
         setPendingTestkopDiscount(null);
-        setDiscountError(
-          typeof data?.error === "string"
-            ? data.error
-            : "Kunde inte tillämpa koden.",
-        );
+        const errorCode =
+          typeof data?.error_code === "string" ? data.error_code : null;
+        const stepTitle = t("checkout.stepAddress");
+        if (errorCode === "promo_email_mismatch") {
+          setDiscountError(
+            t("checkout.promoEmailMismatch", { step: stepTitle }),
+          );
+        } else if (errorCode === "promo_email_required") {
+          setDiscountError(
+            t("checkout.promoEmailRequired", { step: stepTitle }),
+          );
+        } else {
+          setDiscountError(
+            typeof data?.error === "string"
+              ? data.error
+              : "Kunde inte tillämpa koden.",
+          );
+        }
         return;
       }
 
@@ -4610,9 +4626,12 @@ function CheckoutContent({
     setDiscountError(null);
     setDiscountCodeInput("");
     setPendingTestkopDiscount(null);
+    lastAttemptedPromoCodeRef.current = null;
   };
 
-  // Re-check email-locked promos when the buyer email changes after a code is applied.
+  // Re-check email-locked promos when the buyer email is filled or corrected
+  // (Inès: error row should clear and discount apply without pressing Tillämpa).
+  // Note: failed applies clear appliedDiscount, so we keep lastAttemptedPromoCodeRef.
   const promoBuyerEmail =
     (
       effectiveDelivery?.email ||
@@ -4620,17 +4639,24 @@ function CheckoutContent({
       profile?.email ||
       ""
     ).trim() || null;
-  const appliedPromoCode = appliedDiscount?.code ?? null;
   const promoBuyerEmailPrevRef = useRef(promoBuyerEmail);
   useEffect(() => {
     const prev = promoBuyerEmailPrevRef.current;
     promoBuyerEmailPrevRef.current = promoBuyerEmail;
-    if (!appliedPromoCode) return;
     if (prev === promoBuyerEmail) return;
-    void applyDiscountCode(appliedPromoCode);
-    // Intentionally only when buyer email changes with an applied code.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- applyDiscountCode closes over cart totals
-  }, [promoBuyerEmail, appliedPromoCode]);
+    const code = (
+      appliedDiscount?.code ||
+      lastAttemptedPromoCodeRef.current ||
+      ""
+    ).trim();
+    if (!code) return;
+    const timer = window.setTimeout(() => {
+      void applyDiscountCode(code);
+    }, 450);
+    return () => window.clearTimeout(timer);
+    // Intentionally omit applyDiscountCode — closes over cart totals.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [promoBuyerEmail]);
 
   const handleStripeIntentCreated = useCallback(
     (data: {

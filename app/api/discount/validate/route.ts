@@ -79,7 +79,13 @@ export async function POST(request: NextRequest) {
     });
 
     if (!result.ok) {
-      return NextResponse.json({ error: result.error }, { status: 400 });
+      return NextResponse.json(
+        {
+          error: result.error,
+          ...(result.error_code ? { error_code: result.error_code } : {}),
+        },
+        { status: 400 },
+      );
     }
 
     return NextResponse.json({

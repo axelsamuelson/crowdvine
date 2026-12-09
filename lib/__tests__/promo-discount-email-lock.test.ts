@@ -1,5 +1,12 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { PROMO_DISCOUNT_ERRORS } from "@/lib/promo-discount-messages";
+import {
+  PROMO_DISCOUNT_ERRORS,
+  PROMO_EMAIL_ERROR_CODES,
+  promoEmailLockError,
+} from "@/lib/promo-discount-messages";
+import { translate } from "@/lib/i18n/messages";
 
 const fromMock = vi.fn();
 
@@ -69,8 +76,6 @@ describe("validatePromoDiscountCode email lock", () => {
         });
       }
       if (table === "promo_discount_code_uses") {
-        // Distinguish total vs per-user by whether .eq("user_id") / .in was used.
-        // Our chainable always returns the same; track via call order instead.
         const api = chainable({ count: 0, error: null });
         let mode: "total" | "per" = "total";
         const origEq = api.eq as ReturnType<typeof vi.fn>;
@@ -134,10 +139,16 @@ describe("validatePromoDiscountCode email lock", () => {
     }
   });
 
-  it("rejects wrong email with SV and EN messages", async () => {
+  it("rejects wrong email with SV/EN messages that include stepAddress", async () => {
     const { validatePromoDiscountCode } = await import(
       "@/lib/promo-discount-validate"
     );
+    const expectedSv = promoEmailLockError("emailMismatch", "sv");
+    const expectedEn = promoEmailLockError("emailMismatch", "en");
+    expect(expectedSv.error).toContain(translate("sv", "checkout.stepAddress"));
+    expect(expectedEn.error).toContain(translate("en", "checkout.stepAddress"));
+    expect(expectedSv.error_code).toBe(PROMO_EMAIL_ERROR_CODES.emailMismatch);
+
     const sv = await validatePromoDiscountCode({
       sb: mockPromoRow(baseRow),
       userId: "guest-user-1",
@@ -147,10 +158,7 @@ describe("validatePromoDiscountCode email lock", () => {
       items,
       locale: "sv",
     });
-    expect(sv).toEqual({
-      ok: false,
-      error: PROMO_DISCOUNT_ERRORS.emailMismatch.sv,
-    });
+    expect(sv).toEqual({ ok: false, ...expectedSv });
 
     const en = await validatePromoDiscountCode({
       sb: mockPromoRow(baseRow),
@@ -161,16 +169,15 @@ describe("validatePromoDiscountCode email lock", () => {
       items,
       locale: "en",
     });
-    expect(en).toEqual({
-      ok: false,
-      error: PROMO_DISCOUNT_ERRORS.emailMismatch.en,
-    });
+    expect(en).toEqual({ ok: false, ...expectedEn });
   });
 
   it("requires email when code is email-locked and checkout email missing", async () => {
     const { validatePromoDiscountCode } = await import(
       "@/lib/promo-discount-validate"
     );
+    const expected = promoEmailLockError("emailRequired", "en");
+    expect(expected.error).toContain(translate("en", "checkout.stepAddress"));
     const result = await validatePromoDiscountCode({
       sb: mockPromoRow(baseRow),
       userId: "guest-user-1",
@@ -180,10 +187,7 @@ describe("validatePromoDiscountCode email lock", () => {
       items,
       locale: "en",
     });
-    expect(result).toEqual({
-      ok: false,
-      error: PROMO_DISCOUNT_ERRORS.emailRequired.en,
-    });
+    expect(result).toEqual({ ok: false, ...expected });
   });
 
   it("keeps account-locked codes unchanged (wrong user rejected)", async () => {
@@ -284,5 +288,18 @@ describe("validatePromoDiscountCode email lock", () => {
       ok: false,
       error: PROMO_DISCOUNT_ERRORS.alreadyUsed.en,
     });
+  });
+
+  it("wires checkout auto-revalidate after email change (pending code ref)", () => {
+    const src = readFileSync(
+      resolve(process.cwd(), "app/checkout/checkout-client.tsx"),
+      "utf8",
+    );
+    expect(src).toMatch(/lastAttemptedPromoCodeRef/);
+    expect(src).toMatch(/promoBuyerEmail/);
+    expect(src).toMatch(/setTimeout/);
+    expect(src).toMatch(/promo_email_mismatch/);
+    expect(src).toMatch(/promo_email_required/);
+    expect(src).toMatch(/checkout\.stepAddress/);
   });
 });
