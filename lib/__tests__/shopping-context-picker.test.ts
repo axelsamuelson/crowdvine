@@ -8,6 +8,7 @@ import {
   formatShoppingContextLabel,
   shoppingContextLanguageCode,
 } from "@/lib/market/shopping-context-label";
+import { countryPolicy } from "@/lib/market/country-registry";
 import { resolveDisplayCurrencyCode } from "@/lib/shopping-context/currency-policy";
 
 describe("shopping context picker label", () => {
@@ -33,12 +34,15 @@ describe("shopping context picker label", () => {
     expect(shoppingContextLanguageCode("en")).toBe("EN");
   });
 
-  it("derives display currency from the shared country policy (today always SEK)", () => {
+  it("derives display currency from countryPolicy.displayCurrency (SE/US/NO)", () => {
     expect(displayCurrencyForCountry("SE")).toBe("SEK");
-    expect(displayCurrencyForCountry("US")).toBe("SEK");
-    expect(displayCurrencyForCountry("SE")).toBe(
-      resolveDisplayCurrencyCode({ countryCode: "SE" }),
+    expect(displayCurrencyForCountry("US")).toBe("USD");
+    expect(displayCurrencyForCountry("NO")).toBe("NOK");
+    expect(displayCurrencyForCountry("US")).toBe(
+      countryPolicy("US").displayCurrency,
     );
+    // Checkout/Stripe policy remains SEK regardless of ship-to label currency.
+    expect(resolveDisplayCurrencyCode({ countryCode: "US" })).toBe("SEK");
   });
 
   it("builds the desktop v4 trigger with currency that follows the country policy", () => {
@@ -49,6 +53,13 @@ describe("shopping context picker label", () => {
         locale: "sv",
       }),
     ).toBe("Sverige · SEK");
+    expect(
+      formatDesktopPickerTrigger({
+        countryCode: "US",
+        currencyCode: displayCurrencyForCountry("US"),
+        locale: "en",
+      }),
+    ).toBe("United States · USD");
   });
 });
 
