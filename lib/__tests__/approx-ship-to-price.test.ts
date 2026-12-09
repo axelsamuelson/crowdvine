@@ -25,4 +25,14 @@ describe("formatShipToLocalPrice", () => {
     expect(formatSekBeside(1044)).toBe("1\u00a0044 kr");
     expect(formatSekBeside(216)).toBe("216 kr");
   });
+
+  it("groups thousands like SEK for NOK, USD and kronor above 1000", () => {
+    // 1078 SEK → ca 1 111 NOK (sv-SE grouping / NBSP)
+    expect(formatShipToLocalPrice(1078, "NO")).toBe("ca 1\u00a0111 NOK");
+    // 10_500 SEK → ca 1 000 USD
+    expect(formatShipToLocalPrice(10_500, "US")).toBe("ca 1\u00a0000 USD");
+    expect(formatSekBeside(1078)).toBe("1\u00a0078 kr");
+    expect(formatShipToLocalPrice(1078, "NO")).toMatch(/1[\u00a0 ]111/);
+    expect(formatShipToLocalPrice(10_500, "US")).toMatch(/1[\u00a0 ]000/);
+  });
 });
