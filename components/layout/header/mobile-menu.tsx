@@ -804,7 +804,7 @@ export function MobileMenu({
           >
             <div className="px-4 pb-10">
               <p className={cn(LABEL, "mt-0")}>{t("shopping.deliverTo")}</p>
-              <p className="mb-3 text-[12px] text-[#737373]">
+              <p className="mb-3 text-[12px] text-foreground/70">
                 {shoppingPricesFootnote(locale, countryCode, "selected")}
               </p>
               {/* Closed grid: left/right/top outer + border-b on cells (incl. bottom). */}

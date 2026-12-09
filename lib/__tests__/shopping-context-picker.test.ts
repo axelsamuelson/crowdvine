@@ -134,6 +134,40 @@ describe("shopping context picker wiring (v4 desktop)", () => {
     expect(footerBlock).not.toMatch(/currency=\{shopping\.currencyCode\}/);
   });
 
+  it("ZoneTriggerLabel keeps icon/text gap-2 and joins · currency · language in one span", () => {
+    const zoneBlock = pickerSrc.slice(
+      pickerSrc.indexOf("function ZoneTriggerLabel"),
+      pickerSrc.indexOf("function FooterZonePopover"),
+    );
+    expect(zoneBlock).toMatch(/<span>\s*\{label\}/);
+    expect(zoneBlock).toMatch(/ · \{currency\}/);
+    expect(zoneBlock).toMatch(/ · \{languageLabel\}/);
+    expect(zoneBlock).not.toMatch(/<\/span>\s*\{showCurrency/);
+  });
+
+  it("country-picker footnotes use text-foreground/70 for contrast", () => {
+    expect(pickerSrc).toMatch(
+      /data-testid="shopping-context-footer"[\s\S]{0,120}?text-foreground\/70/,
+    );
+    const menuSrc = readFileSync(
+      resolve(process.cwd(), "components/layout/header/mobile-menu.tsx"),
+      "utf8",
+    );
+    expect(menuSrc).toMatch(
+      /shoppingPricesFootnote[\s\S]{0,80}|text-foreground\/70[\s\S]{0,80}shoppingPricesFootnote/,
+    );
+    expect(menuSrc).toMatch(
+      /text-foreground\/70[\s\S]{0,40}shoppingPricesFootnote|shoppingPricesFootnote[\s\S]{0,120}?/,
+    );
+    const footnoteLine = menuSrc
+      .split("\n")
+      .find((line) => line.includes("shoppingPricesFootnote"));
+    expect(menuSrc).toMatch(
+      /className="mb-3 text-\[12px\] text-foreground\/70"/,
+    );
+    expect(footnoteLine).toMatch(/shoppingPricesFootnote/);
+  });
+
   it("wires Escape + focus return and aria-expanded on the trigger", () => {
     expect(pickerSrc).toMatch(/event\.key !== "Escape"/);
     expect(pickerSrc).toMatch(/triggerRef\.current\?\.focus\(\)/);

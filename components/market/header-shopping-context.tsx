@@ -272,7 +272,7 @@ function ShoppingContextPicker({ className }: { className?: string }) {
           <p
             data-testid="shopping-context-footer"
             className={cn(
-              "border-t px-3 py-2 text-[11px] leading-snug text-muted-foreground",
+              "border-t px-3 py-2 text-[11px] leading-snug text-foreground/70",
               RULE,
             )}
           >
@@ -345,13 +345,15 @@ function ZoneTriggerLabel({
         strokeWidth={1.5}
         aria-hidden
       />
-      <span>{label}</span>
-      {showCurrency && currency ? (
-        <span className={suffixClass}>· {currency}</span>
-      ) : null}
-      {languageLabel ? (
-        <span className={suffixClass}>· {languageLabel}</span>
-      ) : null}
+      <span>
+        {label}
+        {showCurrency && currency ? (
+          <span className={suffixClass}> · {currency}</span>
+        ) : null}
+        {languageLabel ? (
+          <span className={suffixClass}> · {languageLabel}</span>
+        ) : null}
+      </span>
     </>
   );
 }
