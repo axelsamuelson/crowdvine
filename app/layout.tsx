@@ -22,6 +22,7 @@ import { cn } from "../lib/utils";
 import V0SetupLoader from "@/components/v0-setup-loader";
 import { RootAnalyticsDeferred } from "@/components/analytics/root-analytics-deferred";
 import { HtmlLangSync } from "@/components/i18n/html-lang-sync";
+import { ShipToScrollRestore } from "@/components/market/ship-to-scroll-restore";
 import { resolveHtmlLang } from "@/lib/i18n/html-lang-server";
 
 const isV0 = process.env["VERCEL_URL"]?.includes("vusercontent.net") ?? false;
@@ -165,6 +166,7 @@ export default async function RootLayout({
                         >
                           <VaulDrawerAttributeSync />
                           <HtmlLangSync />
+                          <ShipToScrollRestore />
                           <ConditionalHeaderServer collections={collections} />
                           <WaitlistHost />
                           {children}

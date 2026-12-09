@@ -1,6 +1,7 @@
 import { LOCALE_COOKIE, type AppLocale } from "@/lib/i18n/locale";
 import { isUiLocalizationEnabledClient } from "@/lib/localization";
 import { navigationAfterShipToCountryChange } from "@/lib/market/ship-to-locale-navigation";
+import { saveShipToScrollPosition } from "@/lib/market/ship-to-scroll";
 
 function setLocaleCookie(locale: AppLocale) {
   const maxAge = 60 * 60 * 24 * 365;
@@ -38,6 +39,7 @@ export async function chooseShipToCountry(
     (typeof window !== "undefined" ? window.location.pathname : "/");
   const search =
     typeof window !== "undefined" ? window.location.search : "";
+  const hash = typeof window !== "undefined" ? window.location.hash : "";
   const { locale, href } = navigationAfterShipToCountryChange(
     path,
     countryCode,
@@ -53,8 +55,11 @@ export async function chooseShipToCountry(
     keepalive: true,
   }).catch(() => {});
 
+  saveShipToScrollPosition();
+
   if (href) {
-    window.location.assign(`${href}${search}`);
+    // replace (not assign) so SE→NO→SE does not leave a wrong-locale history entry.
+    window.location.replace(`${href}${search}${hash}`);
     return;
   }
 
