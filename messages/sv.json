@@ -18,7 +18,7 @@
     "footerRegion": "Region & valuta",
     "selectRegion": "Välj region",
     "reservationCount": "{count} reservationer",
-    "pricesConvertedFromSek": "Priser visas i {currency}; omräknat från SEK vid köp.",
+    "pricesConvertedFromSek": "Priserna visas i {currency}, omräknade från SEK. Du betalar i SEK.",
     "deliverTo": "Leverera till",
     "pricesShownForCountry": "Priser visas i {currency} för {country}.",
     "pricesShownForSelectedCountry": "Priser visas i {currency} för valt land.",

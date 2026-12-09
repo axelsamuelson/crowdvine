@@ -170,7 +170,7 @@ describe("meny v4 wiring (source)", () => {
     expect(pickerSrc).toMatch(/formatDesktopPickerTrigger/);
     expect(pickerSrc).toMatch(/w-\[460px\]/);
     expect(pickerSrc).toMatch(/shopping\.deliverTo/);
-    expect(pickerSrc).toMatch(/shopping\.pricesShownForCountry/);
+    expect(pickerSrc).toMatch(/shoppingPricesFootnote/);
     expect(pickerSrc).toMatch(/data-testid="shopping-context-footer"/);
     expect(pickerSrc).toMatch(/✓/);
     expect(pickerSrc).toMatch(/fixed z-50 w-\[460px\]/);
@@ -187,6 +187,7 @@ describe("meny v4 wiring (source)", () => {
     expect(menuSrc).toMatch(/nav\.style/);
     expect(menuSrc).toMatch(/nav\.producers/);
     expect(menuSrc).toMatch(/shopping\.landAndLanguage/);
+    expect(menuSrc).toMatch(/shoppingPricesFootnote/);
     expect(menuSrc).toMatch(/MobileShoppingContextRow/);
     expect(menuSrc).toMatch(/>\s*→\s*</);
     expect(menuSrc).toMatch(/>\s*›\s*</);

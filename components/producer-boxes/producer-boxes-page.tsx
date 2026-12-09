@@ -25,6 +25,7 @@ import {
   type ResolvedProducerBoxWine,
 } from "@/lib/producer-boxes/match";
 import { buildProducerBoxesJsonLd } from "@/lib/producer-boxes/metadata";
+import { ApproxShipToPrice } from "@/components/product/approx-ship-to-price";
 import type { Product } from "@/lib/shopify/types";
 import { formatPrice } from "@/lib/shopify/utils";
 import { wineDisplayTitle } from "@/lib/wine-display-title";
@@ -267,7 +268,9 @@ export async function ProducerBoxesPage({ locale }: { locale: AppLocale }) {
                   <div className="col-span-1 flex items-end text-2xl font-semibold text-stone-900">
                     {box.totalCents != null ? (
                       <p>
-                        {formatSek(box.totalCents)}
+                        <ApproxShipToPrice sek={box.totalCents / 100}>
+                          {formatSek(box.totalCents)}
+                        </ApproxShipToPrice>
                         <span className="mt-0.5 block text-xs font-normal text-stone-500">
                           {copy.inclVat}
                         </span>

@@ -7,6 +7,7 @@ import {
   formatDesktopPickerTrigger,
   formatShoppingContextLabel,
   shoppingContextLanguageCode,
+  shoppingPricesFootnote,
 } from "@/lib/market/shopping-context-label";
 import { countryPolicy } from "@/lib/market/country-registry";
 import { resolveDisplayCurrencyCode } from "@/lib/shopping-context/currency-policy";
@@ -61,6 +62,34 @@ describe("shopping context picker label", () => {
       }),
     ).toBe("United States · USD");
   });
+
+  it("keeps SE picker footnotes; foreign countries use converted-from-SEK copy", () => {
+    expect(shoppingPricesFootnote("sv", "SE", "panel")).toBe(
+      "Priser visas i SEK för Sverige.",
+    );
+    expect(shoppingPricesFootnote("en", "SE", "panel")).toBe(
+      "Prices are shown in SEK for Sweden.",
+    );
+    expect(shoppingPricesFootnote("sv", "SE", "selected")).toBe(
+      "Priser visas i SEK för valt land.",
+    );
+    expect(shoppingPricesFootnote("en", "SE", "selected")).toBe(
+      "Prices are shown in SEK for the selected country.",
+    );
+    expect(shoppingPricesFootnote("sv", "US", "panel")).toBe(
+      "Priserna visas i USD, omräknade från SEK. Du betalar i SEK.",
+    );
+    expect(shoppingPricesFootnote("en", "US", "panel")).toBe(
+      "Prices are shown in USD, converted from SEK. You pay in SEK.",
+    );
+    expect(shoppingPricesFootnote("en", "US", "selected")).toBe(
+      "Prices are shown in USD, converted from SEK. You pay in SEK.",
+    );
+    expect(shoppingPricesFootnote("en", "NO", "panel")).toContain("NOK");
+    expect(shoppingPricesFootnote("en", "US", "panel")).not.toMatch(
+      /hardcoded|shown in USD for/i,
+    );
+  });
 });
 
 describe("shopping context picker wiring (v4 desktop)", () => {
@@ -90,6 +119,19 @@ describe("shopping context picker wiring (v4 desktop)", () => {
     expect(pickerSrc).toMatch(/t\("shopping\.language"\)/);
     expect(pickerSrc).toMatch(/data-testid="shopping-context-footer"/);
     expect(pickerSrc).toMatch(/displayCurrencyForCountry/);
+    expect(pickerSrc).toMatch(/shoppingPricesFootnote/);
+  });
+
+  it("footer shopping context uses displayCurrencyForCountry like the header", () => {
+    const footerBlock = pickerSrc.slice(
+      pickerSrc.indexOf("export function HeaderShoppingContext"),
+      pickerSrc.indexOf("export function FooterShoppingContext"),
+    );
+    expect(footerBlock).toMatch(
+      /currency=\{displayCurrencyForCountry\(code\)\}|currency=\{currencyCode\}/,
+    );
+    expect(footerBlock).toMatch(/displayCurrencyForCountry\(code\)/);
+    expect(footerBlock).not.toMatch(/currency=\{shopping\.currencyCode\}/);
   });
 
   it("wires Escape + focus return and aria-expanded on the trigger", () => {

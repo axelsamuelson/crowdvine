@@ -19,6 +19,7 @@ import {
   displayCurrencyForCountry,
   formatDesktopPickerTrigger,
   formatMobileContextRow,
+  shoppingPricesFootnote,
   type ShoppingContextLocale,
 } from "@/lib/market/shopping-context-label";
 import {
@@ -139,10 +140,7 @@ function ShoppingContextPicker({ className }: { className?: string }) {
     currency: currencyCode,
     language: appLocale === "en" ? t("shopping.english") : t("shopping.swedish"),
   });
-  const footerCopy = translate(appLocale, "shopping.pricesShownForCountry", {
-    currency: currencyCode,
-    country: countryMenuLabel(code, appLocale),
-  });
+  const footerCopy = shoppingPricesFootnote(appLocale, code, "panel");
 
   function countryButton(countryCode: string) {
     const selected = countryCode === code;
@@ -504,14 +502,14 @@ export function HeaderShoppingContext({
     return <ShoppingContextPicker className={className} />;
   }
 
-  const { context: shopping } = useTranslations();
   const uiLocale = useSurfaceLocale();
   const code = useShipGeo();
   const label = deliveryPhrase(uiLocale, code);
+  const currencyCode = displayCurrencyForCountry(code);
 
   return (
     <div className={cn("inline-flex flex-wrap items-center gap-x-3 gap-y-1", className)}>
-      <FooterZonePopover label={label} currency={shopping.currencyCode} />
+      <FooterZonePopover label={label} currency={currencyCode} />
     </div>
   );
 }

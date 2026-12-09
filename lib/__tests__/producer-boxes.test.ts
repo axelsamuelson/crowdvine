@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_PRODUCER_BOXES,
@@ -356,6 +358,18 @@ describe("producer boxes", () => {
     await expect(
       getShopLayoutResultsCount("/wine/natural-wine-box", {}),
     ).resolves.toBeUndefined();
+  });
+
+  it("box page wraps SEK totals in ApproxShipToPrice for foreign ship-to", () => {
+    const pageSrc = readFileSync(
+      resolve(process.cwd(), "components/producer-boxes/producer-boxes-page.tsx"),
+      "utf8",
+    );
+    expect(pageSrc).toMatch(/ApproxShipToPrice/);
+    expect(pageSrc).toMatch(
+      /ApproxShipToPrice\s+sek=\{box\.totalCents \/ 100\}/,
+    );
+    expect(pageSrc).toMatch(/formatSek\(box\.totalCents\)/);
   });
 
   it("redirects dirtywine and legacy box paths to pact producer-box landings", () => {
