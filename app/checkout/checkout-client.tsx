@@ -4544,10 +4544,24 @@ function CheckoutContent({
         wineSek +
         (serverQuote?.shipping_pending ? 0 : (displayShippingSek ?? 0));
 
+      const checkoutEmail =
+        (
+          effectiveDelivery?.email ||
+          deliveryDraft?.email ||
+          profile?.email ||
+          ""
+        ).trim() || null;
+
       const res = await fetch("/api/discount/validate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, cart_value_sek, items }),
+        body: JSON.stringify({
+          code,
+          cart_value_sek,
+          items,
+          checkout_email: checkoutEmail,
+          locale: shopping.locale === "en" ? "en" : "sv",
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -4597,6 +4611,26 @@ function CheckoutContent({
     setDiscountCodeInput("");
     setPendingTestkopDiscount(null);
   };
+
+  // Re-check email-locked promos when the buyer email changes after a code is applied.
+  const promoBuyerEmail =
+    (
+      effectiveDelivery?.email ||
+      deliveryDraft?.email ||
+      profile?.email ||
+      ""
+    ).trim() || null;
+  const appliedPromoCode = appliedDiscount?.code ?? null;
+  const promoBuyerEmailPrevRef = useRef(promoBuyerEmail);
+  useEffect(() => {
+    const prev = promoBuyerEmailPrevRef.current;
+    promoBuyerEmailPrevRef.current = promoBuyerEmail;
+    if (!appliedPromoCode) return;
+    if (prev === promoBuyerEmail) return;
+    void applyDiscountCode(appliedPromoCode);
+    // Intentionally only when buyer email changes with an applied code.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- applyDiscountCode closes over cart totals
+  }, [promoBuyerEmail, appliedPromoCode]);
 
   const handleStripeIntentCreated = useCallback(
     (data: {

@@ -1263,10 +1263,26 @@ export async function POST(request: Request) {
       );
       // Non-exit promos may still use order+shipping; exit path recomputes wine-only.
       const promoCartValue = Math.max(0, subtotalSek + shippingSek);
+      // Buyer email: prefer address (what was typed in checkout) so email-locked
+      // guest codes match the delivery field; fall back to session email.
+      const promoBuyerEmail =
+        (typeof address.email === "string" && address.email.trim()) ||
+        user.email ||
+        null;
+      let promoLocale: "sv" | "en" = "sv";
+      try {
+        const h = await headers();
+        const cookieHeader = h.get("cookie") ?? "";
+        const m = cookieHeader.match(/(?:^|;\s*)pact_locale=(en|sv)(?:;|$)/);
+        if (m?.[1] === "en" || m?.[1] === "sv") promoLocale = m[1];
+      } catch {
+        /* keep sv */
+      }
       const promoResult = await validatePromoDiscountCode({
         sb: sbAdmin,
         userId: user.id,
-        userEmail: user.email ?? address.email ?? null,
+        userEmail: promoBuyerEmail,
+        locale: promoLocale,
         code: promo_code,
         cart_value_sek: promoCartValue,
         items: promoItems,

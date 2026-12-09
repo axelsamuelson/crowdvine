@@ -10,6 +10,8 @@ import {
   lookupExitDiscountLead,
   type ExitDiscountCheckoutContext,
 } from "@/lib/exit-discount/validate";
+import { normalizeEmail } from "@/lib/exit-discount/eligibility";
+import { promoDiscountError } from "@/lib/promo-discount-messages";
 
 export type PromoDiscountPurpose = "normal" | "testkop";
 
@@ -34,9 +36,51 @@ export type PromoValidationFailure = {
   error: string;
 };
 
+async function countUsesForEmailLock(opts: {
+  sb: SupabaseClient;
+  discountCodeId: string;
+  userId: string;
+  userEmail: string | null | undefined;
+}): Promise<{ count: number | null; error: boolean }> {
+  const normalized = normalizeEmail(opts.userEmail);
+  const profileIds = new Set<string>();
+  if (opts.userId) profileIds.add(opts.userId);
+
+  if (normalized) {
+    const { data: profiles, error } = await opts.sb
+      .from("profiles")
+      .select("id")
+      .ilike("email", normalized);
+    if (error) {
+      console.error("[promo] email-lock use count profile lookup:", error);
+      return { count: null, error: true };
+    }
+    for (const p of profiles ?? []) {
+      if (p?.id) profileIds.add(String(p.id));
+    }
+  }
+
+  if (profileIds.size === 0) {
+    return { count: 0, error: false };
+  }
+
+  const { count, error: countErr } = await opts.sb
+    .from("promo_discount_code_uses")
+    .select("id", { count: "exact", head: true })
+    .eq("discount_code_id", opts.discountCodeId)
+    .in("user_id", [...profileIds]);
+
+  if (countErr) {
+    console.error("[promo] email-lock use count:", countErr);
+    return { count: null, error: true };
+  }
+  return { count: count ?? 0, error: false };
+}
+
 /**
  * Server-side promo validation (same rules as POST /api/discount/validate).
  * Exit codes get extra rules (email bind, wine-only base, stacking, first order).
+ * Codes with `email` set are locked to that address (guest-friendly, case-insensitive).
  */
 export async function validatePromoDiscountCode(params: {
   sb: SupabaseClient;
@@ -45,28 +89,49 @@ export async function validatePromoDiscountCode(params: {
   cart_value_sek: number;
   items: PromoDiscountCartItem[];
   userEmail?: string | null;
+  locale?: string | null;
   exitContext?: ExitDiscountCheckoutContext | null;
 }): Promise<PromoValidationSuccess | PromoValidationFailure> {
+  const locale = params.locale;
   const normalizedCode = params.code.trim().toUpperCase();
   if (!normalizedCode) {
-    return { ok: false, error: "Koden finns inte eller är inaktiv." };
+    return { ok: false, error: promoDiscountError("notFound", locale) };
   }
 
-  const { data: row, error } = await params.sb
+  const selectWithEmail =
+    "id, code, type, value, applies_to, purpose, description, max_uses, max_uses_per_user, user_id, email, valid_from, valid_until, active";
+  const selectWithoutEmail =
+    "id, code, type, value, applies_to, purpose, description, max_uses, max_uses_per_user, user_id, valid_from, valid_until, active";
+
+  let { data: row, error } = await params.sb
     .from("promo_discount_codes")
-    .select(
-      "id, code, type, value, applies_to, purpose, description, max_uses, max_uses_per_user, user_id, valid_from, valid_until, active",
-    )
+    .select(selectWithEmail)
     .eq("code", normalizedCode)
     .maybeSingle();
 
+  // Migration 321 may not be applied yet — degrade to pre-email behavior.
+  if (
+    error &&
+    /email|column|schema cache|PGRST204|42703/i.test(
+      `${error.code ?? ""} ${error.message ?? ""}`,
+    )
+  ) {
+    const retry = await params.sb
+      .from("promo_discount_codes")
+      .select(selectWithoutEmail)
+      .eq("code", normalizedCode)
+      .maybeSingle();
+    row = retry.data ? { ...retry.data, email: null } : retry.data;
+    error = retry.error;
+  }
+
   if (error) {
     console.error("[promo] lookup error:", error);
-    return { ok: false, error: "Kunde inte validera koden." };
+    return { ok: false, error: promoDiscountError("validateFailed", locale) };
   }
 
   if (!row || row.active !== true) {
-    return { ok: false, error: "Koden finns inte eller är inaktiv." };
+    return { ok: false, error: promoDiscountError("notFound", locale) };
   }
 
   const now = Date.now();
@@ -76,14 +141,35 @@ export async function validatePromoDiscountCode(params: {
     : null;
 
   if (validFrom > now || (validUntil != null && now > validUntil)) {
-    return { ok: false, error: "Koden har gått ut." };
+    return { ok: false, error: promoDiscountError("expired", locale) };
   }
 
+  // Account lock (unchanged): requires matching user_id.
   if (row.user_id && row.user_id !== params.userId) {
     return {
       ok: false,
-      error: "Den här koden är inte giltig för ditt konto.",
+      error: promoDiscountError("accountMismatch", locale),
     };
+  }
+
+  // Email lock: guest-friendly; compare lower(trim(...)) on both sides.
+  const lockedEmail = normalizeEmail(
+    typeof row.email === "string" ? row.email : null,
+  );
+  if (lockedEmail) {
+    const checkoutEmail = normalizeEmail(params.userEmail);
+    if (!checkoutEmail) {
+      return {
+        ok: false,
+        error: promoDiscountError("emailRequired", locale),
+      };
+    }
+    if (checkoutEmail !== lockedEmail) {
+      return {
+        ok: false,
+        error: promoDiscountError("emailMismatch", locale),
+      };
+    }
   }
 
   if (row.max_uses != null) {
@@ -92,27 +178,54 @@ export async function validatePromoDiscountCode(params: {
       .select("id", { count: "exact", head: true })
       .eq("discount_code_id", row.id);
     if (countErr) {
-      return { ok: false, error: "Kunde inte validera koden." };
+      return { ok: false, error: promoDiscountError("validateFailed", locale) };
     }
     if ((count ?? 0) >= row.max_uses) {
       return {
         ok: false,
-        error: "Koden har nått sitt maximala antal användningar.",
+        error: promoDiscountError("maxUses", locale),
       };
     }
   }
 
   if (row.max_uses_per_user != null) {
-    const { count, error: countErr } = await params.sb
-      .from("promo_discount_code_uses")
-      .select("id", { count: "exact", head: true })
-      .eq("discount_code_id", row.id)
-      .eq("user_id", params.userId);
-    if (countErr) {
-      return { ok: false, error: "Kunde inte validera koden." };
-    }
-    if ((count ?? 0) >= row.max_uses_per_user) {
-      return { ok: false, error: "Du har redan använt den här koden." };
+    if (lockedEmail) {
+      const perEmail = await countUsesForEmailLock({
+        sb: params.sb,
+        discountCodeId: row.id,
+        userId: params.userId,
+        userEmail: params.userEmail,
+      });
+      if (perEmail.error) {
+        return {
+          ok: false,
+          error: promoDiscountError("validateFailed", locale),
+        };
+      }
+      if ((perEmail.count ?? 0) >= row.max_uses_per_user) {
+        return {
+          ok: false,
+          error: promoDiscountError("alreadyUsed", locale),
+        };
+      }
+    } else {
+      const { count, error: countErr } = await params.sb
+        .from("promo_discount_code_uses")
+        .select("id", { count: "exact", head: true })
+        .eq("discount_code_id", row.id)
+        .eq("user_id", params.userId);
+      if (countErr) {
+        return {
+          ok: false,
+          error: promoDiscountError("validateFailed", locale),
+        };
+      }
+      if ((count ?? 0) >= row.max_uses_per_user) {
+        return {
+          ok: false,
+          error: promoDiscountError("alreadyUsed", locale),
+        };
+      }
     }
   }
 

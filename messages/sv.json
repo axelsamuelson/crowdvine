@@ -823,7 +823,9 @@
     "successReservationRef": "Referens",
     "successShipping": "Frakt",
     "haveDiscountCode": "Har du en rabattkod?",
-    "couponHalfOrderCapNotice": "Kupongen kan användas för högst halva vinvärdet."
+    "couponHalfOrderCapNotice": "Kupongen kan användas för högst halva vinvärdet.",
+    "promoEmailMismatch": "Den här rabattkoden är knuten till en annan e-postadress.",
+    "promoEmailRequired": "Ange e-postadressen i kassan för att använda den här koden."
   },
   "tasteQuiz": {
     "unknownProducer": "Okänd producent",

@@ -4,6 +4,8 @@ import { getCurrentUser } from "@/lib/supabase-server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { validatePromoDiscountCode } from "@/lib/promo-discount-validate";
 import { CartService } from "@/src/lib/cart-service";
+import { LOCALE_COOKIE, parseLocaleCookie } from "@/lib/i18n/locale";
+import { normalizeEmail } from "@/lib/exit-discount/eligibility";
 
 const bodySchema = z.object({
   code: z.string().min(1),
@@ -20,6 +22,12 @@ const bodySchema = z.object({
   /** Optional; used for exit-code stacking checks at apply-time. */
   pact_points_redeem: z.number().finite().nonnegative().optional(),
   voucher_sek: z.number().finite().nonnegative().optional(),
+  /**
+   * Checkout delivery email (guest or typed). Preferred over session email for
+   * email-locked promo codes so validation matches what the buyer entered.
+   */
+  checkout_email: z.string().email().optional().nullable(),
+  locale: z.enum(["sv", "en"]).optional().nullable(),
 });
 
 export async function POST(request: NextRequest) {
@@ -43,10 +51,21 @@ export async function POST(request: NextRequest) {
       console.warn("[discount/validate] cart load failed:", cartErr);
     }
 
+    const cookieLocale = parseLocaleCookie(
+      request.cookies.get(LOCALE_COOKIE)?.value,
+    );
+    const locale = parsed.data.locale ?? cookieLocale ?? "sv";
+
+    const checkoutEmail =
+      normalizeEmail(parsed.data.checkout_email) ||
+      normalizeEmail(user.email) ||
+      null;
+
     const result = await validatePromoDiscountCode({
       sb: getSupabaseAdmin(),
       userId: user.id,
-      userEmail: user.email ?? null,
+      userEmail: checkoutEmail,
+      locale,
       code: parsed.data.code,
       cart_value_sek: parsed.data.cart_value_sek,
       items: parsed.data.items,
