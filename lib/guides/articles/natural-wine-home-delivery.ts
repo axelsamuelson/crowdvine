@@ -268,6 +268,16 @@ export const naturalWineHomeDeliveryArticle: GuideArticleContent = {
   internalLinks: [
     {
       label: {
+        en: "FAQ about ordering",
+        sv: "Vanliga frågor om att beställa",
+      },
+      href: {
+        en: "/faq",
+        sv: "/vanliga-fragor",
+      },
+    },
+    {
+      label: {
         en: "Buy natural wine online →",
         sv: "Köp naturvin online →",
       },

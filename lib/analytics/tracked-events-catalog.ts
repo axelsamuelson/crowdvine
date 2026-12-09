@@ -485,6 +485,27 @@ export const TRACKED_USER_EVENTS_CATALOG: TrackedEventCatalogEntry[] = [
   },
   // engagement
   {
+    eventType: "faq_page_viewed",
+    category: "engagement",
+    description:
+      "Standalone FAQ page (/vanliga-fragor or /faq) was shown. Metadata: locale. No PII.",
+    sources: ["client"],
+  },
+  {
+    eventType: "faq_question_opened",
+    category: "engagement",
+    description:
+      "An FAQ accordion question was expanded. Metadata: question_id (how_to_order|six_bottle_rule|delivery_options|what_price_includes|when_charged|where_we_deliver|need_account), locale. No PII.",
+    sources: ["client"],
+  },
+  {
+    eventType: "faq_link_clicked",
+    category: "engagement",
+    description:
+      "Outbound link to the FAQ page was clicked. Metadata: surface (pdp|checkout|footer|guide_hemleverans), locale, optional question_id when deep-linking (e.g. checkout → delivery_options). No PII. No surface=nav (FAQ is not in the main menu).",
+    sources: ["client"],
+  },
+  {
     eventType: "why_modal_opened",
     category: "engagement",
     description: "“Why six bottles” help opened from cart header.",

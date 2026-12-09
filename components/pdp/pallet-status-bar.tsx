@@ -6,6 +6,7 @@ import { useCallback } from "react";
 import { VisibleOnceTracker } from "@/components/analytics/visible-once-tracker";
 import { DirectBoxDeliveryPromise } from "@/components/commerce/direct-box-delivery-promise";
 import { PactSellerConsumerInfo } from "@/components/commerce/pact-seller-consumer-info";
+import { FaqTrackedLink } from "@/components/faq/faq-tracked-link";
 import { usePalletZoneStatus } from "@/components/pdp/pallet-zone-status-provider";
 import { AnalyticsTracker } from "@/lib/analytics/event-tracker";
 import { trackPdpDeliveryInfoClick } from "@/lib/analytics/pdp-click-events";
@@ -79,6 +80,16 @@ export function PalletStatusBar({
       ) : null}
       {!isDirtywineSite ? (
         <p className="text-xs text-muted-foreground">
+          <FaqTrackedLink
+            locale={context.locale}
+            surface="pdp"
+            className="underline underline-offset-4 hover:text-foreground"
+          >
+            {t("product.pdp.faqLink")}
+          </FaqTrackedLink>
+          <span aria-hidden className="mx-2">
+            ·
+          </span>
           <Link
             href={homeDeliveryGuidePath(context.locale)}
             className="underline underline-offset-4 hover:text-foreground"

@@ -13,6 +13,7 @@ describe("htmlLangForPath", () => {
     expect(htmlLangForPath("/producers/arpaye")).toBe("en");
     expect(htmlLangForPath("/guides/what-is-natural-wine")).toBe("en");
     expect(htmlLangForPath("/about")).toBe("en");
+    expect(htmlLangForPath("/faq")).toBe("en");
     expect(htmlLangForPath("/terms")).toBe("en");
     expect(htmlLangForPath("/en")).toBe("en");
     expect(htmlLangForPath("/en/checkout")).toBe("en");
@@ -21,6 +22,7 @@ describe("htmlLangForPath", () => {
     expect(htmlLangForPath("/vin")).toBe("sv");
     expect(htmlLangForPath("/guider/vad-ar-naturvin")).toBe("sv");
     expect(htmlLangForPath("/om-oss")).toBe("sv");
+    expect(htmlLangForPath("/vanliga-fragor")).toBe("sv");
     expect(htmlLangForPath("/checkout")).toBe("sv");
     expect(htmlLangForPath(null)).toBe("sv");
   });
