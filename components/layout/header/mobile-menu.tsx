@@ -43,6 +43,7 @@ import {
 } from "@/lib/market/shopping-context-label";
 import { alternateLanguagePath } from "@/lib/i18n/localized-paths";
 import { translate } from "@/lib/i18n/messages";
+import { chooseShipToCountry } from "@/lib/market/choose-ship-to-country";
 import {
   readGeoCountryCookie,
   readShipToCookie,
@@ -135,14 +136,6 @@ function SubpageShell({
       </div>
     </div>
   );
-}
-
-function chooseCountry(countryCode: string) {
-  void fetch("/api/ship-to", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ countryCode }),
-  }).then(() => window.location.reload());
 }
 
 export function MobileMenu({
@@ -833,7 +826,9 @@ export function MobileMenu({
                         )}
                         aria-pressed={selected}
                         onClick={() => {
-                          if (cc !== countryCode) chooseCountry(cc);
+                          if (cc !== countryCode) {
+                            void chooseShipToCountry(cc, pathname || "/");
+                          }
                         }}
                       >
                         <span>{countryMenuLabel(cc, locale)}</span>
@@ -858,7 +853,9 @@ export function MobileMenu({
                         )}
                         aria-pressed={selected}
                         onClick={() => {
-                          if (cc !== countryCode) chooseCountry(cc);
+                          if (cc !== countryCode) {
+                            void chooseShipToCountry(cc, pathname || "/");
+                          }
                         }}
                       >
                         <span>{countryMenuLabel(cc, locale)}</span>

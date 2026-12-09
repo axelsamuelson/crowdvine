@@ -28,6 +28,7 @@ import {
 import { alternateLanguagePath } from "@/lib/i18n/localized-paths";
 import { translate } from "@/lib/i18n/messages";
 import { localeFromShopPath } from "@/lib/i18n/shop-path-locale";
+import { chooseShipToCountry } from "@/lib/market/choose-ship-to-country";
 import {
   readGeoCountryCookie,
   readShipToCookie,
@@ -59,14 +60,6 @@ function deliveryPhrase(locale: ShoppingContextLocale, countryCode: string): str
   return translate(locale, "shopping.shipTo", {
     country: countryLabel(countryCode, locale),
   });
-}
-
-function chooseCountry(countryCode: string) {
-  void fetch("/api/ship-to", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ countryCode }),
-  }).then(() => window.location.reload());
 }
 
 function useShipGeo() {
@@ -168,7 +161,9 @@ function ShoppingContextPicker({ className }: { className?: string }) {
         onClick={() => {
           setOpen(false);
           triggerRef.current?.focus();
-          if (countryCode !== code) chooseCountry(countryCode);
+          if (countryCode !== code) {
+            void chooseShipToCountry(countryCode, pathname || "/");
+          }
         }}
       >
         <span>{countryMenuLabel(countryCode, appLocale)}</span>
@@ -436,7 +431,10 @@ function FooterZonePopover({
                   className="rounded-full border border-border px-2 py-0.5 text-xs"
                   onClick={() => {
                     setOpen(false);
-                    chooseCountry(country.countryCode);
+                    void chooseShipToCountry(
+                      country.countryCode,
+                      pathname || "/",
+                    );
                   }}
                 >
                   {countryLabel(
