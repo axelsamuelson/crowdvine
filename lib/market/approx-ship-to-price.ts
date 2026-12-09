@@ -16,7 +16,7 @@ export function formatShipToLocalPrice(
   return `ca ${amount} ${currency}`;
 }
 
-/** Small SEK amount shown beside the local price. */
+/** SEK amount as "N kr" (Sweden list/cart child; not shown beside foreign prices). */
 export function formatSekBeside(sek: number): string {
   const amount = new Intl.NumberFormat("sv-SE", {
     maximumFractionDigits: 0,
