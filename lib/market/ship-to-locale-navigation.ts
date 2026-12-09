@@ -1,6 +1,7 @@
 import { getLocalizedPath } from "@/lib/i18n/get-localized-path";
 import type { AppLocale } from "@/lib/i18n/locale";
 import { alternateLanguagePath } from "@/lib/i18n/localized-paths";
+import { homePathForLocale } from "@/lib/i18n/localized-routes";
 import { localeFromShopPath } from "@/lib/i18n/shop-path-locale";
 import { localeForShipToCountry } from "@/lib/i18n/locale-for-ship-to";
 
@@ -10,11 +11,18 @@ export type ShipToLocaleNavigation = {
   href: string | null;
 };
 
+function isHomePath(pathname: string): boolean {
+  return pathname === "/" || pathname === "/en";
+}
+
 /**
  * After a Ship-to country change, pick the locale and (when needed) a
  * remapped path so path-locked routes (/vin, /produkt, …) show the right
  * language. Uses existing SV↔EN mappings; falls back to alternateLanguagePath
  * when the path locks a different locale but getLocalizedPath has no entry.
+ *
+ * If that fallback would send a non-home page to the homepage, return
+ * `href: null` so the current page reloads in place with the new locale cookie.
  */
 export function navigationAfterShipToCountryChange(
   pathname: string,
@@ -32,6 +40,13 @@ export function navigationAfterShipToCountryChange(
   if (pathLocale && pathLocale !== locale) {
     const alt = alternateLanguagePath(path, locale);
     if (alt !== path) {
+      // Never dump path-locked pages onto `/` or `/en` by accident.
+      if (
+        (isHomePath(alt) || alt === homePathForLocale(locale)) &&
+        !isHomePath(path)
+      ) {
+        return { locale, href: null };
+      }
       return { locale, href: alt };
     }
   }
