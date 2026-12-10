@@ -26,10 +26,8 @@ import { DesktopGalleryWrapper } from "@/app/product/[handle]/components/desktop
 import { ProductHeroPrice } from "@/app/product/[handle]/components/product-hero-price";
 import { PdpSiblingWinesSection } from "@/components/product/pdp-sibling-wines-section";
 import { WineProducerMap } from "@/components/product/wine-producer-map";
-import { PdpB2BLink } from "@/components/product/pdp-b2b-link";
-import { PdpPriceLine } from "@/components/product/pdp-price-line";
-import { PdpBoxPriceLine } from "@/components/product/pdp-box-price-line";
-import { PdpCommerceInfoBlock } from "@/components/product/pdp-commerce-info-block";
+import { CasePurchaseHelpTrigger } from "@/components/cart/case-purchase-help-trigger";
+import { PdpBuyColumn } from "@/components/product/pdp-buy-column";
 import { loadSixPackSourceCatalog } from "@/lib/pdp/load-six-pack-source-catalog";
 import { resolvePdpSixPackSource } from "@/lib/pdp/six-pack-source";
 
@@ -169,67 +167,98 @@ export async function ProductPdpLayout({
                 initialData={initialPalletStatus}
               >
                 <div className="col-span-full flex flex-col gap-4 max-md:order-2 md:mb-10">
-                  <WinePdpHeroBox
-                    title={product.title}
-                    leadText={product.summary || product.description}
-                    producerName={product.producerName}
-                    producerDisplayName={product.producerDisplayName}
-                    producerSlug={producerSlug}
-                    locale={locale}
-                    topLeftBadges={
-                      <PdpHeroBadges
-                        b2bStock={product.b2bStock}
-                        availableForSale={product.availableForSale}
-                        b2bAvailability={product.b2bAvailability}
-                        b2bIsNew={product.b2bIsNew}
-                      />
-                    }
-                    showCaseHelp={
-                      product.productType === "wine" &&
-                      Boolean(product.producerId)
-                    }
-                    productId={product.id}
-                    price={
-                      <>
-                        <noscript>
-                          <ServerListPrice
-                            product={product}
-                            locale={locale}
-                            className="text-lg font-semibold lg:text-xl 2xl:text-2xl"
-                          />
-                        </noscript>
-                        <ProductHeroPrice
-                          product={product}
-                          className="text-lg font-semibold lg:text-xl 2xl:text-2xl"
-                        />
-                      </>
-                    }
-                    compareAtPrice={compareAtPrice}
-                    belowPrice={
-                      product.productType === "wine" ? (
-                        <PdpPriceLine product={product} locale={locale}>
-                          <PdpBoxPriceLine product={product} locale={locale} />
-                        </PdpPriceLine>
-                      ) : null
-                    }
-                  />
-                  <div className="w-full space-y-3">
-                    <AddToCartConditional
+                  {product.productType === "wine" ? (
+                    <PdpBuyColumn
                       product={product}
-                      className="w-full"
-                      previewDisabled={addToCartPreviewDisabled}
-                      ctaAside={
-                        product.productType === "wine" ? (
-                          <PdpB2BLink locale={locale} />
-                        ) : null
+                      locale={locale}
+                      producerName={product.producerName}
+                      producerDisplayName={product.producerDisplayName}
+                      producerSlug={producerSlug}
+                      leadText={product.summary || product.description}
+                      topLeftBadges={
+                        <PdpHeroBadges
+                          b2bStock={product.b2bStock}
+                          availableForSale={product.availableForSale}
+                          b2bAvailability={product.b2bAvailability}
+                          b2bIsNew={product.b2bIsNew}
+                        />
+                      }
+                      price={
+                        <>
+                          <noscript>
+                            <ServerListPrice
+                              product={product}
+                              locale={locale}
+                              className="text-[18px] font-medium leading-6 md:text-[22px] md:leading-7"
+                            />
+                          </noscript>
+                          <ProductHeroPrice
+                            product={product}
+                            className="text-[18px] font-medium leading-6 md:text-[22px] md:leading-7"
+                          />
+                        </>
+                      }
+                      compareAtPrice={compareAtPrice}
+                      sixPackSource={sixPackSource}
+                      showDirectDelivery={isDirectBoxCheckoutEnabled()}
+                      addToCart={
+                        <AddToCartConditional
+                          product={product}
+                          className="w-full"
+                          previewDisabled={addToCartPreviewDisabled}
+                          segmentsFirst
+                          segmentsAside={
+                            product.producerId ? (
+                              <CasePurchaseHelpTrigger
+                                variant="plain"
+                                productId={product.id}
+                              />
+                            ) : null
+                          }
+                        />
                       }
                     />
-                    {product.productType === "wine" ? (
-                      <PdpCommerceInfoBlock
-                        locale={locale}
-                        productId={product.id}
-                        sixPackSource={sixPackSource}
-                        showDirectDelivery={isDirectBoxCheckoutEnabled()}
+                  ) : (
+                    <WinePdpHeroBox
+                      title={product.title}
+                      leadText={product.summary || product.description}
+                      producerName={product.producerName}
+                      producerDisplayName={product.producerDisplayName}
+                      producerSlug={producerSlug}
+                      locale={locale}
+                      topLeftBadges={
+                        <PdpHeroBadges
+                          b2bStock={product.b2bStock}
+                          availableForSale={product.availableForSale}
+                          b2bAvailability={product.b2bAvailability}
+                          b2bIsNew={product.b2bIsNew}
+                        />
+                      }
+                      productId={product.id}
+                      price={
+                        <>
+                          <noscript>
+                            <ServerListPrice
+                              product={product}
+                              locale={locale}
+                              className="text-lg font-semibold lg:text-xl 2xl:text-2xl"
+                            />
+                          </noscript>
+                          <ProductHeroPrice
+                            product={product}
+                            className="text-lg font-semibold lg:text-xl 2xl:text-2xl"
+                          />
+                        </>
+                      }
+                      compareAtPrice={compareAtPrice}
+                    />
+                  )}
+                  <div className="w-full space-y-3">
+                    {product.productType !== "wine" ? (
+                      <AddToCartConditional
+                        product={product}
+                        className="w-full"
+                        previewDisabled={addToCartPreviewDisabled}
                       />
                     ) : null}
                     {product.productType === "wine" &&

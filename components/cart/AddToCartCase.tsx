@@ -302,6 +302,10 @@ export interface AddToCartCaseProps {
   previewDisabled?: boolean;
   /** Rendered beside the Add case CTA. */
   ctaAside?: ReactNode;
+  /** Beside ×6 segments (D5c case-help). */
+  segmentsAside?: ReactNode;
+  /** D5c buy column: segments above CTA. */
+  segmentsFirst?: boolean;
   /** Analytics surface for add_to_cart.source */
   analyticsSource?: "list" | "product" | "guide";
 }
@@ -317,6 +321,8 @@ export function AddToCartCase({
   sheetOnly = false,
   previewDisabled = false,
   ctaAside,
+  segmentsAside,
+  segmentsFirst = false,
   analyticsSource = "product",
 }: AddToCartCaseProps) {
   if (!product.producerId || product.productType !== "wine") {
@@ -850,6 +856,8 @@ export function AddToCartCase({
         }
         pending={mode === "same" && isSamePending}
         ctaAside={ctaAside}
+        segmentsAside={segmentsAside}
+        segmentsFirst={segmentsFirst}
         ctaRef={mainCtaRef}
         productId={
           analyticsSource === "product" ? product.id : undefined

@@ -1,0 +1,83 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { translate } from "@/lib/i18n/messages";
+
+describe("D5c buy column copy", () => {
+  it("exposes SV/EN row labels and price condition", () => {
+    expect(translate("sv", "product.pdp.rowDelivery")).toBe("Leverans");
+    expect(translate("en", "product.pdp.rowDelivery")).toBe("Delivery");
+    expect(translate("sv", "product.pdp.rowMixWines")).toBe("Blanda viner");
+    expect(translate("en", "product.pdp.rowMixWines")).toBe("Mix wines");
+    expect(translate("sv", "product.pdp.priceConditionSharedPallet")).toBe(
+      "Pris vid delad pall",
+    );
+    expect(translate("en", "product.pdp.priceConditionSharedPallet")).toBe(
+      "Price with shared pallet",
+    );
+    expect(translate("sv", "product.pdp.pricePerBottleUnit")).toBe("/flaska");
+    expect(translate("en", "product.pdp.pricePerBottleUnit")).toBe("/bottle");
+    expect(translate("sv", "product.pdp.rowBoxOfSix", { amount: "936 kr" })).toBe(
+      "Låda om 6 · 936 kr",
+    );
+    expect(
+      translate("en", "product.pdp.rowBoxOfSix", { amount: "SEK 936" }),
+    ).toBe("Box of 6 · SEK 936");
+  });
+
+  it("keeps UPS age check wording unchanged vs prior Camille copy", () => {
+    expect(translate("sv", "product.pdp.deliveryDirectP6")).toBe(
+      "UPS kontrollerar vid överlämningen att du har fyllt 20 år.",
+    );
+    expect(translate("en", "product.pdp.deliveryDirectP6")).toBe(
+      "UPS checks at handover that you are 20 or older.",
+    );
+    expect(translate("sv", "product.pdp.priceBreakdownDirectBody")).toContain(
+      translate("sv", "product.pdp.deliveryDirectP6"),
+    );
+  });
+});
+
+describe("D5c PDP layout wiring", () => {
+  it("uses PdpBuyColumn for wine with segments-first case controls", () => {
+    const layout = readFileSync(
+      resolve(process.cwd(), "components/product/product-pdp-layout.tsx"),
+      "utf8",
+    );
+    expect(layout).toMatch(/PdpBuyColumn/);
+    expect(layout).toMatch(/segmentsFirst/);
+    expect(layout).toMatch(/CasePurchaseHelpTrigger/);
+    expect(layout).toMatch(/showDirectDelivery=\{isDirectBoxCheckoutEnabled\(\)\}/);
+    expect(layout).not.toMatch(/PdpCommerceInfoBlock/);
+    expect(layout).not.toMatch(/PdpPriceLine/);
+    expect(layout).not.toMatch(/PdpBoxPriceLine/);
+  });
+
+  it("accordion keeps price breakdown + six-pack + delivery panel", () => {
+    const rows = readFileSync(
+      resolve(process.cwd(), "components/product/pdp-buy-rows.tsx"),
+      "utf8",
+    );
+    expect(rows).toMatch(/balanceToDisplayedPrice/);
+    expect(rows).toMatch(/PdpSixPackSourceLine/);
+    expect(rows).toMatch(/whitespace-nowrap/);
+    expect(rows).toMatch(/2–3&nbsp;veckor/);
+    expect(rows).toMatch(/2–3&nbsp;weeks/);
+    expect(rows).toMatch(/rowDelivery/);
+    // Row 2 label is always Leverans/Delivery — no "från 99".
+    expect(rows).not.toMatch(/från 99/);
+    expect(rows).not.toMatch(/from SEK 99/);
+  });
+
+  it("price condition sits under price with mt-1 (4px)", () => {
+    const col = readFileSync(
+      resolve(process.cwd(), "components/product/pdp-buy-column.tsx"),
+      "utf8",
+    );
+    expect(col).toMatch(/data-testid="pdp-price-condition"/);
+    expect(col).toMatch(/mt-1 text-right text-xs/);
+    expect(col).toMatch(/priceConditionSharedPallet/);
+    expect(col).toMatch(/of&nbsp;withdrawal/);
+    expect(col).toMatch(/dagars&nbsp;ångerrätt/);
+  });
+});

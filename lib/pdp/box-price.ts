@@ -27,10 +27,10 @@ export function sixBottleBoxPriceSekFromProduct(product: {
 }
 
 /**
- * Format the box amount so the number never wraps mid-amount.
- * SV: `2\u00a0976 kr` (nbsp thousands). EN: `SEK\u00a02,976` (nbsp after SEK).
+ * Format a whole-kronor SEK amount so the number never wraps mid-amount.
+ * SV: `156\u00a0kr` · EN: `SEK\u00a0156` (Inès D5c bottle/box price style).
  */
-export function formatSixBottleBoxAmount(
+export function formatWholeKronorSekAmount(
   amountSek: number,
   locale: AppLocale,
 ): string {
@@ -50,4 +50,15 @@ export function formatSixBottleBoxAmount(
     // Guard: some environments may emit regular space; force nbsp.
     .replace(/ /g, NBSP);
   return `${amount}${NBSP}kr`;
+}
+
+/**
+ * Format the box amount so the number never wraps mid-amount.
+ * SV: `2\u00a0976 kr` (nbsp thousands). EN: `SEK\u00a02,976` (nbsp after SEK).
+ */
+export function formatSixBottleBoxAmount(
+  amountSek: number,
+  locale: AppLocale,
+): string {
+  return formatWholeKronorSekAmount(amountSek, locale);
 }

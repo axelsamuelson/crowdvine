@@ -13,7 +13,7 @@ describe("DirectBoxDeliveryPromise gated by DIRECT_BOX_CHECKOUT_ENABLED", () => 
     expect(src).toMatch(/if \(!show\) return null/);
   });
 
-  it("PDP layout passes server flag into PdpCommerceInfoBlock", () => {
+  it("PDP layout passes server flag into PdpBuyColumn", () => {
     const layout = readFileSync(
       resolve(process.cwd(), "components/product/product-pdp-layout.tsx"),
       "utf8",
@@ -22,7 +22,7 @@ describe("DirectBoxDeliveryPromise gated by DIRECT_BOX_CHECKOUT_ENABLED", () => 
     expect(layout).toMatch(
       /showDirectDelivery=\{isDirectBoxCheckoutEnabled\(\)\}/,
     );
-    expect(layout).toMatch(/PdpCommerceInfoBlock/);
+    expect(layout).toMatch(/PdpBuyColumn/);
   });
 
   it("checkout shows direct promise when direct_box is selectable", () => {

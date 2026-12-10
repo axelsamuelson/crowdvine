@@ -106,32 +106,34 @@ describe("PDP + /vin wiring (PACT only)", () => {
     expect(src).not.toMatch(/reservation/i);
   });
 
-  it("PDP commerce block shows seller/withdrawal, delivery lines, and six-pack near buy", () => {
+  it("D5c PDP buy column shows seller/withdrawal, delivery panel, and six-pack near buy", () => {
     const layout = readFileSync(
       resolve(process.cwd(), "components/product/product-pdp-layout.tsx"),
       "utf8",
     );
-    expect(layout).toMatch(/PdpCommerceInfoBlock/);
-    expect(layout).toMatch(/PdpPriceLine/);
-    expect(layout).toMatch(/PdpBoxPriceLine/);
-    // Box price is nested as children of PdpPriceLine (between line and panel).
-    expect(layout).toMatch(
-      /PdpPriceLine[\s\S]*PdpBoxPriceLine[\s\S]*<\/PdpPriceLine>/,
-    );
+    expect(layout).toMatch(/PdpBuyColumn/);
     expect(layout).toMatch(/product\.productType === "wine"/);
     expect(layout).not.toMatch(/getIsDirtywineSiteFromHeaders/);
     // Old live min-six + PalletStatusBar wiring left the buy column.
     expect(layout).not.toMatch(/MinSixBottlesHint/);
     expect(layout).not.toMatch(/PalletStatusBar/);
 
-    const block = readFileSync(
-      resolve(process.cwd(), "components/product/pdp-commerce-info-block.tsx"),
+    const column = readFileSync(
+      resolve(process.cwd(), "components/product/pdp-buy-column.tsx"),
       "utf8",
     );
-    expect(block).toMatch(/commerce\.pdpSharedPalletLine/);
-    expect(block).toMatch(/commerce\.pdpDirectDeliveryLine/);
-    expect(block).toMatch(/TERMS_SECTION_SELLER_ID/);
-    expect(block).toMatch(/PdpSixPackSourceLine/);
+    expect(column).toMatch(/TERMS_SECTION_SELLER_ID/);
+    expect(column).toMatch(/TERMS_SECTION_WITHDRAWAL_ID/);
+    expect(column).toMatch(/commerce\.sellerLine/);
+    expect(column).toMatch(/PdpBuyRows/);
+
+    const rows = readFileSync(
+      resolve(process.cwd(), "components/product/pdp-buy-rows.tsx"),
+      "utf8",
+    );
+    expect(rows).toMatch(/PdpSixPackSourceLine/);
+    expect(rows).toMatch(/deliverySharedP/);
+    expect(rows).toMatch(/deliveryDirectP/);
   });
 
   it("listing PLP has no seller/withdrawal/pallet trust box (link-rules §5)", () => {
