@@ -485,6 +485,7 @@
     "add": "Add",
     "applyDiscount": "Apply",
     "discountApplied": "Discount code {code} — {amount}",
+    "discountSummaryLabel": "Discount ({code})",
     "conversionCouponApplied": "Coupon −{amount}",
     "removeDiscount": "Remove discount code",
     "yourCouponOffer": "Your coupon −{amount}",
@@ -823,7 +824,9 @@
     "successReservationRef": "Reference",
     "successShipping": "Shipping",
     "haveDiscountCode": "Have a discount code?",
-    "couponHalfOrderCapNotice": "The coupon can cover up to half the value of the wine."
+    "couponHalfOrderCapNotice": "The coupon can cover up to half the value of the wine.",
+    "promoEmailMismatch": "This discount code is linked to a different email address. Check the email address under {step}.",
+    "promoEmailRequired": "Enter your email address under {step} to use this code."
   },
   "tasteQuiz": {
     "unknownProducer": "Unknown producer",
