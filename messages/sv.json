@@ -485,6 +485,7 @@
     "add": "Lägg till",
     "applyDiscount": "Tillämpa",
     "discountApplied": "Rabattkod {code} — {amount}",
+    "discountSummaryLabel": "Rabatt ({code})",
     "conversionCouponApplied": "Kupong −{amount}",
     "removeDiscount": "Ta bort rabattkod",
     "yourCouponOffer": "Din kupong −{amount}",

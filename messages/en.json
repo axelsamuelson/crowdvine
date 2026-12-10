@@ -485,6 +485,7 @@
     "add": "Add",
     "applyDiscount": "Apply",
     "discountApplied": "Discount code {code} — {amount}",
+    "discountSummaryLabel": "Discount ({code})",
     "conversionCouponApplied": "Coupon −{amount}",
     "removeDiscount": "Remove discount code",
     "yourCouponOffer": "Your coupon −{amount}",

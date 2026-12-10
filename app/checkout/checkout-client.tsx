@@ -5381,6 +5381,41 @@ function CheckoutContent({
                     )}
                   </span>
                 </div>
+                {appliedDiscount ? (
+                  <div className="space-y-1">
+                    <div
+                      className="flex items-center justify-between"
+                      data-testid="checkout-discount-summary-row"
+                    >
+                      <span className="inline-flex min-w-0 items-center text-muted-foreground">
+                        <span className="truncate">
+                          {t("checkout.discountSummaryLabel", {
+                            code: appliedDiscount.code,
+                          })}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={clearAppliedDiscount}
+                          className="inline-flex h-6 w-6 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground"
+                          aria-label={t("checkout.removeDiscount")}
+                        >
+                          ×
+                        </button>
+                      </span>
+                      <span className="tabular-nums text-foreground">
+                        −{formatChargedAmount(appliedDiscount.discount_amount_sek)}
+                      </span>
+                    </div>
+                    {conversionCouponHalfCapReduced ? (
+                      <p
+                        className="text-[11px] text-muted-foreground"
+                        data-testid="checkout-coupon-half-cap-notice"
+                      >
+                        {t("checkout.couponHalfOrderCapNotice")}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
                 {pactPointsBalance > 0 ? (
                   <div className="space-y-2 border-b border-border/60 pb-3">
                     <div className="flex items-center justify-between text-sm">
@@ -5430,43 +5465,7 @@ function CheckoutContent({
                     </span>
                   </div>
                 ) : null}
-                {appliedDiscount ? (
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between gap-2 text-[#0A0A0A]">
-                      <span>
-                        {isPactPointsConversionCoupon(appliedDiscount.description)
-                          ? t("checkout.conversionCouponApplied", {
-                              amount: `${Math.round(appliedDiscount.discount_amount_sek)} ${
-                                shopping.locale === "en" ? "SEK" : "kr"
-                              }`,
-                            })
-                          : t("checkout.discountApplied", {
-                              code: appliedDiscount.code,
-                              amount:
-                                appliedDiscount.type === "percent"
-                                  ? `−${formatChargedAmount(appliedDiscount.discount_amount_sek)} (−${appliedDiscount.value}%)`
-                                  : `−${formatChargedAmount(appliedDiscount.discount_amount_sek)}`,
-                            })}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={clearAppliedDiscount}
-                        className="shrink-0 text-lg leading-none text-muted-foreground hover:text-foreground"
-                        aria-label={t("checkout.removeDiscount")}
-                      >
-                        ×
-                      </button>
-                    </div>
-                    {conversionCouponHalfCapReduced ? (
-                      <p
-                        className="text-[11px] text-muted-foreground"
-                        data-testid="checkout-coupon-half-cap-notice"
-                      >
-                        {t("checkout.couponHalfOrderCapNotice")}
-                      </p>
-                    ) : null}
-                  </div>
-                ) : (
+                {!appliedDiscount ? (
                   <div className="space-y-2 pt-1">
                     {accountCoupons.length > 0 ? (
                       <div
@@ -5547,7 +5546,7 @@ function CheckoutContent({
                       <p className="text-xs text-red-600">{discountError}</p>
                     ) : null}
                   </div>
-                )}
+                ) : null}
 
                 <div
                   className="flex items-center justify-between pt-2 text-base font-medium text-foreground"
