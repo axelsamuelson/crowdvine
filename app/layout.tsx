@@ -38,6 +38,7 @@ const geistMono = Geist_Mono({
 });
 
 import { getSiteContentByKey } from "@/lib/actions/content";
+import { PublicPathnameBridge } from "@/components/routing/public-pathname-bridge";
 import { B2BModeProvider } from "@/lib/context/b2b-mode-context";
 import { ShoppingContextProvider } from "@/lib/context/shopping-context-provider";
 import { WineSettingsProvider } from "@/lib/context/wine-settings-context";
@@ -158,6 +159,7 @@ export default async function RootLayout({
                 <MobileMenuProvider>
                   <PortalProvider>
                     <MembershipProvider>
+                      <PublicPathnameBridge>
                       <div>
                         <div
                           id={VAUL_DRAWER_WRAPPER_ID}
@@ -172,6 +174,7 @@ export default async function RootLayout({
                           {children}
                         </div>
                       </div>
+                      </PublicPathnameBridge>
                       {isDevelopment && <DebugGrid />}
                       <RootAnalyticsDeferred />
                     </MembershipProvider>

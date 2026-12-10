@@ -55,6 +55,7 @@ export default function WinePage() {
       <MainShopContent
         searchParams={Promise.resolve({})}
         locale="en"
+        isB2BSite={false}
       />
     </Suspense>
   );

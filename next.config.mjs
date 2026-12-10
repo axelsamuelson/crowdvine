@@ -9,6 +9,14 @@ const nextConfig = {
   },
   /** Bundled Chromium (@sparticuz/chromium) must not be webpack-bundled into serverless chunks. */
   serverExternalPackages: ["@sparticuz/chromium", "playwright-core", "sharp"],
+  async rewrites() {
+    return {
+      beforeFiles: [
+        { source: "/_dw", destination: "/dw" },
+        { source: "/_dw/:path*", destination: "/dw/:path*" },
+      ],
+    };
+  },
   async headers() {
     return [
       {

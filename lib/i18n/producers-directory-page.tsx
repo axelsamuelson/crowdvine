@@ -32,7 +32,9 @@ import {
   defaultOpenGraphImages,
   pageTwitterCard,
 } from "@/lib/seo/default-social";
-import { getSiteConfig } from "@/lib/site-config-server";
+import { fetchB2BPalletAssortment } from "@/lib/b2b-pallet-stock";
+import { DIRTY_WINE_CONFIG } from "@/lib/site-config";
+import { getPublicSiteConfig } from "@/lib/site-config-server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 
 type ProducerListRow = {
@@ -58,10 +60,12 @@ function producerInitials(name: string): string {
 
 export async function buildProducersDirectoryMetadata(
   locale: AppLocale,
+  isB2BSite = false,
 ): Promise<Metadata> {
-  const config = await getSiteConfig();
+  const config = isB2BSite ? DIRTY_WINE_CONFIG : getPublicSiteConfig();
   const content = producersDirectoryContentForLocale(locale);
-  const urls = producersDirectoryUrls(PACT_PUBLIC_ORIGIN);
+  const origin = isB2BSite ? DIRTY_WINE_CONFIG.baseUrl : PACT_PUBLIC_ORIGIN;
+  const urls = producersDirectoryUrls(origin);
   const canonical = locale === "sv" ? urls.sv : urls.en;
 
   const title = categoryPageTitle(content.title, config.siteName);
@@ -69,14 +73,16 @@ export async function buildProducersDirectoryMetadata(
   return {
     title,
     description: content.description,
-    alternates: {
-      canonical,
-      languages: {
-        en: urls.en,
-        "sv-SE": urls.sv,
-        "x-default": urls.xDefault,
-      },
-    },
+    alternates: isB2BSite
+      ? { canonical }
+      : {
+          canonical,
+          languages: {
+            en: urls.en,
+            "sv-SE": urls.sv,
+            "x-default": urls.xDefault,
+          },
+        },
     openGraph: {
       title,
       description: content.description,
@@ -109,7 +115,29 @@ async function fetchProducerIdsWithLiveWines(
   );
 }
 
-export async function renderProducersDirectoryPage(locale: AppLocale) {
+async function fetchProducerIdsOnB2BPallets(): Promise<Set<string>> {
+  const sb = getSupabaseAdmin();
+  const assortment = await fetchB2BPalletAssortment(sb);
+  if (assortment.wineIds.length === 0) return new Set();
+
+  const { data, error } = await sb
+    .from("wines")
+    .select("producer_id")
+    .in("id", assortment.wineIds);
+
+  if (error || !data) return new Set();
+
+  return new Set(
+    data
+      .map((row) => row.producer_id as string | null)
+      .filter((id): id is string => Boolean(id)),
+  );
+}
+
+export async function renderProducersDirectoryPage(
+  locale: AppLocale,
+  isB2BSite = false,
+) {
   const content = producersDirectoryContentForLocale(locale);
   const paths = localizedPathsForLocale(locale);
   const directoryPath = producersDirectoryPathForLocale(locale);
@@ -120,17 +148,24 @@ export async function renderProducersDirectoryPage(locale: AppLocale) {
   );
 
   const producersUnfiltered = producersRaw as ProducerListRow[];
+  const palletProducerIds = isB2BSite
+    ? await fetchProducerIdsOnB2BPallets()
+    : null;
   const liveWineProducerIds =
-    locale === "en"
+    locale === "en" && !isB2BSite
       ? await fetchProducerIdsWithLiveWines(
           producersUnfiltered.map((producer) => producer.id),
         )
       : new Set<string>();
-  const producers = filterProducersForDirectoryLocale(
-    producersUnfiltered,
-    locale === "en" ? "en" : "sv",
-    liveWineProducerIds,
-  );
+  const producers = isB2BSite
+    ? producersUnfiltered.filter((producer) =>
+        palletProducerIds?.has(producer.id),
+      )
+    : filterProducersForDirectoryLocale(
+        producersUnfiltered,
+        locale === "en" ? "en" : "sv",
+        liveWineProducerIds,
+      );
 
   const mapProducers = producers.map((producer) => {
     const slug = generateProducerSlug(producer.name);
@@ -145,6 +180,7 @@ export async function renderProducersDirectoryPage(locale: AppLocale) {
     };
   });
 
+  const origin = isB2BSite ? DIRTY_WINE_CONFIG.baseUrl : "https://pactwines.com";
   const breadcrumbJsonLd = {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
@@ -153,25 +189,27 @@ export async function renderProducersDirectoryPage(locale: AppLocale) {
         "@type": "ListItem",
         position: 1,
         name: content.shopLabel,
-        item: `https://pactwines.com${paths.shop}`,
+        item: `${origin}${paths.shop}`,
       },
       {
         "@type": "ListItem",
         position: 2,
         name: content.breadcrumbLabel,
-        item: `https://pactwines.com${directoryPath}`,
+        item: `${origin}${directoryPath}`,
       },
     ],
   };
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify(breadcrumbJsonLd),
-        }}
-      />
+      {isB2BSite ? null : (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(breadcrumbJsonLd),
+          }}
+        />
+      )}
       <div className="grid min-h-screen grid-cols-1 pt-top-spacing lg:grid-cols-2">
         <div className="w-full px-6 pb-12 lg:px-10 xl:px-14">
           <Breadcrumb>

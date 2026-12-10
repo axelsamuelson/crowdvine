@@ -221,8 +221,8 @@ function readShipmentStatus(row: unknown): string | null {
 /**
  * First match wins:
  * sellable stock > 0, then an in_transit pallet, then an active pallet, else hidden.
- * `sellableStockByWineId` is the existing sellable-stock figure (active pallets,
- * with the wines.b2b_stock fallback). This does not recalculate it.
+ * `sellableStockByWineId` is remaining bottles on active pallets only.
+ * This does not recalculate it and does not read wines.b2b_stock.
  * One query for the whole id list.
  */
 export async function fetchB2BWineAvailability(
@@ -251,8 +251,8 @@ export async function fetchB2BWineAvailability(
 }
 
 /**
- * Same sellable figure the shop uses: active-pallet remaining, then wines.b2b_stock.
- * Used by list endpoints that do not already have that map.
+ * Sellable bottles from active Dirty Wine pallets only.
+ * `wines.b2b_stock` is legacy and must not make a wine visible or sellable.
  */
 export async function fetchResolvedSellableB2BStock(
   sb: SupabaseClient,
@@ -275,27 +275,10 @@ export async function fetchResolvedSellableB2BStock(
       })
     : [];
   const { stockMap } = aggregateB2BPalletStock(stockRows, { sellableOnly: true });
-  const columnStock = new Map<string, number | null>();
-  const { data: columnRows } = await sb.from("wines").select("id, b2b_stock").in("id", ids);
-  if (Array.isArray(columnRows)) {
-    for (const row of columnRows) {
-      if (typeof row !== "object" || row === null || !("id" in row)) continue;
-      const id = row.id;
-      if (typeof id !== "string" || id.length === 0) continue;
-      const raw = "b2b_stock" in row ? row.b2b_stock : null;
-      columnStock.set(
-        id,
-        raw != null && raw !== "" && Number.isFinite(Number(raw)) ? Number(raw) : null,
-      );
-    }
-  }
 
   for (const id of ids) {
     const fromPallets = stockMap.get(id);
-    resolved.set(
-      id,
-      fromPallets != null ? fromPallets : (columnStock.get(id) ?? null),
-    );
+    resolved.set(id, fromPallets != null ? fromPallets : null);
   }
   return resolved;
 }
@@ -371,4 +354,135 @@ export async function fetchB2BWineIsNew(
   }
 
   return result;
+}
+
+export type B2BPalletAssortment = {
+  wineIds: string[];
+  stockMap: Map<string, number>;
+  shippingMap: Map<string, number>;
+  inTransit: Set<string>;
+  active: Set<string>;
+  isNew: Set<string>;
+};
+
+const B2B_ASSORTMENT_SELECT_WITH_NEW =
+  "wine_id, quantity, quantity_sold, shipment_id, b2b_pallet_shipments!inner(cost_cents, is_active, status, is_new)";
+const B2B_ASSORTMENT_SELECT =
+  "wine_id, quantity, quantity_sold, shipment_id, b2b_pallet_shipments!inner(cost_cents, is_active, status)";
+const B2B_ASSORTMENT_OR =
+  "is_active.eq.true,status.in.(active,in_transit)";
+
+function emptyB2BPalletAssortment(): B2BPalletAssortment {
+  return {
+    wineIds: [],
+    stockMap: new Map(),
+    shippingMap: new Map(),
+    inTransit: new Set(),
+    active: new Set(),
+    isNew: new Set(),
+  };
+}
+
+type AssortmentShipment = {
+  cost_cents: number | null;
+  is_active: boolean | null;
+  status: string | null;
+  is_new: boolean | null;
+};
+
+function readAssortmentShipment(row: unknown): AssortmentShipment | null {
+  if (typeof row !== "object" || row === null || !("b2b_pallet_shipments" in row)) {
+    return null;
+  }
+  const raw = row.b2b_pallet_shipments;
+  const source = Array.isArray(raw) ? raw[0] : raw;
+  if (typeof source !== "object" || source === null) return null;
+  return {
+    cost_cents:
+      "cost_cents" in source ? readOptionalNumber(source.cost_cents) ?? null : null,
+    is_active:
+      "is_active" in source && typeof source.is_active === "boolean"
+        ? source.is_active
+        : null,
+    status:
+      "status" in source && typeof source.status === "string" ? source.status : null,
+    is_new:
+      "is_new" in source && typeof source.is_new === "boolean" ? source.is_new : null,
+  };
+}
+
+/** Pallet counts when it is open for sale or still on the way. */
+export function isQualifyingB2BShipment(
+  shipment: { is_active?: boolean | null; status?: string | null } | null | undefined,
+): boolean {
+  if (!shipment) return false;
+  if (shipment.is_active === true) return true;
+  return shipment.status === "active" || shipment.status === "in_transit";
+}
+
+/**
+ * One read of qualifying Dirty Wine pallet lines.
+ * Stock, shipping, presence and the NEW badge all come from this result.
+ */
+export async function fetchB2BPalletAssortment(
+  sb: SupabaseClient,
+): Promise<B2BPalletAssortment> {
+  const query = (select: string) =>
+    sb
+      .from("b2b_pallet_shipment_items")
+      .select(select)
+      .or(B2B_ASSORTMENT_OR, { foreignTable: "b2b_pallet_shipments" });
+
+  let result = await query(B2B_ASSORTMENT_SELECT_WITH_NEW);
+  if (result.error && /is_new/i.test(result.error.message ?? "")) {
+    result = await query(B2B_ASSORTMENT_SELECT);
+  }
+  if (result.error || !Array.isArray(result.data)) return emptyB2BPalletAssortment();
+
+  const items: B2BPalletShipmentItemRow[] = [];
+  const inTransit = new Set<string>();
+  const active = new Set<string>();
+  const isNew = new Set<string>();
+
+  for (const raw of result.data) {
+    const parsed = readPalletStockRow(raw);
+    const shipment = readAssortmentShipment(raw);
+    const wineId = parsed?.wine_id;
+    if (!parsed || !wineId || !shipment || !isQualifyingB2BShipment(shipment)) continue;
+    parsed.b2b_pallet_shipments = {
+      cost_cents: shipment.cost_cents,
+      is_active: shipment.is_active,
+    };
+    items.push(parsed);
+    if (shipment.status === "in_transit") inTransit.add(wineId);
+    if (shipment.status === "active" || shipment.is_active === true) active.add(wineId);
+    if (shipment.is_new === true) isNew.add(wineId);
+  }
+
+  const totalBottlesByShipment = buildTotalBottlesByShipment(items);
+  const { stockMap, shippingMap } = aggregateB2BPalletStock(items, {
+    sellableOnly: true,
+    totalBottlesByShipment,
+  });
+  const wineIds = [
+    ...new Set(
+      items
+        .map((row) => row.wine_id)
+        .filter((id): id is string => typeof id === "string" && id.length > 0),
+    ),
+  ];
+
+  return { wineIds, stockMap, shippingMap, inTransit, active, isNew };
+}
+
+/** remaining > 0 → in_stock; in transit → incoming; active and empty → out_of_stock. */
+export function b2bAvailabilityForWine(
+  wineId: string,
+  stock: number | null | undefined,
+  assortment: Pick<B2BPalletAssortment, "inTransit" | "active">,
+): B2BWineAvailability {
+  if (typeof stock === "number" && stock > 0) return "in_stock";
+  if (assortment.inTransit.has(wineId)) return "incoming";
+  if (assortment.active.has(wineId)) return "out_of_stock";
+  return "hidden";
 }

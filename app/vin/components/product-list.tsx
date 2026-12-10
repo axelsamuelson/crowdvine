@@ -9,8 +9,10 @@ import type {
 } from "@/lib/shopify/types";
 import { ProductListShell } from "./product-list-shell";
 import { mapSortKeys } from "@/lib/shopify/utils";
-import { isB2BHost } from "@/lib/b2b-site";
-import { DEFAULT_B2C_SHOP_SORT } from "@/lib/shopify/constants";
+import {
+  DEFAULT_B2B_SHOP_SORT,
+  DEFAULT_B2C_SHOP_SORT,
+} from "@/lib/shopify/constants";
 import type { AppLocale } from "@/lib/i18n/locale";
 import {
   getCachedProductViewStatsByWineId,
@@ -44,6 +46,7 @@ interface ProductListProps {
   producerProfileLabel?: string;
   /** Path locale for ISR shells (avoids cookies()/headers()). */
   locale?: AppLocale;
+  isB2BSite: boolean;
 }
 
 async function fetchProductsForList(params: {
@@ -53,7 +56,7 @@ async function fetchProductsForList(params: {
   query?: string;
   sortKey: ProductSortKey | ProductCollectionSortKey;
   reverse: boolean;
-  host: string | null;
+  isB2BSite: boolean;
   displayCurrencyCode: string;
   sekToDisplayRate: number;
   canUseProductCache: boolean;
@@ -66,7 +69,7 @@ async function fetchProductsForList(params: {
     query,
     sortKey,
     reverse,
-    host,
+    isB2BSite,
     displayCurrencyCode,
     sekToDisplayRate,
     canUseProductCache,
@@ -74,7 +77,6 @@ async function fetchProductsForList(params: {
   } = params;
 
   const currencyParams = { displayCurrencyCode, sekToDisplayRate };
-  const isB2BSite = host != null ? isB2BHost(host) : false;
 
   if (producers.length > 0) {
     const allProducts: Product[] = [];
@@ -85,7 +87,7 @@ async function fetchProductsForList(params: {
           query,
           sortKey: sortKey as ProductCollectionSortKey,
           reverse,
-          host,
+          isB2BSite,
           locale,
           ...currencyParams,
         });
@@ -101,7 +103,7 @@ async function fetchProductsForList(params: {
   }
 
   if (isRootCollection) {
-    if (canUseProductCache) {
+    if (canUseProductCache && !isB2BSite) {
       const data = await getCachedShopProducts({
         sortKey: sortKey as ProductSortKey,
         reverse,
@@ -117,7 +119,7 @@ async function fetchProductsForList(params: {
       sortKey: sortKey as ProductSortKey,
       query,
       reverse,
-      host,
+      isB2BSite,
       locale,
       ...currencyParams,
     });
@@ -128,7 +130,7 @@ async function fetchProductsForList(params: {
     query,
     sortKey: sortKey as ProductCollectionSortKey,
     reverse,
-    host,
+    isB2BSite,
     locale,
     ...currencyParams,
   });
@@ -141,6 +143,7 @@ export default async function ProductList({
   producerProfileHref,
   producerProfileLabel,
   locale = "sv",
+  isB2BSite,
 }: ProductListProps) {
   const resolvedSearchParams = searchParams ?? {};
   // Search (`?q=`) is applied client-side with ranking (see shop-product-search).
@@ -154,14 +157,13 @@ export default async function ProductList({
       ? resolvedSearchParams.sort
       : undefined;
 
-  const host: string | null = null;
   const productCurrencyParams = {
     displayCurrencyCode: "SEK",
     sekToDisplayRate: 1,
   };
 
   if (!sort) {
-    sort = DEFAULT_B2C_SHOP_SORT;
+    sort = isB2BSite ? DEFAULT_B2B_SHOP_SORT : DEFAULT_B2C_SHOP_SORT;
   }
 
   const producers =
@@ -199,7 +201,7 @@ export default async function ProductList({
           // Intentionally omit `query` — search filters/ranks on the client.
           sortKey,
           reverse,
-          host,
+          isB2BSite,
           ...productCurrencyParams,
           canUseProductCache,
           locale,

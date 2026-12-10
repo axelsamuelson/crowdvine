@@ -45,8 +45,9 @@ export async function getProducts(params?: {
   sortKey?: string;
   reverse?: boolean;
   query?: string;
-  /** Host for B2B stock logic. Missing host = B2C. dirtywine.se = B2B. */
+  /** Host for B2B stock logic. Missing host = B2C. Prefer isB2BSite. */
   host?: string | null;
+  isB2BSite?: boolean;
   displayCurrencyCode?: string;
   sekToDisplayRate?: number;
   locale?: "sv" | "en";
@@ -54,7 +55,8 @@ export async function getProducts(params?: {
   const sortKey = params?.sortKey || "RELEVANCE";
   const { isB2BHost } = await import("@/lib/b2b-site");
   const isB2BSite =
-    params?.host != null ? isB2BHost(params.host) : false;
+    params?.isB2BSite ??
+    (params?.host != null ? isB2BHost(params.host) : false);
   const data = await fetchProductsData({
     limit: params?.limit,
     sortKey: sortKey as "RELEVANCE" | "PRICE" | "CREATED_AT" | "CREATED",
@@ -120,8 +122,9 @@ export async function getCollectionProducts(params: {
   sortKey?: string;
   reverse?: boolean;
   query?: string;
-  /** Host for B2B stock logic. Missing host = B2C. dirtywine.se = B2B. */
+  /** Host for B2B stock logic. Missing host = B2C. Prefer isB2BSite. */
   host?: string | null;
+  isB2BSite?: boolean;
   displayCurrencyCode?: string;
   sekToDisplayRate?: number;
   locale?: "sv" | "en";
@@ -138,7 +141,8 @@ export async function getCollectionProducts(params: {
   );
   const { getSupabaseAdmin } = await import("@/lib/supabase-admin");
   const isB2BSite =
-    params?.host != null ? isB2BHost(params.host) : false;
+    params?.isB2BSite ??
+    (params?.host != null ? isB2BHost(params.host) : false);
   const data = await fetchCollectionProductsData((collection as any).id, {
     limit: params?.limit,
     isB2BSite,

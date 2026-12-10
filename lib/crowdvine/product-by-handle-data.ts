@@ -146,11 +146,13 @@ export async function getCrowdvineProductByHandle(options: {
   handle: string;
   locale?: AppLocale;
   host?: string | null;
+  /** Explicit site. When omitted, `host` is used. Missing both stays B2C. */
+  isB2BSite?: boolean;
 }): Promise<Product | null> {
   const sb = getSupabaseAdmin();
   const handle = options.handle;
   const locale = options.locale ?? "sv";
-  const host = options.host ?? null;
+  const isB2BSite = options.isB2BSite ?? isB2BHost(options.host ?? null);
 
   // Check if this is a wine box handle
   if (handle.startsWith("wine-box-")) {
@@ -619,7 +621,6 @@ export async function getCrowdvineProductByHandle(options: {
         (wineDescription ? `<p>${wineDescription}</p>` : "");
 
   // B2B stock and shipping: from Dirty Wine pallets.
-  const isB2BSite = isB2BHost(host);
   let b2bStock: number | null = null;
   let shippingPerBottleSek = 0;
   try {
@@ -657,7 +658,7 @@ export async function getCrowdvineProductByHandle(options: {
       /* ignore */
     }
   }
-  if (b2bStock == null && i.b2b_stock != null) {
+  if (!isB2BSite && b2bStock == null && i.b2b_stock != null) {
     b2bStock = Number(i.b2b_stock);
   }
   const b2bAvailabilityByWineId = isB2BSite

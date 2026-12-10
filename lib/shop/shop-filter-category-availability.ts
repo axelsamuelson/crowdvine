@@ -60,6 +60,14 @@ async function computeNavigableShopFilterPaths(
   return [...paths].sort();
 }
 
+/** B2C paths stay cached. Dirty Wine reads the live pallet assortment. */
+export function getNavigableShopFilterPaths(
+  isB2BSite: boolean,
+): Promise<string[]> {
+  if (isB2BSite) return computeNavigableShopFilterPaths(true);
+  return getCachedNavigableShopFilterPaths(false);
+}
+
 /** Cached navigable shop category paths for filter <a href> SSR. Server-only. */
 export function getCachedNavigableShopFilterPaths(
   isB2BSite: boolean,

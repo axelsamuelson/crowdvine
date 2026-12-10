@@ -11,17 +11,17 @@ import type { Product } from "@/lib/shopify/types";
 async function PdpRecommendationsBody({
   product,
   locale,
-  host,
+  isB2BSite,
   recommendationsPromise,
 }: {
   product: Product;
   locale: AppLocale;
-  host: string | null;
+  isB2BSite: boolean;
   recommendationsPromise?: Promise<PdpRecommendationsResult | null>;
 }) {
   const recommendations =
     (await (recommendationsPromise ??
-      fetchPdpRecommendationsForWine(product, { host }).catch(() => ({
+      fetchPdpRecommendationsForWine(product, { isB2BSite }).catch(() => ({
         sameProducer: [],
         similar: [],
         items: [],
@@ -66,12 +66,12 @@ async function PdpRecommendationsBody({
 export function PdpRecommendationsAsync({
   product,
   locale,
-  host = null,
+  isB2BSite = false,
   recommendationsPromise,
 }: {
   product: Product;
   locale: AppLocale;
-  host?: string | null;
+  isB2BSite?: boolean;
   /** Prefetched in parallel with competitor/pallet work. */
   recommendationsPromise?: Promise<PdpRecommendationsResult | null>;
 }) {
@@ -82,7 +82,7 @@ export function PdpRecommendationsAsync({
       <PdpRecommendationsBody
         product={product}
         locale={locale}
-        host={host}
+        isB2BSite={isB2BSite}
         recommendationsPromise={recommendationsPromise}
       />
     </Suspense>
