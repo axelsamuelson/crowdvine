@@ -1,21 +1,27 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 import { ProductCard } from "@/app/vin/components/product-card";
 import { ShopBreadcrumb } from "@/app/vin/components/shop-breadcrumb";
 import { AddProducerBoxButton } from "@/components/producer-boxes/add-producer-box-button";
 import { ProducerBoxesViewTracker } from "@/components/producer-boxes/producer-boxes-view-tracker";
+import { ApproxShipToPrice } from "@/components/product/approx-ship-to-price";
 import type { ProducerBoxAnalyticsLine } from "@/lib/analytics/producer-box-events";
 import { PRODUCER_BOX_LIST_ID } from "@/lib/analytics/producer-box-events";
+import { GEO_COUNTRY_COOKIE } from "@/lib/analytics/visitor-identity";
+import { SHIP_TO_COOKIE } from "@/lib/checkout/ship-to-gate";
 import { fetchProductsData } from "@/lib/crowdvine/products-data";
 import type { AppLocale } from "@/lib/i18n/locale";
 import { producerShopPagePath } from "@/lib/i18n/producer-shop-page";
 import { mapProductDataToShopProducts } from "@/lib/map-product-data-to-shop-product";
+import { normalizeCountryCode } from "@/lib/market/country-registry";
 import { producerBoxContentsLine } from "@/lib/producer-boxes/contents-line";
 import {
   PRODUCER_BOXES_COPY,
   PRODUCER_BOXES_FAQ,
   PRODUCER_BOXES_INTRO_LINKS,
   PRODUCER_BOXES_PUBLISHED,
+  producerBoxesIntro,
   type ProducerBoxTextLink,
 } from "@/lib/producer-boxes/config";
 import { loadResolvedProducerBoxes } from "@/lib/producer-boxes/load";
@@ -148,6 +154,12 @@ function MissingBoxWine({
 
 export async function ProducerBoxesPage({ locale }: { locale: AppLocale }) {
   const copy = PRODUCER_BOXES_COPY[locale];
+  const jar = await cookies();
+  const shipTo =
+    normalizeCountryCode(jar.get(SHIP_TO_COOKIE)?.value) ??
+    normalizeCountryCode(jar.get(GEO_COUNTRY_COOKIE)?.value) ??
+    "SE";
+  const intro = producerBoxesIntro(locale, shipTo);
   const loaded = await loadResolvedProducerBoxes();
   const jsonLd = buildProducerBoxesJsonLd(locale, loaded.boxes);
   const wineIds = loaded.boxes.flatMap((box) =>
@@ -205,7 +217,7 @@ export async function ProducerBoxesPage({ locale }: { locale: AppLocale }) {
           ) : null}
           <h1 className="mb-3 text-3xl font-medium tracking-[-0.02em] text-stone-900">{copy.h1}</h1>
           <p className="leading-relaxed text-stone-600">
-            <LinkedCopy text={copy.intro} links={PRODUCER_BOXES_INTRO_LINKS[locale]} />
+            <LinkedCopy text={intro} links={PRODUCER_BOXES_INTRO_LINKS[locale]} />
           </p>
           {loaded.loadError ? (
             <p className="mt-3 text-sm text-stone-600">{copy.loadError}</p>
@@ -267,7 +279,9 @@ export async function ProducerBoxesPage({ locale }: { locale: AppLocale }) {
                   <div className="col-span-1 flex items-end text-2xl font-semibold text-stone-900">
                     {box.totalCents != null ? (
                       <p>
-                        {formatSek(box.totalCents)}
+                        <ApproxShipToPrice sek={box.totalCents / 100}>
+                          {formatSek(box.totalCents)}
+                        </ApproxShipToPrice>
                         <span className="mt-0.5 block text-xs font-normal text-stone-500">
                           {copy.inclVat}
                         </span>

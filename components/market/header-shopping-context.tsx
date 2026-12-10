@@ -19,6 +19,7 @@ import {
   displayCurrencyForCountry,
   formatDesktopPickerTrigger,
   formatMobileContextRow,
+  shoppingPricesFootnote,
   type ShoppingContextLocale,
 } from "@/lib/market/shopping-context-label";
 import {
@@ -139,10 +140,7 @@ function ShoppingContextPicker({ className }: { className?: string }) {
     currency: currencyCode,
     language: appLocale === "en" ? t("shopping.english") : t("shopping.swedish"),
   });
-  const footerCopy = translate(appLocale, "shopping.pricesShownForCountry", {
-    currency: currencyCode,
-    country: countryMenuLabel(code, appLocale),
-  });
+  const footerCopy = shoppingPricesFootnote(appLocale, code, "panel");
 
   function countryButton(countryCode: string) {
     const selected = countryCode === code;
@@ -274,7 +272,7 @@ function ShoppingContextPicker({ className }: { className?: string }) {
           <p
             data-testid="shopping-context-footer"
             className={cn(
-              "border-t px-3 py-2 text-[11px] leading-snug text-muted-foreground",
+              "border-t px-3 py-2 text-[11px] leading-snug text-foreground/70",
               RULE,
             )}
           >
@@ -347,13 +345,15 @@ function ZoneTriggerLabel({
         strokeWidth={1.5}
         aria-hidden
       />
-      <span>{label}</span>
-      {showCurrency && currency ? (
-        <span className={suffixClass}>· {currency}</span>
-      ) : null}
-      {languageLabel ? (
-        <span className={suffixClass}>· {languageLabel}</span>
-      ) : null}
+      <span>
+        {label}
+        {showCurrency && currency ? (
+          <span className={suffixClass}> · {currency}</span>
+        ) : null}
+        {languageLabel ? (
+          <span className={suffixClass}> · {languageLabel}</span>
+        ) : null}
+      </span>
     </>
   );
 }
@@ -504,14 +504,14 @@ export function HeaderShoppingContext({
     return <ShoppingContextPicker className={className} />;
   }
 
-  const { context: shopping } = useTranslations();
   const uiLocale = useSurfaceLocale();
   const code = useShipGeo();
   const label = deliveryPhrase(uiLocale, code);
+  const currencyCode = displayCurrencyForCountry(code);
 
   return (
     <div className={cn("inline-flex flex-wrap items-center gap-x-3 gap-y-1", className)}>
-      <FooterZonePopover label={label} currency={shopping.currencyCode} />
+      <FooterZonePopover label={label} currency={currencyCode} />
     </div>
   );
 }

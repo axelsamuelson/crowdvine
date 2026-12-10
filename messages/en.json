@@ -18,7 +18,7 @@
     "footerRegion": "Region & currency",
     "selectRegion": "Select region",
     "reservationCount": "{count} reservations",
-    "pricesConvertedFromSek": "Prices shown in {currency}; converted from SEK at checkout.",
+    "pricesConvertedFromSek": "Prices are shown in {currency}, converted from SEK. You pay in SEK.",
     "deliverTo": "Ship to",
     "pricesShownForCountry": "Prices are shown in {currency} for {country}.",
     "pricesShownForSelectedCountry": "Prices are shown in {currency} for the selected country.",

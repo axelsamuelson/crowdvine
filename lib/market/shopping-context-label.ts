@@ -1,7 +1,9 @@
 import {
   countryLabel,
   countryPolicy,
+  normalizeCountryCode,
 } from "@/lib/market/country-registry";
+import { translate } from "@/lib/i18n/messages";
 
 export type ShoppingContextLocale = "sv" | "en";
 
@@ -82,4 +84,29 @@ export function displayCurrencyForCountry(
   countryCode: string | null | undefined,
 ): string {
   return countryPolicy(countryCode ?? "SE").displayCurrency;
+}
+
+/**
+ * Country-picker footnote: SE keeps the local "shown in SEK for …" lines;
+ * other countries use converted-from-SEK / pay-in-SEK copy with {currency}.
+ */
+export function shoppingPricesFootnote(
+  locale: ShoppingContextLocale,
+  countryCode: string | null | undefined,
+  variant: "panel" | "selected" = "panel",
+): string {
+  const code = normalizeCountryCode(countryCode) ?? "SE";
+  const currency = displayCurrencyForCountry(code);
+  if (code === "SE") {
+    if (variant === "selected") {
+      return translate(locale, "shopping.pricesShownForSelectedCountry", {
+        currency,
+      });
+    }
+    return translate(locale, "shopping.pricesShownForCountry", {
+      currency,
+      country: countryMenuLabel(code, locale),
+    });
+  }
+  return translate(locale, "shopping.pricesConvertedFromSek", { currency });
 }

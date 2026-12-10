@@ -7,6 +7,7 @@ import {
   formatDesktopPickerTrigger,
   formatShoppingContextLabel,
   shoppingContextLanguageCode,
+  shoppingPricesFootnote,
 } from "@/lib/market/shopping-context-label";
 import { countryPolicy } from "@/lib/market/country-registry";
 import { resolveDisplayCurrencyCode } from "@/lib/shopping-context/currency-policy";
@@ -61,6 +62,34 @@ describe("shopping context picker label", () => {
       }),
     ).toBe("United States · USD");
   });
+
+  it("keeps SE picker footnotes; foreign countries use converted-from-SEK copy", () => {
+    expect(shoppingPricesFootnote("sv", "SE", "panel")).toBe(
+      "Priser visas i SEK för Sverige.",
+    );
+    expect(shoppingPricesFootnote("en", "SE", "panel")).toBe(
+      "Prices are shown in SEK for Sweden.",
+    );
+    expect(shoppingPricesFootnote("sv", "SE", "selected")).toBe(
+      "Priser visas i SEK för valt land.",
+    );
+    expect(shoppingPricesFootnote("en", "SE", "selected")).toBe(
+      "Prices are shown in SEK for the selected country.",
+    );
+    expect(shoppingPricesFootnote("sv", "US", "panel")).toBe(
+      "Priserna visas i USD, omräknade från SEK. Du betalar i SEK.",
+    );
+    expect(shoppingPricesFootnote("en", "US", "panel")).toBe(
+      "Prices are shown in USD, converted from SEK. You pay in SEK.",
+    );
+    expect(shoppingPricesFootnote("en", "US", "selected")).toBe(
+      "Prices are shown in USD, converted from SEK. You pay in SEK.",
+    );
+    expect(shoppingPricesFootnote("en", "NO", "panel")).toContain("NOK");
+    expect(shoppingPricesFootnote("en", "US", "panel")).not.toMatch(
+      /hardcoded|shown in USD for/i,
+    );
+  });
 });
 
 describe("shopping context picker wiring (v4 desktop)", () => {
@@ -90,6 +119,53 @@ describe("shopping context picker wiring (v4 desktop)", () => {
     expect(pickerSrc).toMatch(/t\("shopping\.language"\)/);
     expect(pickerSrc).toMatch(/data-testid="shopping-context-footer"/);
     expect(pickerSrc).toMatch(/displayCurrencyForCountry/);
+    expect(pickerSrc).toMatch(/shoppingPricesFootnote/);
+  });
+
+  it("footer shopping context uses displayCurrencyForCountry like the header", () => {
+    const footerBlock = pickerSrc.slice(
+      pickerSrc.indexOf("export function HeaderShoppingContext"),
+      pickerSrc.indexOf("export function FooterShoppingContext"),
+    );
+    expect(footerBlock).toMatch(
+      /currency=\{displayCurrencyForCountry\(code\)\}|currency=\{currencyCode\}/,
+    );
+    expect(footerBlock).toMatch(/displayCurrencyForCountry\(code\)/);
+    expect(footerBlock).not.toMatch(/currency=\{shopping\.currencyCode\}/);
+  });
+
+  it("ZoneTriggerLabel keeps icon/text gap-2 and joins · currency · language in one span", () => {
+    const zoneBlock = pickerSrc.slice(
+      pickerSrc.indexOf("function ZoneTriggerLabel"),
+      pickerSrc.indexOf("function FooterZonePopover"),
+    );
+    expect(zoneBlock).toMatch(/<span>\s*\{label\}/);
+    expect(zoneBlock).toMatch(/ · \{currency\}/);
+    expect(zoneBlock).toMatch(/ · \{languageLabel\}/);
+    expect(zoneBlock).not.toMatch(/<\/span>\s*\{showCurrency/);
+  });
+
+  it("country-picker footnotes use text-foreground/70 for contrast", () => {
+    expect(pickerSrc).toMatch(
+      /data-testid="shopping-context-footer"[\s\S]{0,120}?text-foreground\/70/,
+    );
+    const menuSrc = readFileSync(
+      resolve(process.cwd(), "components/layout/header/mobile-menu.tsx"),
+      "utf8",
+    );
+    expect(menuSrc).toMatch(
+      /shoppingPricesFootnote[\s\S]{0,80}|text-foreground\/70[\s\S]{0,80}shoppingPricesFootnote/,
+    );
+    expect(menuSrc).toMatch(
+      /text-foreground\/70[\s\S]{0,40}shoppingPricesFootnote|shoppingPricesFootnote[\s\S]{0,120}?/,
+    );
+    const footnoteLine = menuSrc
+      .split("\n")
+      .find((line) => line.includes("shoppingPricesFootnote"));
+    expect(menuSrc).toMatch(
+      /className="mb-3 text-\[12px\] text-foreground\/70"/,
+    );
+    expect(footnoteLine).toMatch(/shoppingPricesFootnote/);
   });
 
   it("wires Escape + focus return and aria-expanded on the trigger", () => {
