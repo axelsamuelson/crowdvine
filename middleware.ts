@@ -107,6 +107,17 @@ function nextWithPathname(req: NextRequest): NextResponse {
     }
   }
 
+  // Margaux: ?fpack= shop filters are noindex,follow (force-static pages
+  // cannot set this in generateMetadata). Never canonicalize to /vin.
+  const isShopRoot =
+    pathname === "/vin" ||
+    pathname === "/wine" ||
+    pathname === "/vin/" ||
+    pathname === "/wine/";
+  if (isShopRoot && req.nextUrl.searchParams.has("fpack")) {
+    res.headers.set("X-Robots-Tag", "noindex, follow");
+  }
+
   return withGeoCountryCookie(req, res);
 }
 

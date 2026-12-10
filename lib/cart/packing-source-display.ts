@@ -55,6 +55,27 @@ export function formatPackingSourceCustomerLabel(args: {
   return name || (locale === "en" ? "Producer" : "Producent");
 }
 
+/**
+ * Mid-sentence wholesaler link text (Margaux).
+ * SV definite article + lowercase b; EN “the {Region} mixed box”.
+ * Chip / title form stays {@link formatPackingSourceCustomerLabel}.
+ */
+export function formatPackingSourceMidSentenceLabel(args: {
+  kind: PackingSourceKind;
+  producerName?: string | null;
+  regions?: ReadonlyArray<string | null | undefined>;
+  locale?: "sv" | "en";
+}): string {
+  const locale = args.locale ?? "sv";
+  if (args.kind === "wholesaler") {
+    const region = wholesalerBoxRegionLabel(args.regions ?? [], locale);
+    return locale === "en"
+      ? `the ${region} mixed box`
+      : `blandlådan från ${region}`;
+  }
+  return formatPackingSourceCustomerLabel(args);
+}
+
 /** Full boxes already filled from a bottle count (floor). */
 export function fullBoxCountFromBottles(bottles: number): number {
   const n = Math.max(0, Math.floor(Number(bottles) || 0));

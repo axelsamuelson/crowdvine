@@ -360,6 +360,7 @@ export async function getCrowdvineProductByHandle(options: {
         tags,
         available_for_sale,
         source_type,
+        source_name,
         region,
         producers!inner(name, display_name, region, subregion, lat, lon, boost_active)
       `;
@@ -400,6 +401,7 @@ export async function getCrowdvineProductByHandle(options: {
         tags,
         available_for_sale,
         source_type,
+        source_name,
         region,
         producers!inner(name, display_name, region, subregion, lat, lon, boost_active)
       `;
@@ -436,7 +438,7 @@ export async function getCrowdvineProductByHandle(options: {
         base_price_cents, cost_amount, cost_currency, exchange_rate,
         alcohol_tax_cents, margin_percentage, b2b_margin_percentage, b2b_stock,
         label_image_path, producer_id, description, description_html,
-        source_type, region,
+        source_type, source_name, region,
         producers!inner(name, display_name, region, boost_active)
       `;
     result = await sb
@@ -782,6 +784,16 @@ export async function getCrowdvineProductByHandle(options: {
     sourceType:
       typeof i.source_type === "string" && i.source_type.trim()
         ? i.source_type.trim()
+        : null,
+    sourceName:
+      typeof (i as { source_name?: string | null }).source_name === "string" &&
+      (i as { source_name?: string | null }).source_name!.trim()
+        ? (i as { source_name?: string | null }).source_name!.trim()
+        : null,
+    region:
+      typeof (i as { region?: string | null }).region === "string" &&
+      (i as { region?: string | null }).region!.trim()
+        ? (i as { region?: string | null }).region!.trim()
         : null,
     producerLocation: producerEmbed
       ? {

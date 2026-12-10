@@ -10,7 +10,7 @@ interface PdpTestLayoutProps {
 }
 
 /** Dev preview wrapper around the production PDP layout. */
-export function PdpTestLayout({ product, fixtureId }: PdpTestLayoutProps) {
+export async function PdpTestLayout({ product, fixtureId }: PdpTestLayoutProps) {
   return (
     <ProductPdpLayout
       product={product}

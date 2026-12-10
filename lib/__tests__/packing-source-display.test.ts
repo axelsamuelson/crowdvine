@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   formatPackingSourceCustomerLabel,
+  formatPackingSourceMidSentenceLabel,
   fullBoxCountFromBottles,
   packingBoxSummary,
   targetBoxCountFromBottles,
@@ -31,6 +32,31 @@ describe("packing source customer labels", () => {
         locale: "en",
       }),
     ).toBe("Mixed box from France");
+  });
+
+  it("mid-sentence labels use definite article / the … mixed box", () => {
+    expect(
+      formatPackingSourceMidSentenceLabel({
+        kind: "wholesaler",
+        regions: ["Languedoc"],
+        locale: "sv",
+      }),
+    ).toBe("blandlådan från Languedoc");
+    expect(
+      formatPackingSourceMidSentenceLabel({
+        kind: "wholesaler",
+        regions: ["Languedoc"],
+        locale: "en",
+      }),
+    ).toBe("the Languedoc mixed box");
+    // Chip form stays capitalized.
+    expect(
+      formatPackingSourceCustomerLabel({
+        kind: "wholesaler",
+        regions: ["Languedoc"],
+        locale: "sv",
+      }),
+    ).toBe("Blandlåda från Languedoc");
   });
 
   it("uses producer name for producer boxes", () => {
