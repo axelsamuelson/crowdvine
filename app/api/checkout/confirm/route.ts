@@ -11,6 +11,11 @@ import {
   type CartLine,
 } from "@/lib/pallet-auto-management";
 import { isB2BHost } from "@/lib/b2b-site";
+import {
+  checkDirtyWineCartLines,
+  dirtyWineAvailabilityErrorMessage,
+  normalizeCartWineId,
+} from "@/lib/b2b/dirtywine-cart-availability";
 import { B2B_PRODUCER_ORDERS_ENABLED } from "@/lib/b2b/flags";
 import { headers } from "next/headers";
 import {
@@ -578,6 +583,26 @@ export async function POST(request: Request) {
 
     const sb = await supabaseServer();
     const sbAdmin = getSupabaseAdmin();
+
+    if (minimumChannel === "b2b") {
+      const dirtyWineIssues = await checkDirtyWineCartLines(
+        sbAdmin,
+        (cart.lines || []).map((line) => ({
+          wineId: normalizeCartWineId(String(line.merchandise?.id ?? "")),
+          quantity: Number(line.quantity) || 0,
+        })),
+      );
+      if (dirtyWineIssues.length > 0) {
+        return NextResponse.json(
+          {
+            error: dirtyWineAvailabilityErrorMessage(dirtyWineIssues[0]!),
+            code: "dirtywine_unavailable",
+            dirtyWineIssues,
+          },
+          { status: 409 },
+        );
+      }
+    }
 
     const resolvedMarketConfirm = await resolveMarketForCountry({
       countryCode: activeCheckout.countryCode,

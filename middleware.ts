@@ -70,6 +70,12 @@ function withGeoCountryCookie(
   return res;
 }
 
+function copyResponseCookies(from: NextResponse, to: NextResponse): void {
+  for (const cookie of from.cookies.getAll()) {
+    to.cookies.set(cookie);
+  }
+}
+
 function rewriteDirtywineStorefront(req: NextRequest): NextResponse | null {
   const rewritten = dirtywineStorefrontRewritePath(req.nextUrl.pathname);
   if (!rewritten) return null;
@@ -95,6 +101,38 @@ function rewriteDirtywineStorefront(req: NextRequest): NextResponse | null {
   }
 
   return withGeoCountryCookie(req, res);
+}
+
+/** Refresh session cookies, then rewrite so Dirty Wine storefront keeps auth. */
+async function rewriteDirtywineStorefrontWithSession(
+  req: NextRequest,
+): Promise<NextResponse | null> {
+  if (!dirtywineStorefrontRewritePath(req.nextUrl.pathname)) return null;
+
+  let sessionResponse: NextResponse | null = null;
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (supabaseUrl && supabaseAnonKey && hasSupabaseAuthCookies(req)) {
+    const { supabase, response } = createSupabaseMiddlewareClient(
+      req,
+      req.nextUrl.pathname,
+    );
+    const { error: userError } = await supabase.auth.getUser();
+    if (userError && isStaleRefreshTokenError(userError)) {
+      try {
+        await supabase.auth.signOut({ scope: "local" });
+      } catch {
+        /* ignore — clear cookies below either way */
+      }
+      clearSupabaseAuthCookies(req, response);
+    }
+    sessionResponse = response;
+  }
+
+  const rewritten = rewriteDirtywineStorefront(req);
+  if (!rewritten) return null;
+  if (sessionResponse) copyResponseCookies(sessionResponse, rewritten);
+  return rewritten;
 }
 
 /** True when the request may carry a Supabase session worth refreshing. */
@@ -340,8 +378,9 @@ async function runMiddleware(req: NextRequest) {
 
   // After Dirty Wine robots/sitemap rewrites, guide 301s, and URL-normalizing
   // redirects. Public URL stays the same; the page renders from `/dw`.
+  // Refresh Supabase session first so auth cookies land on the rewrite response.
   if (onDirtywineSite) {
-    const rewritten = rewriteDirtywineStorefront(req);
+    const rewritten = await rewriteDirtywineStorefrontWithSession(req);
     if (rewritten) return rewritten;
   }
 

@@ -1,10 +1,45 @@
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { isB2BHost } from "@/lib/b2b-site";
+import {
+  checkDirtyWineCartLines,
+  dirtyWineAvailabilityErrorMessage,
+  normalizeCartWineId,
+} from "@/lib/b2b/dirtywine-cart-availability";
 import type { CartMinimumChannel } from "@/lib/cart/cart-minimum";
 import { validateSixBottleRule } from "@/lib/checkout-validation";
 import { alignCartCookieToDbId } from "@/lib/cart/align-cart-cookie";
+import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { CartService } from "@/src/lib/cart-service";
+
+async function withDirtyWineAvailability(
+  channel: CartMinimumChannel,
+  lines: Array<{ id?: string; merchandise?: { id?: string }; quantity: number }>,
+  result: Awaited<ReturnType<typeof validateSixBottleRule>>,
+) {
+  if (channel !== "b2b") return result;
+
+  const issues = await checkDirtyWineCartLines(
+    getSupabaseAdmin(),
+    lines.map((line) => ({
+      wineId: normalizeCartWineId(
+        String(line.merchandise?.id ?? line.id ?? ""),
+      ),
+      quantity: line.quantity,
+    })),
+  );
+  if (issues.length === 0) return result;
+
+  return {
+    ...result,
+    isValid: false,
+    errors: [
+      ...result.errors,
+      ...issues.map((issue) => dirtyWineAvailabilityErrorMessage(issue)),
+    ],
+    dirtyWineIssues: issues,
+  };
+}
 
 // Simple in-memory cache for validation results
 const validationCache = new Map<string, { result: any; timestamp: number }>();
@@ -72,7 +107,11 @@ export async function GET() {
       return NextResponse.json(cached.result);
     }
 
-    const result = await validateSixBottleRule(cart.lines as any, { channel });
+    const result = await withDirtyWineAvailability(
+      channel,
+      cart.lines as any,
+      await validateSixBottleRule(cart.lines as any, { channel }),
+    );
 
     validationCache.set(key, {
       result,
@@ -130,7 +169,11 @@ export async function POST(request: Request) {
       return NextResponse.json(cached.result);
     }
 
-    const result = await validateSixBottleRule(cart.lines as any, { channel });
+    const result = await withDirtyWineAvailability(
+      channel,
+      cart.lines as any,
+      await validateSixBottleRule(cart.lines as any, { channel }),
+    );
 
     validationCache.set(key, {
       result,

@@ -13,6 +13,11 @@ import { getOrCreateStripeCustomer } from "@/lib/stripe/customer";
 import { CartService } from "@/src/lib/cart-service";
 import { sumReservedBottlesOnPallet } from "@/lib/pallet-fill-count";
 import { isB2BHost } from "@/lib/b2b-site";
+import {
+  checkDirtyWineCartLines,
+  dirtyWineAvailabilityErrorMessage,
+  normalizeCartWineId,
+} from "@/lib/b2b/dirtywine-cart-availability";
 import type { CartItem as SixBottleCartItem } from "@/lib/checkout-validation";
 import {
   allocatePactRedemptionPoints,
@@ -116,6 +121,38 @@ async function rejectIfCartBelowMinimum(
       channel: validation.channel,
     },
     { status: 400 },
+  );
+}
+
+async function rejectIfDirtyWineUnavailable(
+  cart: {
+    lines?: ReadonlyArray<{
+      quantity?: number;
+      merchandise?: { id?: string };
+    }> | null;
+  },
+  request: Request,
+): Promise<NextResponse | null> {
+  const host =
+    request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  if (!isB2BHost(host)) return null;
+
+  const issues = await checkDirtyWineCartLines(
+    getSupabaseAdmin(),
+    (cart.lines ?? []).map((line) => ({
+      wineId: normalizeCartWineId(String(line.merchandise?.id ?? "")),
+      quantity: Number(line.quantity) || 0,
+    })),
+  );
+  if (issues.length === 0) return null;
+
+  return NextResponse.json(
+    {
+      error: dirtyWineAvailabilityErrorMessage(issues[0]!),
+      code: "dirtywine_unavailable",
+      dirtyWineIssues: issues,
+    },
+    { status: 409 },
   );
 }
 
@@ -280,6 +317,8 @@ export async function POST(request: Request) {
       }
       const cartMinDirect = await rejectIfCartBelowMinimum(cart, request);
       if (cartMinDirect) return cartMinDirect;
+      const dirtyWineDirect = await rejectIfDirtyWineUnavailable(cart, request);
+      if (dirtyWineDirect) return dirtyWineDirect;
 
       const sbAdminDirect = getSupabaseAdmin();
       const activeDirect = await resolveActiveGeoZoneForUser(user.id);
@@ -585,6 +624,8 @@ export async function POST(request: Request) {
     }
     const cartMinShared = await rejectIfCartBelowMinimum(cart, request);
     if (cartMinShared) return cartMinShared;
+    const dirtyWineShared = await rejectIfDirtyWineUnavailable(cart, request);
+    if (dirtyWineShared) return dirtyWineShared;
 
     const active = await resolveActiveGeoZoneForUser(user.id);
     let zoneTemplate: UserZoneAddressTemplate | null = null;

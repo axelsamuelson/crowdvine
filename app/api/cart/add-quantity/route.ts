@@ -5,8 +5,15 @@ import { alignCartCookieToDbId } from "@/lib/cart/align-cart-cookie";
 import { reconcileSessionCartForUser } from "@/lib/cart/reconcile-on-auth";
 import { CartService } from "@/src/lib/cart-service";
 import { isB2BHost } from "@/lib/b2b-site";
+import {
+  dirtyWineAvailabilityErrorMessage,
+  dirtyWineMaxOrderableQuantity,
+  evaluateDirtyWineCartLines,
+} from "@/lib/b2b/dirtywine-cart-availability";
 import { B2B_PRODUCER_ORDERS_ENABLED } from "@/lib/b2b/flags";
+import { fetchB2BPalletAssortment } from "@/lib/b2b-pallet-stock";
 import { mergeB2BPackQuantity } from "@/lib/cart/bottle-pack";
+import { getSupabaseAdmin } from "@/lib/supabase-admin";
 
 /**
  * POST /api/cart/add-quantity
@@ -203,11 +210,50 @@ export async function POST(request: Request) {
       }
     }
 
+    const nextQuantityWithoutCap = existingItem
+      ? isB2B
+        ? mergeB2BPackQuantity(existingItem.quantity, quantity)
+        : existingItem.quantity + quantity
+      : quantity;
+
+    if (isB2B) {
+      const assortment = await fetchB2BPalletAssortment(getSupabaseAdmin());
+      const maxQty = dirtyWineMaxOrderableQuantity(baseId, assortment);
+      if (maxQty <= 0) {
+        const issue = evaluateDirtyWineCartLines(
+          [{ wineId: baseId, quantity: 1 }],
+          assortment,
+        )[0];
+        return NextResponse.json(
+          {
+            error: issue
+              ? dirtyWineAvailabilityErrorMessage(issue)
+              : "This wine is not available on Dirty Wine.",
+            code: issue?.reason ?? "hidden",
+          },
+          { status: 409 },
+        );
+      }
+      if (nextQuantityWithoutCap > maxQty) {
+        return NextResponse.json(
+          {
+            error: dirtyWineAvailabilityErrorMessage({
+              wineId: baseId,
+              reason: "quantity_exceeds_stock",
+              remaining: maxQty,
+              requested: nextQuantityWithoutCap,
+            }),
+            code: "quantity_exceeds_stock",
+            remaining: maxQty,
+          },
+          { status: 409 },
+        );
+      }
+    }
+
     if (existingItem) {
       // Item exists - increment quantity by requested amount.
-      const newQuantity = isB2B
-        ? mergeB2BPackQuantity(existingItem.quantity, quantity)
-        : existingItem.quantity + quantity;
+      const newQuantity = nextQuantityWithoutCap;
       console.log(
         "🛒 [ADD-QUANTITY] Item exists, incrementing from",
         existingItem.quantity,

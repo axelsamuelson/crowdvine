@@ -4,8 +4,15 @@ import { cookies } from "next/headers";
 import { alignCartCookieToDbId } from "@/lib/cart/align-cart-cookie";
 import { CartService } from "@/src/lib/cart-service";
 import { isB2BHost } from "@/lib/b2b-site";
+import {
+  dirtyWineAvailabilityErrorMessage,
+  dirtyWineMaxOrderableQuantity,
+  evaluateDirtyWineCartLines,
+} from "@/lib/b2b/dirtywine-cart-availability";
 import { B2B_PRODUCER_ORDERS_ENABLED } from "@/lib/b2b/flags";
+import { fetchB2BPalletAssortment } from "@/lib/b2b-pallet-stock";
 import { mergeB2BPackQuantity } from "@/lib/cart/bottle-pack";
+import { getSupabaseAdmin } from "@/lib/supabase-admin";
 
 export async function POST(request: Request) {
   try {
@@ -132,10 +139,49 @@ export async function POST(request: Request) {
       .eq("source", "producer")
       .maybeSingle();
 
-    if (existingItem) {
-      const newQuantity = isB2B
+    const nextQuantityWithoutCap = existingItem
+      ? isB2B
         ? mergeB2BPackQuantity(existingItem.quantity, addQuantity)
-        : existingItem.quantity + addQuantity;
+        : existingItem.quantity + addQuantity
+      : addQuantity;
+
+    if (isB2B) {
+      const assortment = await fetchB2BPalletAssortment(getSupabaseAdmin());
+      const maxQty = dirtyWineMaxOrderableQuantity(baseId, assortment);
+      if (maxQty <= 0) {
+        const issue = evaluateDirtyWineCartLines(
+          [{ wineId: baseId, quantity: 1 }],
+          assortment,
+        )[0];
+        return NextResponse.json(
+          {
+            error: issue
+              ? dirtyWineAvailabilityErrorMessage(issue)
+              : "This wine is not available on Dirty Wine.",
+            code: issue?.reason ?? "hidden",
+          },
+          { status: 409 },
+        );
+      }
+      if (nextQuantityWithoutCap > maxQty) {
+        return NextResponse.json(
+          {
+            error: dirtyWineAvailabilityErrorMessage({
+              wineId: baseId,
+              reason: "quantity_exceeds_stock",
+              remaining: maxQty,
+              requested: nextQuantityWithoutCap,
+            }),
+            code: "quantity_exceeds_stock",
+            remaining: maxQty,
+          },
+          { status: 409 },
+        );
+      }
+    }
+
+    if (existingItem) {
+      const newQuantity = nextQuantityWithoutCap;
       // Increment existing quantity
       console.log(
         "🔧 Item exists, incrementing from",

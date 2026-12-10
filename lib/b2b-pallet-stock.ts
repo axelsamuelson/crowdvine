@@ -437,7 +437,13 @@ export async function fetchB2BPalletAssortment(
   if (result.error && /is_new/i.test(result.error.message ?? "")) {
     result = await query(B2B_ASSORTMENT_SELECT);
   }
-  if (result.error || !Array.isArray(result.data)) return emptyB2BPalletAssortment();
+  if (result.error) {
+    console.error("[fetchB2BPalletAssortment]", result.error);
+    throw new Error(
+      `Failed to load Dirty Wine pallet assortment: ${result.error.message ?? "unknown error"}`,
+    );
+  }
+  if (!Array.isArray(result.data)) return emptyB2BPalletAssortment();
 
   const items: B2BPalletShipmentItemRow[] = [];
   const inTransit = new Set<string>();
