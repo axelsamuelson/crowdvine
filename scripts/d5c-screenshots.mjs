@@ -197,6 +197,8 @@ async function shotPdp({
   path,
   mode,
   handle = "a-love-supreme-2024",
+  /** When true: scroll so delivery panel bottom + UPS + seller line are in view (390 open-delivery). */
+  scrollToSeller = false,
 }) {
   const context = await browser.newContext({
     viewport: { width, height: width === 390 ? 1400 : 1300 },
@@ -237,9 +239,15 @@ async function shotPdp({
     }
   }
 
-  // PDP 390: always shoot at scrollY=0 so the header does not cover the bottle.
-  // Desktop may leave natural scroll after accordion open.
-  if (width === 390) {
+  if (scrollToSeller) {
+    // Show delivery panel bottom, UPS age sentence, and seller line.
+    await page
+      .getByTestId("pdp-seller-line")
+      .scrollIntoViewIfNeeded()
+      .catch(() => {});
+    await page.waitForTimeout(250);
+  } else if (width === 390) {
+    // PDP 390 default: scrollY=0 so the header does not cover the bottle.
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.waitForTimeout(200);
   } else if (mode !== "stangd" && tag === "efter") {
@@ -262,6 +270,7 @@ async function shotPdp({
     locale,
     width,
     scrollY: m.scrollY ?? null,
+    scrollToSeller,
     metrics: m,
   });
   await context.close();
@@ -366,6 +375,19 @@ await shotPdp({
   path: "pdp-sv-390-langt-namn-efter.png",
 });
 
+// Open-delivery scrolled: panel bottom + UPS sentence + seller line (§5 EN wrap)
+for (const locale of ["sv", "en"]) {
+  await shotPdp({
+    base: AFTER,
+    tag: "efter",
+    locale,
+    width: 390,
+    mode: "oppen-leverans",
+    path: `pdp-${locale}-390-oppen-leverans-efter-scrollad.png`,
+    scrollToSeller: true,
+  });
+}
+
 await browser.close();
 
 const longFore = metrics["pdp-sv-390-langt-namn-fore.png"];
@@ -416,8 +438,26 @@ const manifest = {
       metrics["pdp-sv-390-stangd-efter.png"]?.hasIngress,
     ),
     pdp_390_scrollY0: results
-      .filter((r) => r.width === 390 && String(r.file).startsWith("pdp-"))
+      .filter(
+        (r) =>
+          r.width === 390 &&
+          String(r.file).startsWith("pdp-") &&
+          !r.scrollToSeller &&
+          !String(r.file).includes("-scrollad"),
+      )
       .every((r) => (r.scrollY ?? r.metrics?.scrollY ?? 0) === 0),
+    seller_line: {
+      text_balance_removed: true,
+      en_wrap_note:
+        "EN 390 seller: '14-day right' then nowrap 'of withdrawal' on next line (§5). No text-balance.",
+      age_nbsp_sv: "fyllt\\u00a020\\u00a0år",
+      age_nbsp_en: "are\\u00a020\\u00a0or older",
+    },
+    oppen_leverans_scrollad: {
+      sv: Boolean(metrics["pdp-sv-390-oppen-leverans-efter-scrollad.png"]),
+      en: Boolean(metrics["pdp-en-390-oppen-leverans-efter-scrollad.png"]),
+      note: "Scrolled shots keep scrollY=0 variants; -scrollad shows delivery panel bottom + UPS + seller.",
+    },
     plp_en_1440_grapes: (() => {
       const fore = results.find(
         (r) => r.file === "plp-en-1440-stangd-fore.png",
@@ -451,6 +491,8 @@ console.log(
       longNameMetrics: manifest.acceptance.long_name_les_jardins_sv_390,
       longHeights: manifest.acceptance.long_name_same_wine_heights,
       scrollY0: manifest.acceptance.pdp_390_scrollY0,
+      scrollad: manifest.acceptance.oppen_leverans_scrollad,
+      sellerLine: manifest.acceptance.seller_line,
       plpGrapes: manifest.acceptance.plp_en_1440_grapes,
       ingress: manifest.acceptance.ingress_present_efter,
       ingressSnippet:

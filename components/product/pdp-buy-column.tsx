@@ -175,7 +175,7 @@ export function PdpBuyColumn({
 
         {!isB2B ? (
           <p
-            className="mt-3 text-xs font-normal leading-4 text-foreground/70 text-balance"
+            className="mt-3 text-xs font-normal leading-4 text-foreground/70"
             data-testid="pdp-seller-line"
           >
             <Link
