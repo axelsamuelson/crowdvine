@@ -499,14 +499,18 @@ async function handlePaymentIntentSucceededWebhook(
 async function handlePaymentIntentPaymentFailedWebhook(
   paymentIntent: Stripe.PaymentIntent,
 ): Promise<void> {
-  const reservationIdRaw = paymentIntent.metadata?.reservation_id;
-  if (!reservationIdRaw || typeof reservationIdRaw !== "string") {
+  const supabase = getSupabaseAdmin();
+  const reservationIds = await resolveReservationIdsForPaymentIntent(supabase, {
+    paymentIntentId: paymentIntent.id,
+    metadata: paymentIntent.metadata ?? null,
+  });
+  if (reservationIds.length === 0) {
     console.log(
-      `[Stripe Webhook] payment_intent.payment_failed pi=${paymentIntent.id} missing reservation_id in metadata; skipping`,
+      `[Stripe Webhook] payment_intent.payment_failed pi=${paymentIntent.id} no linked order_reservations; skipping`,
     );
     return;
   }
-  const reservationId = reservationIdRaw.trim();
+  const reservationId = reservationIds[0]!;
   const err = paymentIntent.last_payment_error;
   const reason = err?.message ?? "Payment failed";
   const chargeId = paymentIntentLatestChargeId(paymentIntent);
@@ -515,25 +519,26 @@ async function handlePaymentIntentPaymentFailedWebhook(
   const networkAdvice = stripeNetworkAdviceCodeFromPaymentError(err);
 
   console.log(
-    `[Stripe Webhook] payment_intent.payment_failed reservation_id=${reservationId} pi=${paymentIntent.id} reason=${reason}`,
+    `[Stripe Webhook] payment_intent.payment_failed reservation_ids=${reservationIds.join(",")} pi=${paymentIntent.id} reason=${reason}`,
   );
 
-  const supabase = getSupabaseAdmin();
-
-  const { data: prior, error: priorErr } = await supabase
+  const { data: priorRows, error: priorErr } = await supabase
     .from("order_reservations")
-    .select("payment_attempts, user_id")
-    .eq("id", reservationId)
-    .maybeSingle();
+    .select("id, payment_attempts, user_id")
+    .in("id", reservationIds);
 
   if (priorErr) {
     console.error(
-      `[Stripe Webhook] reservation_id=${reservationId} read attempts failed:`,
+      `[Stripe Webhook] reservation_ids=${reservationIds.join(",")} read attempts failed:`,
       priorErr,
     );
   }
 
-  const nextAttempts = (prior?.payment_attempts ?? 0) + 1;
+  const priorPrimary =
+    (priorRows ?? []).find((r) => String(r.id) === reservationId) ??
+    (priorRows ?? [])[0] ??
+    null;
+  const nextAttempts = (priorPrimary?.payment_attempts ?? 0) + 1;
   const declineCode =
     typeof err?.decline_code === "string" ? err.decline_code.trim() : "";
   const isAuthenticationRequired =
@@ -557,18 +562,20 @@ async function handlePaymentIntentPaymentFailedWebhook(
       payment_method_brand: pmBrand,
       ...(isAuthenticationRequired ? { retry_scheduled_at: null } : {}),
     })
-    .eq("id", reservationId);
+    .in("id", reservationIds);
 
   if (updateError) {
     console.error(
-      `[Stripe Webhook] reservation_id=${reservationId} failed to persist payment_failed:`,
+      `[Stripe Webhook] reservation_ids=${reservationIds.join(",")} failed to persist payment_failed:`,
       updateError,
     );
     return;
   }
 
   const userId =
-    prior && typeof prior.user_id === "string" ? prior.user_id : null;
+    priorPrimary && typeof priorPrimary.user_id === "string"
+      ? priorPrimary.user_id
+      : null;
   let toEmail: string | null = null;
   if (userId) {
     const { data: prof } = await supabase
@@ -584,13 +591,15 @@ async function handlePaymentIntentPaymentFailedWebhook(
 
   if (!isAuthenticationRequired) {
     const { schedulePaymentRetry } = await import("@/lib/payment-retry");
-    try {
-      await schedulePaymentRetry(reservationId, nextAttempts);
-    } catch (e) {
-      console.error(
-        `[Stripe Webhook] reservation_id=${reservationId} schedulePaymentRetry:`,
-        e,
-      );
+    for (const rid of reservationIds) {
+      try {
+        await schedulePaymentRetry(rid, nextAttempts);
+      } catch (e) {
+        console.error(
+          `[Stripe Webhook] reservation_id=${rid} schedulePaymentRetry:`,
+          e,
+        );
+      }
     }
 
     if (toEmail && nextAttempts < 3) {
@@ -598,21 +607,23 @@ async function handlePaymentIntentPaymentFailedWebhook(
       const profileUrl =
         process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") ?? "https://pact.wine";
       const retryHours: 24 | 72 = nextAttempts === 1 ? 24 : 72;
-      const sent = await sendPaymentFailedEmail({
-        to: toEmail,
-        reservationId,
-        reason,
-        retryHours,
-        profileUrl,
-      });
-      if (!sent) {
-        console.warn(
-          `[Stripe Webhook] reservation_id=${reservationId} payment failed email not sent`,
-        );
+      for (const rid of reservationIds) {
+        const sent = await sendPaymentFailedEmail({
+          to: toEmail,
+          reservationId: rid,
+          reason,
+          retryHours,
+          profileUrl,
+        });
+        if (!sent) {
+          console.warn(
+            `[Stripe Webhook] reservation_id=${rid} payment failed email not sent`,
+          );
+        }
       }
     } else if (!toEmail) {
       console.warn(
-        `[Stripe Webhook] reservation_id=${reservationId} no profile email for payment failure`,
+        `[Stripe Webhook] reservation_ids=${reservationIds.join(",")} no profile email for payment failure`,
       );
     }
   } else {
@@ -620,21 +631,23 @@ async function handlePaymentIntentPaymentFailedWebhook(
       "@/lib/sendgrid-service"
     );
     const { getAppUrl } = await import("@/lib/app-url");
-    const authenticateUrl = `${getAppUrl().replace(/\/$/, "")}/reservations/${encodeURIComponent(reservationId)}/authenticate`;
     if (toEmail) {
-      const sent = await sendPaymentAuthenticationRequiredEmail({
-        to: toEmail,
-        reservationId,
-        authenticateUrl,
-      });
-      if (!sent) {
-        console.warn(
-          `[Stripe Webhook] reservation_id=${reservationId} authentication-required email not sent`,
-        );
+      for (const rid of reservationIds) {
+        const authenticateUrl = `${getAppUrl().replace(/\/$/, "")}/reservations/${encodeURIComponent(rid)}/authenticate`;
+        const sent = await sendPaymentAuthenticationRequiredEmail({
+          to: toEmail,
+          reservationId: rid,
+          authenticateUrl,
+        });
+        if (!sent) {
+          console.warn(
+            `[Stripe Webhook] reservation_id=${rid} authentication-required email not sent`,
+          );
+        }
       }
     } else {
       console.warn(
-        `[Stripe Webhook] reservation_id=${reservationId} no profile email for authentication recovery`,
+        `[Stripe Webhook] reservation_ids=${reservationIds.join(",")} no profile email for authentication recovery`,
       );
     }
   }

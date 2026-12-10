@@ -216,7 +216,7 @@ function buildAdminClient() {
                   (r) => String(r[col]) === String(val),
                 );
                 if (row) Object.assign(row, payload);
-                // Migration 322: same payment_intent_id may exist on sibling rows.
+                // Migration 323: same payment_intent_id may exist on sibling rows.
                 return { error: null };
               },
               in: async (col: string, vals: unknown[]) => {
@@ -1109,7 +1109,7 @@ describe("WIRED POST /api/checkout/confirm (direct_box + shared_pallet)", () => 
 
   /**
    * Concurrent same-PI confirm: primary INSERT still binds payment_intent_id.
-   * Migration 322 dropped the global unique index so multi-producer siblings may
+   * Migration 323 dropped the global unique index so multi-producer siblings may
    * share a PI; this mock still rejects a second *primary* insert with the same
    * PI (sync check-and-set) to approximate the early find-by-PI + insert race
    * path (bind → 23505 → replay) under Promise.all. Not a Postgres MVCC proof.

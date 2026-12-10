@@ -1625,7 +1625,7 @@ export async function POST(request: Request) {
     }
 
     // Resolve PM details early for direct_box so payment_intent_id can bind at INSERT
-    // for early find-by-PI replay (migration 322 allows siblings to share the same PI).
+    // for early find-by-PI replay (migration 323 allows siblings to share the same PI).
     let directInsertPaymentDetails: {
       payment_method_type: string | null;
       payment_method_brand: string | null;
@@ -1953,7 +1953,8 @@ export async function POST(request: Request) {
           ...(authorizedFulfillment?.channel === "direct_box"
             ? buildDirectBoxReservationInsertPatch({
                 includeChannelColumn: true,
-                // Primary only — unique payment_intent_id at insert (migration 138).
+                // Primary binds PI at INSERT for early find-by-PI replay; siblings
+                // get the same PI on attach (migration 323).
                 ...(createdReservations.length === 0 &&
                 intentType === "payment_intent" &&
                 intentId
@@ -2399,7 +2400,7 @@ export async function POST(request: Request) {
 
     // Multi-producer B2C checkout: one reservation per producer, one Stripe intent for
     // the cart. setup_intent_id stays unique (migration 138) — attach SI only on primary.
-    // payment_intent_id may be shared across the group (migration 322) so every producer
+    // payment_intent_id may be shared across the group (migration 323) so every producer
     // order reconciles to the same PI; siblings still get payment_method_id + mode + status.
     const payIds = reservationIdsForPayment.filter(
       (id): id is string => typeof id === "string" && id.trim().length > 0,

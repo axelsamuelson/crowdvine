@@ -152,7 +152,7 @@ describe("resolveReservationIdsForPaymentIntent (two producer orders, one PI)", 
 });
 
 describe("multi-producer PaymentIntent paid patch (confirm sibling attach contract)", () => {
-  it("sibling payment_intent path includes payment_intent_id (migration 322)", () => {
+  it("sibling payment_intent path includes payment_intent_id (migration 323)", () => {
     // Mirrors app/api/checkout/confirm siblingPayUpdate for payment_intent.
     const intentId = "pi_shared_two_producers";
     const siblingPayUpdate = {

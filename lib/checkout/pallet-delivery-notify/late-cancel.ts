@@ -133,7 +133,7 @@ export async function applyLateDeliveryCancelForRefund(opts: {
   const { data: row, error } = await sb
     .from("order_reservations")
     .select(
-      "id, pallet_id, payment_intent_id, payment_status, shipping_region_id, delivery_zone_id, late_delivery_cancel_at",
+      "id, pallet_id, payment_intent_id, payment_status, total_sek, shipping_region_id, delivery_zone_id, late_delivery_cancel_at",
     )
     .eq("id", opts.reservationId)
     .eq("user_id", opts.userId)
@@ -158,10 +158,45 @@ export async function applyLateDeliveryCancelForRefund(opts: {
       ? row.payment_intent_id.trim()
       : "";
 
+  // Multi-producer checkout may share one PI across several order_reservations
+  // (migration 323). Full PI refund would claw back sibling producers — amount-scope.
+  let sharedPaymentIntent = false;
+  let refundAmountOre: number | null = null;
+  if (piId) {
+    const { data: piSiblings, error: piSiblingsErr } = await sb
+      .from("order_reservations")
+      .select("id")
+      .eq("payment_intent_id", piId);
+    if (piSiblingsErr) {
+      console.warn(
+        "[late-delivery-cancel] shared PI lookup failed:",
+        piSiblingsErr.message,
+      );
+    }
+    const siblingCount = Array.isArray(piSiblings)
+      ? piSiblings.length
+      : piSiblings
+        ? 1
+        : 0;
+    sharedPaymentIntent = siblingCount > 1;
+    if (sharedPaymentIntent) {
+      const totalSek = Number(row.total_sek);
+      if (!Number.isFinite(totalSek) || totalSek <= 0) {
+        return { ok: false, message: "refund_amount_unavailable" };
+      }
+      refundAmountOre = Math.round(totalSek * 100);
+      if (refundAmountOre <= 0) {
+        return { ok: false, message: "refund_amount_unavailable" };
+      }
+    }
+  }
+
   if (piId && stripe) {
     try {
       const refund = await stripe.refunds.create(
-        { payment_intent: piId },
+        sharedPaymentIntent && refundAmountOre != null
+          ? { payment_intent: piId, amount: refundAmountOre }
+          : { payment_intent: piId },
         { idempotencyKey: `late-delivery-refund:${opts.reservationId}` },
       );
       refundId = refund.id;
