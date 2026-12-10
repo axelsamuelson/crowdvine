@@ -5396,7 +5396,7 @@ function CheckoutContent({
                         <button
                           type="button"
                           onClick={clearAppliedDiscount}
-                          className="relative ml-0.5 inline-flex shrink-0 items-center justify-center leading-none text-muted-foreground hover:text-foreground before:absolute before:left-1/2 before:top-1/2 before:h-6 before:w-6 before:-translate-x-1/2 before:-translate-y-1/2 before:content-['']"
+                          className="relative ml-1.5 inline-flex shrink-0 items-center justify-center leading-none text-muted-foreground hover:text-foreground before:absolute before:left-1/2 before:top-1/2 before:h-6 before:w-6 before:-translate-x-1/2 before:-translate-y-1/2 before:content-['']"
                           aria-label={t("checkout.removeDiscount")}
                         >
                           ×
