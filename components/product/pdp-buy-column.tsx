@@ -104,16 +104,16 @@ export function PdpBuyColumn({
             {product.title}
           </h1>
 
-          <div className="justify-self-end text-right">
-            <div
-              className="flex flex-wrap items-baseline justify-end gap-x-0 whitespace-nowrap text-[18px] font-medium leading-6 text-foreground md:text-[22px] md:leading-7"
-              onClick={() =>
-                trackPdpPriceClick({
-                  element: "price",
-                  productId: product.id,
-                })
-              }
-            >
+          <div
+            className="justify-self-end text-right"
+            onClick={() =>
+              trackPdpPriceClick({
+                element: "price",
+                productId: product.id,
+              })
+            }
+          >
+            <div className="flex flex-wrap items-baseline justify-end gap-x-0 whitespace-nowrap text-[18px] font-medium leading-6 text-foreground md:text-[22px] md:leading-7">
               {bottleAmount && !isB2B ? (
                 <span className="tabular-nums" data-testid="pdp-bottle-price">
                   {bottleAmount}
@@ -126,14 +126,6 @@ export function PdpBuyColumn({
                 {t("product.pdp.pricePerBottleUnit")}
               </span>
             </div>
-            {!isB2B ? (
-              <p
-                className="mt-1 text-right text-xs font-normal leading-4 text-foreground/70"
-                data-testid="pdp-price-condition"
-              >
-                {t("product.pdp.priceConditionSharedPallet")}
-              </p>
-            ) : null}
           </div>
 
           {showProducerByline ? (
@@ -153,6 +145,16 @@ export function PdpBuyColumn({
           ) : (
             <div className="col-start-1" />
           )}
+
+          {/* §3.2: condition in the right column beside the producer link — does not grow the title row. */}
+          {!isB2B ? (
+            <p
+              className="col-start-2 justify-self-end text-right text-xs font-normal leading-4 text-foreground/70"
+              data-testid="pdp-price-condition"
+            >
+              {t("product.pdp.priceConditionSharedPallet")}
+            </p>
+          ) : null}
         </div>
 
         {/* 32px from producer row to case selector (D5 spacing). */}
@@ -216,7 +218,12 @@ export function PdpBuyColumn({
         ) : null}
 
         {lead ? (
-          <p className="mt-4 text-sm font-medium text-foreground">{lead}</p>
+          <p
+            className="mt-4 text-sm font-medium text-foreground"
+            data-testid="pdp-ingress"
+          >
+            {lead}
+          </p>
         ) : null}
       </div>
     </div>

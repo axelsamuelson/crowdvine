@@ -69,14 +69,15 @@ describe("D5c PDP layout wiring", () => {
     expect(rows).not.toMatch(/from SEK 99/);
   });
 
-  it("price condition sits under price with mt-1 (4px)", () => {
+  it("price condition sits beside producer (§3.2 two-column grid)", () => {
     const col = readFileSync(
       resolve(process.cwd(), "components/product/pdp-buy-column.tsx"),
       "utf8",
     );
     expect(col).toMatch(/data-testid="pdp-price-condition"/);
-    expect(col).toMatch(/mt-1 text-right text-xs/);
+    expect(col).toMatch(/col-start-2 justify-self-end text-right text-xs/);
     expect(col).toMatch(/priceConditionSharedPallet/);
+    expect(col).toMatch(/data-testid="pdp-ingress"/);
     expect(col).toMatch(/of&nbsp;withdrawal/);
     expect(col).toMatch(/dagars&nbsp;ångerrätt/);
   });
