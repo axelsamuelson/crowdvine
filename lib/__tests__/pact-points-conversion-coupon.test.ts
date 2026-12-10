@@ -55,7 +55,7 @@ describe("PACT points conversion coupon", () => {
       }),
     ).toBe(200);
 
-    // Non-conversion: no 50% wine cap (only cart min)
+    // Non-conversion: no 50% wine cap; still capped at wine (not wine+shipping)
     expect(
       calculatePromoDiscountAmountSek({
         type: "sek",
@@ -66,6 +66,17 @@ describe("PACT points conversion coupon", () => {
         description: "other",
       }),
     ).toBe(400);
+
+    expect(
+      calculatePromoDiscountAmountSek({
+        type: "sek",
+        value: 700,
+        applies_to: "order",
+        cart_value_sek: 741,
+        items,
+        description: "other",
+      }),
+    ).toBe(642);
 
     expect(
       isPromoDiscountReducedByConversionHalfCap({
@@ -224,6 +235,8 @@ describe("PACT points conversion coupon", () => {
     const body = await res.json();
     expect(body.coupons).toHaveLength(1);
     expect(body.coupons[0].code).toBe("PACT150");
+    expect(body.coupons[0].type).toBe("sek");
+    expect(body.coupons[0].value).toBe(150);
     expect(body.coupons[0].value_sek).toBe(150);
     expect(isPactPointsConversionCoupon(body.coupons[0].description)).toBe(
       true,

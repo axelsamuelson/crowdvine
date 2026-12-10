@@ -1261,8 +1261,9 @@ export async function POST(request: Request) {
           };
         },
       );
-      // Non-exit promos may still use order+shipping; exit path recomputes wine-only.
-      const promoCartValue = Math.max(0, subtotalSek + shippingSek);
+      // Promo % / fixed SEK base is wine (subtotal) only — never include shipping.
+      // Exit path still recomputes eligible wine lines inside validate.
+      const promoCartValue = Math.max(0, subtotalSek);
       // Buyer email: prefer address (what was typed in checkout) so email-locked
       // guest codes match the delivery field; fall back to session email.
       const promoBuyerEmail =

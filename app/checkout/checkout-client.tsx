@@ -452,7 +452,9 @@ function CheckoutContent({
     Array<{
       id: string;
       code: string;
-      value_sek: number;
+      type: "percent" | "sek";
+      value: number;
+      value_sek?: number;
       valid_until: string | null;
       description: string | null;
     }>
@@ -1916,13 +1918,40 @@ function CheckoutContent({
           coupons?: Array<{
             id: string;
             code: string;
-            value_sek: number;
+            type?: "percent" | "sek";
+            value?: number;
+            value_sek?: number;
             valid_until: string | null;
             description: string | null;
           }>;
         };
         if (!cancelled) {
-          setAccountCoupons(Array.isArray(data.coupons) ? data.coupons : []);
+          const raw = Array.isArray(data.coupons) ? data.coupons : [];
+          setAccountCoupons(
+            raw.map((c) => {
+              const type = c.type === "percent" ? "percent" : "sek";
+              const value =
+                typeof c.value === "number" && Number.isFinite(c.value)
+                  ? c.value
+                  : Number(c.value_sek) || 0;
+              return {
+                id: c.id,
+                code: c.code,
+                type,
+                value,
+                ...(type === "sek"
+                  ? {
+                      value_sek:
+                        typeof c.value_sek === "number"
+                          ? c.value_sek
+                          : value,
+                    }
+                  : {}),
+                valid_until: c.valid_until,
+                description: c.description,
+              };
+            }),
+          );
         }
       } catch {
         if (!cancelled) setAccountCoupons([]);
@@ -4379,13 +4408,11 @@ function CheckoutContent({
           unit_price: qty > 0 ? lineTotal / qty : 0,
         };
       }) ?? [];
-    const wineSek =
+    // Wine-only base (no shipping) — same as validate / calculatePromoDiscountAmountSek.
+    const cart_value_sek =
       pricingChannel === "direct_box"
         ? directBoxClientSubtotalSek
         : parseFloat(cart?.cost?.totalAmount?.amount ?? "0") || 0;
-    const cart_value_sek =
-      wineSek +
-      (serverQuote?.shipping_pending ? 0 : (displayShippingSek ?? 0));
     return isPromoDiscountReducedByConversionHalfCap({
       type: appliedDiscount.type,
       value: appliedDiscount.value,
@@ -4398,8 +4425,6 @@ function CheckoutContent({
     appliedDiscount,
     cart?.lines,
     cart?.cost?.totalAmount?.amount,
-    serverQuote?.shipping_pending,
-    displayShippingSek,
     pricingChannel,
     directBoxClientSubtotalSek,
   ]);
@@ -4539,13 +4564,11 @@ function CheckoutContent({
             unit_price: qty > 0 ? lineTotal / qty : 0,
           };
         }) ?? [];
-      const wineSek =
+      // Percent / fixed promo base is wine only — never include shipping.
+      const cart_value_sek =
         pricingChannel === "direct_box"
           ? directBoxClientSubtotalSek
           : parseFloat(cart?.cost?.totalAmount?.amount ?? "0") || 0;
-      const cart_value_sek =
-        wineSek +
-        (serverQuote?.shipping_pending ? 0 : (displayShippingSek ?? 0));
 
       const checkoutEmail =
         (
@@ -5474,9 +5497,11 @@ function CheckoutContent({
                       >
                         {accountCoupons.map((c) => {
                           const amountLabel =
-                            shopping.locale === "en"
-                              ? `${Math.round(c.value_sek)} SEK`
-                              : `${Math.round(c.value_sek)} kr`;
+                            c.type === "percent"
+                              ? `${Math.round(c.value)} %`
+                              : shopping.locale === "en"
+                                ? `${Math.round(c.value_sek ?? c.value)} SEK`
+                                : `${Math.round(c.value_sek ?? c.value)} kr`;
                           return (
                             <button
                               key={c.id}

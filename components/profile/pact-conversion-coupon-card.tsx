@@ -7,7 +7,9 @@ import { useTranslations } from "@/lib/hooks/use-translations";
 export type UserCoupon = {
   id: string;
   code: string;
-  value_sek: number;
+  type?: "percent" | "sek";
+  value?: number;
+  value_sek?: number;
   valid_until: string | null;
   description: string | null;
 };
@@ -53,10 +55,17 @@ export function ProfilePactConversionCouponCard() {
   return (
     <div className="space-y-3" data-testid="profile-pact-coupons">
       {coupons.map((c) => {
+        const type = c.type === "percent" ? "percent" : "sek";
+        const valueNum =
+          typeof c.value === "number" && Number.isFinite(c.value)
+            ? c.value
+            : Number(c.value_sek) || 0;
         const amountPlain =
-          shopping.locale === "en"
-            ? `${Math.round(c.value_sek)} SEK`
-            : `${Math.round(c.value_sek)} kr`;
+          type === "percent"
+            ? `${Math.round(valueNum)} %`
+            : shopping.locale === "en"
+              ? `${Math.round(c.value_sek ?? valueNum)} SEK`
+              : `${Math.round(c.value_sek ?? valueNum)} kr`;
         const validLabel = c.valid_until
           ? new Date(c.valid_until).toLocaleDateString(intlLocale, {
               year: "numeric",
