@@ -27,10 +27,10 @@ describe("D5c buy column copy", () => {
 
   it("keeps UPS age check wording unchanged vs prior Camille copy", () => {
     expect(translate("sv", "product.pdp.deliveryDirectP6")).toBe(
-      "UPS kontrollerar vid överlämningen att du har fyllt 20\u00a0år.",
+      "UPS kontrollerar vid överlämningen att du har fyllt\u00a020\u00a0år.",
     );
     expect(translate("en", "product.pdp.deliveryDirectP6")).toBe(
-      "UPS checks at handover that you are 20\u00a0or older.",
+      "UPS checks at handover that you are\u00a020\u00a0or older.",
     );
     expect(translate("sv", "product.pdp.priceBreakdownDirectBody")).toContain(
       translate("sv", "product.pdp.deliveryDirectP6"),
@@ -79,7 +79,8 @@ describe("D5c PDP layout wiring", () => {
     expect(col).toMatch(/mt-1 text-right text-xs/);
     expect(col).toMatch(/priceConditionSharedPallet/);
     expect(col).toMatch(/data-testid="pdp-ingress"/);
-    expect(col).toMatch(/text-balance/);
+    // Seller line: no text-balance (EN wraps before nowrap "of withdrawal", §5)
+    expect(col).not.toMatch(/pdp-seller-line[\s\S]{0,80}text-balance/);
     expect(col).toMatch(/of&nbsp;withdrawal/);
     expect(col).toMatch(/dagars&nbsp;ångerrätt/);
     // Condition must not be a grid cell on the producer row
