@@ -216,25 +216,16 @@ function buildAdminClient() {
                   (r) => String(r[col]) === String(val),
                 );
                 if (row) Object.assign(row, payload);
-                // Unique payment_intent_id simulation
-                if (
-                  payload.payment_intent_id &&
-                  store.reservations.filter(
-                    (r) =>
-                      r.payment_intent_id === payload.payment_intent_id &&
-                      r !== row,
-                  ).length > 0
-                ) {
-                  return {
-                    error: {
-                      code: "23505",
-                      message: "duplicate key payment_intent_id",
-                    },
-                  };
+                // Migration 322: same payment_intent_id may exist on sibling rows.
+                return { error: null };
+              },
+              in: async (col: string, vals: unknown[]) => {
+                const set = new Set(vals.map(String));
+                for (const row of store.reservations) {
+                  if (set.has(String(row[col]))) Object.assign(row, payload);
                 }
                 return { error: null };
               },
-              in: async () => ({ error: null }),
             };
           },
           delete: () => ({
@@ -1117,16 +1108,13 @@ describe("WIRED POST /api/checkout/confirm (direct_box + shared_pallet)", () => 
   });
 
   /**
-   * Concurrent same-PI confirm: handler binds payment_intent_id at INSERT so
-   * idx_order_reservations_payment_intent_id_unique (migrations/138_*.sql;
-   * documented by draft migrations/278_*.sql) rejects the twin before items /
-   * clearCart / attach race. Mock approximates UNIQUE via sync check-and-set
-   * in insert(); that proves the application path (bind → 23505 → replay) under
-   * Promise.all. It does NOT prove Postgres MVCC under real parallel clients —
-   * production correctness still depends on that index remaining present.
-   * No in-process serverless lock.
+   * Concurrent same-PI confirm: primary INSERT still binds payment_intent_id.
+   * Migration 322 dropped the global unique index so multi-producer siblings may
+   * share a PI; this mock still rejects a second *primary* insert with the same
+   * PI (sync check-and-set) to approximate the early find-by-PI + insert race
+   * path (bind → 23505 → replay) under Promise.all. Not a Postgres MVCC proof.
    */
-  it("POST confirm concurrent same PI → at most one durable insert (unique at INSERT)", async () => {
+  it("POST confirm concurrent same PI → at most one durable insert (primary PI bind)", async () => {
     process.env.DIRECT_BOX_CHECKOUT_ENABLED = "true";
     loadDirectBoxCarrierConfigFromEnv.mockReturnValue(DIRECT_CARRIER);
     resolveAndChargeCheckoutShipping.mockResolvedValue(DIRECT_RATE);
@@ -1150,12 +1138,10 @@ describe("WIRED POST /api/checkout/confirm (direct_box + shared_pallet)", () => 
     expect(a.status).toBe(200);
     expect(b.status).toBe(200);
 
-    // Durable rows with this PI — unique enforced at INSERT (migration 138).
     const withPi = store.reservations.filter(
       (r) => r.payment_intent_id === "pi_direct_ok",
     );
     expect(withPi).toHaveLength(1);
-    // Successful inserts carrying the PI (loser gets 23505, not pushed).
     const insertsWithPi = store.reservationInserts.filter(
       (r) => r.payment_intent_id === "pi_direct_ok",
     );
@@ -1164,7 +1150,6 @@ describe("WIRED POST /api/checkout/confirm (direct_box + shared_pallet)", () => 
       "pending_manual_handoff",
     );
     expect(insertsWithPi[0]?.payment_status).toBe("paid");
-    // Loser must not leave an unpaid twin without payment_intent_id.
     const unpaidTwins = store.reservations.filter(
       (r) => !r.payment_intent_id && r.fulfillment_channel === "direct_box",
     );
@@ -1174,13 +1159,10 @@ describe("WIRED POST /api/checkout/confirm (direct_box + shared_pallet)", () => 
         ja.idempotentReplay ||
         jb.idempotentReplay,
     ).toBe(true);
-    // Winner may clear cart / write items once; loser replays without a second
-    // durable order or item fan-out.
     expect(clearCart.mock.calls.length - clearCallsBefore).toBeLessThanOrEqual(
       1,
     );
     expect(store.items.length - itemsBefore).toBeGreaterThan(0);
-    // Same cart lines once — not doubled by the losing confirm.
     const itemReservationIds = new Set(
       store.items
         .slice(itemsBefore)

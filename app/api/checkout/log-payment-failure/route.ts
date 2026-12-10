@@ -141,10 +141,13 @@ export async function POST(request: Request) {
     }
 
     if (!existing?.id && paymentId) {
+      // Same PI may sit on several producer rows (migration 322) — pick earliest.
       const { data, error } = await sb
         .from("order_reservations")
         .select("id, payment_attempts, user_id")
         .eq("payment_intent_id", paymentId)
+        .order("created_at", { ascending: true })
+        .limit(1)
         .maybeSingle();
       if (error) {
         console.error("[log-payment-failure] lookup payment_intent_id:", error);

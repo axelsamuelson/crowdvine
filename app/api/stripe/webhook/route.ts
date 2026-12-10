@@ -20,6 +20,10 @@ import {
   isMissingSchemaColumnError,
 } from "@/lib/commerce/direct-box-reservation-persistence";
 import { parseFulfillmentChannel } from "@/lib/commerce/fulfillment-channel";
+import {
+  loadReservationsByIds,
+  resolveReservationIdsForPaymentIntent,
+} from "@/lib/checkout/payment-intent-reservations";
 
 function paymentIntentLatestChargeId(
   paymentIntent: Stripe.PaymentIntent,
@@ -67,19 +71,23 @@ function cardBrandLast4FromLastPaymentError(
 async function handlePaymentIntentSucceededWebhook(
   paymentIntent: Stripe.PaymentIntent,
 ): Promise<void> {
-  const reservationIdRaw = paymentIntent.metadata?.reservation_id;
-  if (!reservationIdRaw || typeof reservationIdRaw !== "string") {
+  const supabase = getSupabaseAdmin();
+  const reservationIds = await resolveReservationIdsForPaymentIntent(supabase, {
+    paymentIntentId: paymentIntent.id,
+    metadata: paymentIntent.metadata ?? null,
+  });
+
+  if (reservationIds.length === 0) {
     console.log(
-      `[Stripe Webhook] payment_intent.succeeded pi=${paymentIntent.id} missing reservation_id in metadata; not a reservation charge`,
+      `[Stripe Webhook] payment_intent.succeeded pi=${paymentIntent.id} no linked order_reservations (metadata reservation_id/checkout_group_id or existing payment_intent_id); not a reservation charge`,
     );
     return;
   }
-  const reservationId = reservationIdRaw.trim();
+
   console.log(
-    `[Stripe Webhook] payment_intent.succeeded reservation_id=${reservationId} pi=${paymentIntent.id}`,
+    `[Stripe Webhook] payment_intent.succeeded pi=${paymentIntent.id} reservation_ids=${reservationIds.join(",")}`,
   );
 
-  const supabase = getSupabaseAdmin();
   const chargeId = paymentIntentLatestChargeId(paymentIntent);
 
   const pmId =
@@ -94,384 +102,397 @@ async function handlePaymentIntentSucceededWebhook(
         payment_method_last4: null,
       };
 
+  const paidPatch = {
+    payment_status: "paid",
+    payment_intent_id: paymentIntent.id,
+    status: "confirmed",
+    ...(chargeId ? { charge_id: chargeId } : {}),
+    ...(paymentMethodDetails.payment_method_type
+      ? { payment_method_type: paymentMethodDetails.payment_method_type }
+      : {}),
+    ...(paymentMethodDetails.payment_method_brand
+      ? { payment_method_brand: paymentMethodDetails.payment_method_brand }
+      : {}),
+    ...(paymentMethodDetails.payment_method_last4
+      ? { payment_method_last4: paymentMethodDetails.payment_method_last4 }
+      : {}),
+  };
+
   const { error: updateError } = await supabase
     .from("order_reservations")
-    .update({
-      payment_status: "paid",
-      payment_intent_id: paymentIntent.id,
-      status: "confirmed",
-      ...(chargeId ? { charge_id: chargeId } : {}),
-      ...(paymentMethodDetails.payment_method_type
-        ? { payment_method_type: paymentMethodDetails.payment_method_type }
-        : {}),
-      ...(paymentMethodDetails.payment_method_brand
-        ? { payment_method_brand: paymentMethodDetails.payment_method_brand }
-        : {}),
-      ...(paymentMethodDetails.payment_method_last4
-        ? { payment_method_last4: paymentMethodDetails.payment_method_last4 }
-        : {}),
-    })
-    .eq("id", reservationId);
+    .update(paidPatch)
+    .in("id", reservationIds);
 
   if (updateError) {
     console.error(
-      `[Stripe Webhook] reservation_id=${reservationId} failed to mark paid:`,
+      `[Stripe Webhook] pi=${paymentIntent.id} failed to mark paid for reservation_ids=${reservationIds.join(",")}:`,
       updateError,
     );
     return;
   }
 
-  try {
-    const { data: reservationRow } = await supabase
-      .from("order_reservations")
-      .select("id, total_sek, is_test_purchase, user_id")
-      .eq("id", reservationId)
-      .maybeSingle();
-
-    const { data: itemRows } = await supabase
-      .from("order_reservation_items")
-      .select("quantity")
-      .eq("reservation_id", reservationId);
-
-    const bottleCount = (itemRows ?? []).reduce(
-      (sum, row) => sum + (Number(row.quantity) || 0),
-      0,
-    );
-
-    void emitCheckoutCompletedOnce({
-      reservationId,
-      bottleCount: bottleCount || null,
-      amountSek:
-        reservationRow?.total_sek != null
-          ? Number(reservationRow.total_sek)
-          : null,
-      paymentIntentId: paymentIntent.id,
-      chargeId,
-      source: "stripe_webhook",
-      userId: reservationRow?.user_id ?? null,
-      internal: reservationRow?.is_test_purchase === true,
-    });
-  } catch (analyticsError) {
-    console.error(
-      `[Stripe Webhook] reservation_id=${reservationId} checkout_completed emit failed:`,
-      analyticsError,
-    );
-  }
-
   const { confirmPendingRedemption } = await import(
     "@/lib/membership/pact-points-engine"
   );
-  const confirmResult = await confirmPendingRedemption(reservationId);
-  if (!confirmResult.success) {
-    console.error(
-      `[Stripe Webhook] reservation_id=${reservationId} confirmPendingRedemption:`,
-      confirmResult.error,
-    );
-  }
+  const palletIdFromMeta = paymentIntent.metadata?.pallet_id;
+  const channelFromMeta = paymentIntent.metadata?.fulfillment_channel;
+  const channelParsed = parseFulfillmentChannel(channelFromMeta);
+  const sbAdmin = getSupabaseAdmin();
 
-  // Fulfillment dispatch after paid PI.
-  // direct_box: never Instabee; durable fulfillment_dispatch_status handoff
-  // (no invented carrier booking; never overload charge_blocked_reason).
-  // shared_pallet: optional Instabee Budbee.
-  try {
-    const palletIdFromMeta = paymentIntent.metadata?.pallet_id;
-    const channelFromMeta = paymentIntent.metadata?.fulfillment_channel;
-    const channelParsed = parseFulfillmentChannel(channelFromMeta);
+  for (const reservationId of reservationIds) {
+    try {
+      const { data: reservationRow } = await supabase
+        .from("order_reservations")
+        .select("id, total_sek, is_test_purchase, user_id")
+        .eq("id", reservationId)
+        .maybeSingle();
 
-    const sbAdmin = getSupabaseAdmin();
-    // Base select avoids fulfillment_dispatch_status so shared_pallet works
-    // before migration 277. Direct path loads dispatch status separately.
-    const { data: resData } = await sbAdmin
-      .from("order_reservations")
-      .select(
-        `
-          id,
-          bottles,
-          total_sek,
-          producer_id,
-          pallet_id,
-          charge_blocked_reason,
-          user_addresses!inner (
-            full_name,
-            email,
-            phone,
-            address_street,
-            address_postcode,
-            address_city,
-            country_code
-          )
-        `,
-      )
-      .eq("id", reservationId)
-      .maybeSingle();
+      const { data: itemRows } = await supabase
+        .from("order_reservation_items")
+        .select("quantity")
+        .eq("reservation_id", reservationId);
 
-    if (resData) {
-      const rowPalletId =
-        typeof (resData as { pallet_id?: unknown }).pallet_id === "string"
-          ? String((resData as { pallet_id?: string }).pallet_id)
-          : palletIdFromMeta ?? null;
+      const bottleCount = (itemRows ?? []).reduce(
+        (sum, row) => sum + (Number(row.quantity) || 0),
+        0,
+      );
 
-      let dispatchStatus: string | null = null;
-      if (channelParsed === "direct_box") {
-        const { data: dispatchRow, error: dispatchSelErr } = await sbAdmin
-          .from("order_reservations")
-          .select("fulfillment_dispatch_status")
-          .eq("id", reservationId)
-          .maybeSingle();
-        if (
-          dispatchSelErr &&
-          (isDirectBoxSchemaUnreadyError(dispatchSelErr) ||
-            isMissingSchemaColumnError(
-              dispatchSelErr,
-              "fulfillment_dispatch_status",
-            ))
-        ) {
-          console.error(
-            `[Stripe Webhook] direct_box schema unready (migration 277) — fail closed, no charge_blocked_reason fallback reservation_id=${reservationId}:`,
-            dispatchSelErr,
-          );
-        } else {
-          dispatchStatus =
-            typeof (dispatchRow as { fulfillment_dispatch_status?: unknown } | null)
-              ?.fulfillment_dispatch_status === "string"
-              ? String(
-                  (dispatchRow as { fulfillment_dispatch_status: string })
-                    .fulfillment_dispatch_status,
-                )
-              : null;
-        }
-      }
-
-      const alreadyProgressed = isDirectBoxFulfillmentProgressed(dispatchStatus);
-      const alreadyPending = isDirectBoxFulfillmentAlreadyPending({
-        charge_blocked_reason: (resData as { charge_blocked_reason?: string | null })
-          .charge_blocked_reason,
-        fulfillment_dispatch_status: dispatchStatus,
+      void emitCheckoutCompletedOnce({
+        reservationId,
+        bottleCount: bottleCount || null,
+        amountSek:
+          reservationRow?.total_sek != null
+            ? Number(reservationRow.total_sek)
+            : null,
+        paymentIntentId: paymentIntent.id,
+        chargeId,
+        source: "stripe_webhook",
+        userId: reservationRow?.user_id ?? null,
+        internal: reservationRow?.is_test_purchase === true,
       });
+    } catch (analyticsError) {
+      console.error(
+        `[Stripe Webhook] reservation_id=${reservationId} checkout_completed emit failed:`,
+        analyticsError,
+      );
+    }
 
-      const directDispatch = assertDirectBoxWebhookDispatchIdempotent({
-        paymentMetadataChannel: channelFromMeta,
-        fulfillmentChannel: channelParsed,
-        alreadyMarkedPending: alreadyPending,
-        alreadyProgressed,
-      });
+    const confirmResult = await confirmPendingRedemption(reservationId);
+    if (!confirmResult.success) {
+      console.error(
+        `[Stripe Webhook] reservation_id=${reservationId} confirmPendingRedemption:`,
+        confirmResult.error,
+      );
+    }
 
-      if (channelParsed === "direct_box" || directDispatch.shouldMarkFulfillmentPending) {
-        if (directDispatch.shouldMarkFulfillmentPending) {
-          // Atomic CAS: only write pending when still unset/pending at UPDATE time
-          // so a concurrent booked/skipped cannot be overwritten by read-then-write.
-          const { data: markedRow, error: pendingErr } = await sbAdmin
+    // Fulfillment dispatch after paid PI.
+    // direct_box: never Instabee; durable fulfillment_dispatch_status handoff
+    // (no invented carrier booking; never overload charge_blocked_reason).
+    // shared_pallet: optional Instabee Budbee.
+    try {
+      // Base select avoids fulfillment_dispatch_status so shared_pallet works
+      // before migration 277. Direct path loads dispatch status separately.
+      const { data: resData } = await sbAdmin
+        .from("order_reservations")
+        .select(
+          `
+            id,
+            bottles,
+            total_sek,
+            producer_id,
+            pallet_id,
+            charge_blocked_reason,
+            user_addresses!inner (
+              full_name,
+              email,
+              phone,
+              address_street,
+              address_postcode,
+              address_city,
+              country_code
+            )
+          `,
+        )
+        .eq("id", reservationId)
+        .maybeSingle();
+
+      if (resData) {
+        const rowPalletId =
+          typeof (resData as { pallet_id?: unknown }).pallet_id === "string"
+            ? String((resData as { pallet_id?: string }).pallet_id)
+            : palletIdFromMeta ?? null;
+
+        let dispatchStatus: string | null = null;
+        if (channelParsed === "direct_box") {
+          const { data: dispatchRow, error: dispatchSelErr } = await sbAdmin
             .from("order_reservations")
-            .update({
-              fulfillment_dispatch_status:
-                DIRECT_BOX_FULFILLMENT_DISPATCH_PENDING,
-            })
+            .select("fulfillment_dispatch_status")
             .eq("id", reservationId)
-            .or(directBoxPendingMarkOrFilter())
-            .select("id,fulfillment_dispatch_status")
             .maybeSingle();
-          if (pendingErr) {
-            if (
-              isDirectBoxSchemaUnreadyError(pendingErr) ||
+          if (
+            dispatchSelErr &&
+            (isDirectBoxSchemaUnreadyError(dispatchSelErr) ||
               isMissingSchemaColumnError(
-                pendingErr,
+                dispatchSelErr,
                 "fulfillment_dispatch_status",
-              )
-            ) {
-              console.error(
-                `[Stripe Webhook] direct_box schema unready (migration 277) — fail closed, no charge_blocked_reason fallback reservation_id=${reservationId}:`,
-                pendingErr,
-              );
-            } else {
-              console.error(
-                `[Stripe Webhook] failed to mark direct_box fulfillment pending reservation_id=${reservationId}:`,
-                pendingErr,
-              );
-            }
-          } else if (!markedRow) {
-            console.log(
-              `[Stripe Webhook] direct_box fulfillment pending CAS miss reservation_id=${reservationId} — progressed/non-eligible status preserved`,
+              ))
+          ) {
+            console.error(
+              `[Stripe Webhook] direct_box schema unready (migration 277) — fail closed, no charge_blocked_reason fallback reservation_id=${reservationId}:`,
+              dispatchSelErr,
             );
           } else {
-            console.log(
-              `[Stripe Webhook] marked fulfillment_dispatch_status=${DIRECT_BOX_FULFILLMENT_DISPATCH_PENDING} reservation_id=${reservationId} (manual ops handoff; no carrier invented)`,
-            );
-            try {
-              const { sendDirectBoxOpsHandoffEmail } = await import(
-                "@/lib/commerce/direct-box-ops-email"
-              );
-              const addrRaw = resData.user_addresses;
-              const addr = Array.isArray(addrRaw) ? addrRaw[0] : addrRaw;
-              await sendDirectBoxOpsHandoffEmail({
-                reservationId,
-                bottles: Number((resData as { bottles?: number }).bottles) || 0,
-                totalSek:
-                  (resData as { total_sek?: number | null }).total_sek ?? null,
-                customerEmail:
-                  addr && typeof addr === "object"
-                    ? String((addr as { email?: string }).email ?? "")
-                    : null,
-                customerName:
-                  addr && typeof addr === "object"
-                    ? String((addr as { full_name?: string }).full_name ?? "")
-                    : null,
-              });
-            } catch (opsEmailErr) {
-              console.error(
-                `[Stripe Webhook] direct_box ops email failed reservation_id=${reservationId}:`,
-                opsEmailErr,
-              );
-            }
+            dispatchStatus =
+              typeof (dispatchRow as { fulfillment_dispatch_status?: unknown } | null)
+                ?.fulfillment_dispatch_status === "string"
+                ? String(
+                    (dispatchRow as { fulfillment_dispatch_status: string })
+                      .fulfillment_dispatch_status,
+                  )
+                : null;
           }
-        } else {
-          console.log(
-            `[Stripe Webhook] direct_box fulfillment already ${alreadyProgressed ? "progressed" : "pending"} reservation_id=${reservationId} — idempotent skip`,
-          );
         }
-        // Never Instabee / never invent direct carrier book.
-      } else if (
-        process.env.INSTABEE_AUTO_CREATE_ORDERS === "true" &&
-        shouldDispatchInstabeeBudbeeHome({
-          fulfillment_channel: null,
+
+        const alreadyProgressed = isDirectBoxFulfillmentProgressed(dispatchStatus);
+        const alreadyPending = isDirectBoxFulfillmentAlreadyPending({
+          charge_blocked_reason: (resData as { charge_blocked_reason?: string | null })
+            .charge_blocked_reason,
+          fulfillment_dispatch_status: dispatchStatus,
+        });
+
+        const directDispatch = assertDirectBoxWebhookDispatchIdempotent({
           paymentMetadataChannel: channelFromMeta,
-          pallet_id: rowPalletId,
-        })
-      ) {
-        const addrRaw = resData.user_addresses;
-        const addr = Array.isArray(addrRaw) ? addrRaw[0] : addrRaw;
-        if (addr) {
-          const bottles = Number(resData.bottles) || 0;
-          const orderParams = {
-            orderId: String(resData.id),
-            recipientName: String(addr.full_name ?? ""),
-            recipientEmail: String(addr.email ?? ""),
-            recipientPhone: String(addr.phone ?? ""),
-            street: String(addr.address_street ?? ""),
-            postalCode: String(addr.address_postcode ?? ""),
-            city: String(addr.address_city ?? ""),
-            countryCode: String(addr.country_code ?? "SE"),
-            totalBottles: bottles,
-          };
+          fulfillmentChannel: channelParsed,
+          alreadyMarkedPending: alreadyPending,
+          alreadyProgressed,
+        });
 
-          await createInstabeeOrder(orderParams);
-
-          const packing = await confirmInstabeePacking({
-            ...orderParams,
-            totalWeightGram: bottles * 1500,
-          });
-
-          if (packing) {
-            await sbAdmin
+        if (channelParsed === "direct_box" || directDispatch.shouldMarkFulfillmentPending) {
+          if (directDispatch.shouldMarkFulfillmentPending) {
+            // Atomic CAS: only write pending when still unset/pending at UPDATE time
+            // so a concurrent booked/skipped cannot be overwritten by read-then-write.
+            const { data: markedRow, error: pendingErr } = await sbAdmin
               .from("order_reservations")
               .update({
-                instabee_parcel_id: packing.parcelId,
-                instabee_label_url: packing.labelUrl,
-                instabee_tracking_url: packing.trackingUrl,
-                instabee_label_created_at: new Date().toISOString(),
+                fulfillment_dispatch_status:
+                  DIRECT_BOX_FULFILLMENT_DISPATCH_PENDING,
               })
-              .eq("id", resData.id);
-
-            if (packing.labelUrl && resData.producer_id) {
-              const { data: producerProfile } = await sbAdmin
-                .from("profiles")
-                .select("email")
-                .eq("producer_id", resData.producer_id)
-                .eq("role", "producer")
-                .maybeSingle();
-
-              const { data: producer } = await sbAdmin
-                .from("producers")
-                .select("name")
-                .eq("id", resData.producer_id)
-                .maybeSingle();
-
-              if (producerProfile?.email) {
-                await sendLabelsEmail({
-                  producerEmail: producerProfile.email,
-                  producerName: producer?.name ?? "Producent",
-                  palletId: palletIdFromMeta ?? String(resData.id),
-                  labels: [
-                    {
-                      reservationId: String(resData.id),
-                      recipientName: String(addr.full_name ?? ""),
-                      bottles,
-                      labelUrl: packing.labelUrl,
-                    },
-                  ],
+              .eq("id", reservationId)
+              .or(directBoxPendingMarkOrFilter())
+              .select("id,fulfillment_dispatch_status")
+              .maybeSingle();
+            if (pendingErr) {
+              if (
+                isDirectBoxSchemaUnreadyError(pendingErr) ||
+                isMissingSchemaColumnError(
+                  pendingErr,
+                  "fulfillment_dispatch_status",
+                )
+              ) {
+                console.error(
+                  `[Stripe Webhook] direct_box schema unready (migration 277) — fail closed, no charge_blocked_reason fallback reservation_id=${reservationId}:`,
+                  pendingErr,
+                );
+              } else {
+                console.error(
+                  `[Stripe Webhook] failed to mark direct_box fulfillment pending reservation_id=${reservationId}:`,
+                  pendingErr,
+                );
+              }
+            } else if (!markedRow) {
+              console.log(
+                `[Stripe Webhook] direct_box fulfillment pending CAS miss reservation_id=${reservationId} — progressed/non-eligible status preserved`,
+              );
+            } else {
+              console.log(
+                `[Stripe Webhook] marked fulfillment_dispatch_status=${DIRECT_BOX_FULFILLMENT_DISPATCH_PENDING} reservation_id=${reservationId} (manual ops handoff; no carrier invented)`,
+              );
+              try {
+                const { sendDirectBoxOpsHandoffEmail } = await import(
+                  "@/lib/commerce/direct-box-ops-email"
+                );
+                const addrRaw = resData.user_addresses;
+                const addr = Array.isArray(addrRaw) ? addrRaw[0] : addrRaw;
+                await sendDirectBoxOpsHandoffEmail({
+                  reservationId,
+                  bottles: Number((resData as { bottles?: number }).bottles) || 0,
+                  totalSek:
+                    (resData as { total_sek?: number | null }).total_sek ?? null,
+                  customerEmail:
+                    addr && typeof addr === "object"
+                      ? String((addr as { email?: string }).email ?? "")
+                      : null,
+                  customerName:
+                    addr && typeof addr === "object"
+                      ? String((addr as { full_name?: string }).full_name ?? "")
+                      : null,
                 });
+              } catch (opsEmailErr) {
+                console.error(
+                  `[Stripe Webhook] direct_box ops email failed reservation_id=${reservationId}:`,
+                  opsEmailErr,
+                );
+              }
+            }
+          } else {
+            console.log(
+              `[Stripe Webhook] direct_box fulfillment already ${alreadyProgressed ? "progressed" : "pending"} reservation_id=${reservationId} — idempotent skip`,
+            );
+          }
+          // Never Instabee / never invent direct carrier book.
+        } else if (
+          process.env.INSTABEE_AUTO_CREATE_ORDERS === "true" &&
+          shouldDispatchInstabeeBudbeeHome({
+            fulfillment_channel: null,
+            paymentMetadataChannel: channelFromMeta,
+            pallet_id: rowPalletId,
+          })
+        ) {
+          const addrRaw = resData.user_addresses;
+          const addr = Array.isArray(addrRaw) ? addrRaw[0] : addrRaw;
+          if (addr) {
+            const bottles = Number(resData.bottles) || 0;
+            const orderParams = {
+              orderId: String(resData.id),
+              recipientName: String(addr.full_name ?? ""),
+              recipientEmail: String(addr.email ?? ""),
+              recipientPhone: String(addr.phone ?? ""),
+              street: String(addr.address_street ?? ""),
+              postalCode: String(addr.address_postcode ?? ""),
+              city: String(addr.address_city ?? ""),
+              countryCode: String(addr.country_code ?? "SE"),
+              totalBottles: bottles,
+            };
+
+            await createInstabeeOrder(orderParams);
+
+            const packing = await confirmInstabeePacking({
+              ...orderParams,
+              totalWeightGram: bottles * 1500,
+            });
+
+            if (packing) {
+              await sbAdmin
+                .from("order_reservations")
+                .update({
+                  instabee_parcel_id: packing.parcelId,
+                  instabee_label_url: packing.labelUrl,
+                  instabee_tracking_url: packing.trackingUrl,
+                  instabee_label_created_at: new Date().toISOString(),
+                })
+                .eq("id", resData.id);
+
+              if (packing.labelUrl && resData.producer_id) {
+                const { data: producerProfile } = await sbAdmin
+                  .from("profiles")
+                  .select("email")
+                  .eq("producer_id", resData.producer_id)
+                  .eq("role", "producer")
+                  .maybeSingle();
+
+                const { data: producer } = await sbAdmin
+                  .from("producers")
+                  .select("name")
+                  .eq("id", resData.producer_id)
+                  .maybeSingle();
+
+                if (producerProfile?.email) {
+                  await sendLabelsEmail({
+                    producerEmail: producerProfile.email,
+                    producerName: producer?.name ?? "Producent",
+                    palletId: palletIdFromMeta ?? String(resData.id),
+                    labels: [
+                      {
+                        reservationId: String(resData.id),
+                        recipientName: String(addr.full_name ?? ""),
+                        bottles,
+                        labelUrl: packing.labelUrl,
+                      },
+                    ],
+                  });
+                }
               }
             }
           }
         }
       }
-    }
-  } catch (instabeeErr) {
-    console.error(
-      "[Instabee] Webhook handler failed for reservation:",
-      reservationId,
-      instabeeErr,
-    );
-    // Logga men kasta inte — betalningen är bekräftad
-  }
-
-  const { data: resRow } = await supabase
-    .from("order_reservations")
-    .select("user_id, pallet_id")
-    .eq("id", reservationId)
-    .maybeSingle();
-
-  const userId =
-    resRow && typeof resRow.user_id === "string" ? resRow.user_id : null;
-  const palletId =
-    resRow && typeof resRow.pallet_id === "string" ? resRow.pallet_id : null;
-
-  let palletName = "Your pallet";
-  if (palletId) {
-    const { data: pal } = await supabase
-      .from("pallets")
-      .select("name")
-      .eq("id", palletId)
-      .maybeSingle();
-    if (pal?.name && typeof pal.name === "string" && pal.name.trim() !== "") {
-      palletName = pal.name.trim();
+    } catch (instabeeErr) {
+      console.error(
+        "[Instabee] Webhook handler failed for reservation:",
+        reservationId,
+        instabeeErr,
+      );
+      // Logga men kasta inte — betalningen är bekräftad
     }
   }
 
-  let toEmail: string | null = null;
-  if (userId) {
-    const { data: prof } = await supabase
-      .from("profiles")
-      .select("email")
-      .eq("id", userId)
-      .maybeSingle();
-    const em = prof?.email;
-    if (typeof em === "string" && em.includes("@")) {
-      toEmail = em.trim();
-    }
-  }
+  const paidRows = await loadReservationsByIds(supabase, reservationIds);
+  const { sendPaymentConfirmedEmail } = await import("@/lib/sendgrid-service");
+  const profileEmailByUserId = new Map<string, string | null>();
+  const palletNameById = new Map<string, string>();
 
-  if (toEmail) {
-    const { sendPaymentConfirmedEmail } = await import("@/lib/sendgrid-service");
-    const amountSek = Math.round((paymentIntent.amount ?? 0) / 100);
-    const sent = await sendPaymentConfirmedEmail({
-      to: toEmail,
-      reservationId,
-      amountSek,
-      palletName,
-    });
-    if (!sent) {
+  for (const row of paidRows) {
+    const userId = row.user_id;
+    let toEmail: string | null = null;
+    if (userId) {
+      if (!profileEmailByUserId.has(userId)) {
+        const { data: prof } = await supabase
+          .from("profiles")
+          .select("email")
+          .eq("id", userId)
+          .maybeSingle();
+        const em = prof?.email;
+        profileEmailByUserId.set(
+          userId,
+          typeof em === "string" && em.includes("@") ? em.trim() : null,
+        );
+      }
+      toEmail = profileEmailByUserId.get(userId) ?? null;
+    }
+
+    let palletName = "Your pallet";
+    if (row.pallet_id) {
+      if (!palletNameById.has(row.pallet_id)) {
+        const { data: pal } = await supabase
+          .from("pallets")
+          .select("name")
+          .eq("id", row.pallet_id)
+          .maybeSingle();
+        palletNameById.set(
+          row.pallet_id,
+          pal?.name && typeof pal.name === "string" && pal.name.trim() !== ""
+            ? pal.name.trim()
+            : "Your pallet",
+        );
+      }
+      palletName = palletNameById.get(row.pallet_id) ?? "Your pallet";
+    }
+
+    if (toEmail) {
+      const amountSek =
+        row.total_sek != null
+          ? Math.round(row.total_sek)
+          : Math.round((paymentIntent.amount ?? 0) / 100);
+      const sent = await sendPaymentConfirmedEmail({
+        to: toEmail,
+        reservationId: row.id,
+        amountSek,
+        palletName,
+      });
+      if (!sent) {
+        console.warn(
+          `[Stripe Webhook] reservation_id=${row.id} payment confirmed email not sent`,
+        );
+      }
+    } else {
       console.warn(
-        `[Stripe Webhook] reservation_id=${reservationId} payment confirmed email not sent`,
+        `[Stripe Webhook] reservation_id=${row.id} no profile email for payment confirmation`,
       );
     }
-  } else {
-    console.warn(
-      `[Stripe Webhook] reservation_id=${reservationId} no profile email for payment confirmation`,
-    );
   }
 
   console.log(
-    `[Stripe Webhook] payment_intent.succeeded done reservation_id=${reservationId}`,
+    `[Stripe Webhook] payment_intent.succeeded done reservation_ids=${reservationIds.join(",")}`,
   );
 }
 

@@ -54,7 +54,7 @@ describe("direct_box insert patch + dispatch status (no charge hold)", () => {
     );
   });
 
-  it("primary insert may bind payment_intent_id for unique-at-insert idempotency", () => {
+  it("primary insert may bind payment_intent_id for early find-by-PI replay", () => {
     const patch = buildDirectBoxReservationInsertPatch({
       paymentIntentId: "pi_x",
       paymentMethodId: "pm_x",

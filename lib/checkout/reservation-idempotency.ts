@@ -90,10 +90,14 @@ export async function findReservationByPaymentIntentId(
 ): Promise<ExistingReservationRef | null> {
   const id = String(paymentIntentId || "").trim();
   if (!id) return null;
+  // Multi-producer checkout may attach the same PI to several rows (migration 322).
+  // Prefer the earliest row (primary) for idempotent replay URLs.
   const { data, error } = await sb
     .from("order_reservations")
     .select("id, checkout_group_id")
     .eq("payment_intent_id", id)
+    .order("created_at", { ascending: true })
+    .limit(1)
     .maybeSingle();
   if (error) {
     console.warn(

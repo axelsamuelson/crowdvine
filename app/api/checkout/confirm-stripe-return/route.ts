@@ -109,6 +109,8 @@ export async function POST(request: Request) {
         .from("order_reservations")
         .select("id, user_id")
         .eq("payment_intent_id", intentId)
+        .order("created_at", { ascending: true })
+        .limit(1)
         .maybeSingle();
       if (existing?.id) {
         const ownerId =
