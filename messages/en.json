@@ -1170,6 +1170,8 @@
     "resStatusPickedUp": "Picked up",
     "resStatusAwaitingPickup": "Awaiting pickup",
     "resStatusPaid": "Paid",
+    "resStatusRefunded": "Refunded",
+    "resStatusPartiallyRefunded": "Partially refunded",
     "resStatusPaymentPending": "Payment pending",
     "resStatusPalletComplete": "Pallet complete",
     "resStatusAwaitingProducer": "Awaiting producer approval",

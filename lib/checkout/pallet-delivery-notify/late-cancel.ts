@@ -17,6 +17,7 @@ import {
   updatePickupProducerForPallet,
 } from "@/lib/pallet-auto-management";
 import { reversePendingRedemption } from "@/lib/membership/pact-points-engine";
+import { isPaymentStatusPaid } from "@/lib/reservations/payment-status";
 
 export type LateDeliveryCancelResult =
   | {
@@ -83,7 +84,7 @@ export async function getLateDeliveryCancelEligibility(opts: {
     };
   }
 
-  if (String(row.payment_status) !== "paid") {
+  if (!isPaymentStatusPaid(row.payment_status as string | null)) {
     return {
       eligible: false,
       reason: "not_paid",
@@ -188,8 +189,9 @@ export async function applyLateDeliveryCancelForRefund(opts: {
       status: "cancelled",
       cancelled_at: nowIso,
       cancellation_reason: "late_delivery_cancel_full_refund",
-      // Keep payment_status=paid; refund tracked via late_delivery_refund_id
-      // (DB check historically: pending|paid|failed|expired — see migration 049).
+      // Full Stripe refund (or already-refunded marker) → payment_status=refunded
+      // (allowed after migration 322; refund id still on late_delivery_refund_id).
+      payment_status: "refunded",
       late_delivery_cancel_at: nowIso,
       late_delivery_refund_id: refundId,
       late_delivery_refund_promised_by: promisedBy,
