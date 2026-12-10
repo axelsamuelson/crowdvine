@@ -126,20 +126,40 @@ export function PdpBuyRows({
   const selectedSource = useEffectiveCartSource();
   const breakdown = useProductPrice(product, selectedSource);
 
+  /** Stable section ids for analytics — map to Låda om 6 / Leverans / Blanda viner. */
+  const sectionForRow = (id: RowId): string => {
+    if (id === "box") return "price_breakdown";
+    if (id === "delivery") return "delivery";
+    return "mix";
+  };
+
   const toggle = (id: RowId) => {
     const next = open === id ? null : id;
     setOpen(next);
+    if (!next) return;
+
+    const section = sectionForRow(next);
+    emitOnce(`pdp_section_opened:${section}:${product.id}`, () => {
+      void AnalyticsTracker.trackEvent({
+        eventType: "pdp_section_opened",
+        eventCategory: "engagement",
+        metadata: {
+          section,
+          // Row names (SV labels; EN: Box of 6 / Delivery / Mix wines)
+          row:
+            next === "box"
+              ? "Låda om 6"
+              : next === "delivery"
+                ? "Leverans"
+                : "Blanda viner",
+        },
+      });
+    });
+
     if (next === "box") {
       trackPdpPriceClick({
         element: "price_info_icon",
         productId: product.id,
-      });
-      emitOnce(`pdp_section_opened:price_breakdown:${product.id}`, () => {
-        void AnalyticsTracker.trackEvent({
-          eventType: "pdp_section_opened",
-          eventCategory: "engagement",
-          metadata: { section: "price_breakdown" },
-        });
       });
     }
     if (next === "delivery") {

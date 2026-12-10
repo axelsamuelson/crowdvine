@@ -67,6 +67,12 @@ describe("D5c PDP layout wiring", () => {
     // Row 2 label is always Leverans/Delivery — no "från 99".
     expect(rows).not.toMatch(/från 99/);
     expect(rows).not.toMatch(/from SEK 99/);
+    // pdp_section_opened for all three rows
+    expect(rows).toMatch(/pdp_section_opened/);
+    expect(rows).toMatch(/price_breakdown/);
+    expect(rows).toMatch(/"Låda om 6"/);
+    expect(rows).toMatch(/"Leverans"/);
+    expect(rows).toMatch(/"Blanda viner"/);
   });
 
   it("price condition sits under price in independent right column (§3.2)", () => {
@@ -85,5 +91,8 @@ describe("D5c PDP layout wiring", () => {
     expect(col).toMatch(/dagars&nbsp;ångerrätt/);
     // Condition must not be a grid cell on the producer row
     expect(col).not.toMatch(/col-start-2[\s\S]*pdp-price-condition/);
+    // D5c buy column still emits former prisrad view event
+    expect(col).toMatch(/pdp_price_line_viewed/);
+    expect(col).toMatch(/VisibleOnceTracker/);
   });
 });

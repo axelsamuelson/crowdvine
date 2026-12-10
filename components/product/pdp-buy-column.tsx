@@ -1,7 +1,8 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
 import Link from "next/link";
+import { VisibleOnceTracker } from "@/components/analytics/visible-once-tracker";
 import { PeekTabAnchor } from "@/components/pdp/peek-tab-anchor";
 import { PdpBuyRows } from "@/components/product/pdp-buy-rows";
 import {
@@ -9,6 +10,8 @@ import {
   TERMS_SECTION_WITHDRAWAL_ID,
   termsSectionHref,
 } from "@/lib/commerce/terms-section-href";
+import { AnalyticsTracker } from "@/lib/analytics/event-tracker";
+import { emitOnce } from "@/lib/analytics/emit-once";
 import {
   trackPdpDeliveryInfoClick,
   trackPdpPriceClick,
@@ -89,11 +92,29 @@ export function PdpBuyColumn({
   const boxAmount =
     boxSek != null ? formatSixBottleBoxAmount(boxSek, locale) : null;
 
+  const onPriceLineVisible = useCallback(() => {
+    if (isB2B) return;
+    emitOnce(`pdp_price_line_viewed:${product.id}:${locale}`, () => {
+      void AnalyticsTracker.trackEvent({
+        eventType: "pdp_price_line_viewed",
+        eventCategory: "engagement",
+        metadata: { locale },
+      });
+    });
+  }, [isB2B, locale, product.id]);
+
   return (
-    <div
-      className={cn("relative overflow-visible", topLeftBadges && "mt-5", className)}
-      data-testid="pdp-buy-column"
+    <VisibleOnceTracker
+      onceKey={`pdp_price_line_viewed:${product.id}:${locale}`}
+      onVisible={onPriceLineVisible}
+      threshold={0.5}
+      className={cn(
+        "relative overflow-visible",
+        topLeftBadges && "mt-5",
+        className,
+      )}
     >
+      <div data-testid="pdp-buy-column">
       {topLeftBadges ? (
         <PeekTabAnchor className="left-3 md:left-4">{topLeftBadges}</PeekTabAnchor>
       ) : null}
@@ -227,6 +248,7 @@ export function PdpBuyColumn({
           </p>
         ) : null}
       </div>
-    </div>
+      </div>
+    </VisibleOnceTracker>
   );
 }
