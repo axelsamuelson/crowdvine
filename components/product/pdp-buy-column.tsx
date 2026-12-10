@@ -99,13 +99,31 @@ export function PdpBuyColumn({
       ) : null}
 
       <div className="relative z-10 rounded-md bg-popover px-3 py-3 md:px-4 md:py-4">
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1">
-          <h1 className="min-w-0 text-balance text-[18px] font-medium leading-6 text-foreground md:text-[22px] md:leading-7">
-            {product.title}
-          </h1>
+        {/* §3.2: two independent columns — left title+producer, right price+condition under price. */}
+        <div className="flex items-start gap-x-3">
+          <div className="min-w-0 flex-1">
+            <h1 className="text-balance text-[18px] font-medium leading-6 text-foreground md:text-[22px] md:leading-7">
+              {product.title}
+            </h1>
+            {showProducerByline ? (
+              <div className="mt-1">
+                <Link
+                  href={producerPublicPath(producerSlug!, locale)}
+                  className="text-sm text-foreground/70 underline underline-offset-2 hover:text-foreground"
+                >
+                  {shownProducerName}
+                </Link>
+                {showLegalName ? (
+                  <p className="mt-0.5 text-xs text-foreground/70">
+                    {legalProducerName}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
 
           <div
-            className="justify-self-end text-right"
+            className="shrink-0 text-right"
             onClick={() =>
               trackPdpPriceClick({
                 element: "price",
@@ -113,7 +131,10 @@ export function PdpBuyColumn({
               })
             }
           >
-            <div className="flex flex-wrap items-baseline justify-end gap-x-0 whitespace-nowrap text-[18px] font-medium leading-6 text-foreground md:text-[22px] md:leading-7">
+            <div
+              className="flex flex-wrap items-baseline justify-end gap-x-0 whitespace-nowrap text-[18px] font-medium leading-6 text-foreground md:text-[22px] md:leading-7"
+              data-testid="pdp-bottle-price-row"
+            >
               {bottleAmount && !isB2B ? (
                 <span className="tabular-nums" data-testid="pdp-bottle-price">
                   {bottleAmount}
@@ -126,35 +147,15 @@ export function PdpBuyColumn({
                 {t("product.pdp.pricePerBottleUnit")}
               </span>
             </div>
-          </div>
-
-          {showProducerByline ? (
-            <div className="col-start-1">
-              <Link
-                href={producerPublicPath(producerSlug!, locale)}
-                className="text-sm text-foreground/70 underline underline-offset-2 hover:text-foreground"
+            {!isB2B ? (
+              <p
+                className="mt-1 text-right text-xs font-normal leading-4 text-foreground/70"
+                data-testid="pdp-price-condition"
               >
-                {shownProducerName}
-              </Link>
-              {showLegalName ? (
-                <p className="mt-0.5 text-xs text-foreground/70">
-                  {legalProducerName}
-                </p>
-              ) : null}
-            </div>
-          ) : (
-            <div className="col-start-1" />
-          )}
-
-          {/* §3.2: condition in the right column beside the producer link — does not grow the title row. */}
-          {!isB2B ? (
-            <p
-              className="col-start-2 justify-self-end text-right text-xs font-normal leading-4 text-foreground/70"
-              data-testid="pdp-price-condition"
-            >
-              {t("product.pdp.priceConditionSharedPallet")}
-            </p>
-          ) : null}
+                {t("product.pdp.priceConditionSharedPallet")}
+              </p>
+            ) : null}
+          </div>
         </div>
 
         {/* 32px from producer row to case selector (D5 spacing). */}
@@ -174,7 +175,7 @@ export function PdpBuyColumn({
 
         {!isB2B ? (
           <p
-            className="mt-3 text-xs font-normal leading-4 text-foreground/70"
+            className="mt-3 text-xs font-normal leading-4 text-foreground/70 text-balance"
             data-testid="pdp-seller-line"
           >
             <Link

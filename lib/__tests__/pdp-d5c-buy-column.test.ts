@@ -27,10 +27,10 @@ describe("D5c buy column copy", () => {
 
   it("keeps UPS age check wording unchanged vs prior Camille copy", () => {
     expect(translate("sv", "product.pdp.deliveryDirectP6")).toBe(
-      "UPS kontrollerar vid överlämningen att du har fyllt 20 år.",
+      "UPS kontrollerar vid överlämningen att du har fyllt 20\u00a0år.",
     );
     expect(translate("en", "product.pdp.deliveryDirectP6")).toBe(
-      "UPS checks at handover that you are 20 or older.",
+      "UPS checks at handover that you are 20\u00a0or older.",
     );
     expect(translate("sv", "product.pdp.priceBreakdownDirectBody")).toContain(
       translate("sv", "product.pdp.deliveryDirectP6"),
@@ -69,16 +69,20 @@ describe("D5c PDP layout wiring", () => {
     expect(rows).not.toMatch(/from SEK 99/);
   });
 
-  it("price condition sits beside producer (§3.2 two-column grid)", () => {
+  it("price condition sits under price in independent right column (§3.2)", () => {
     const col = readFileSync(
       resolve(process.cwd(), "components/product/pdp-buy-column.tsx"),
       "utf8",
     );
+    expect(col).toMatch(/data-testid="pdp-bottle-price-row"/);
     expect(col).toMatch(/data-testid="pdp-price-condition"/);
-    expect(col).toMatch(/col-start-2 justify-self-end text-right text-xs/);
+    expect(col).toMatch(/mt-1 text-right text-xs/);
     expect(col).toMatch(/priceConditionSharedPallet/);
     expect(col).toMatch(/data-testid="pdp-ingress"/);
+    expect(col).toMatch(/text-balance/);
     expect(col).toMatch(/of&nbsp;withdrawal/);
     expect(col).toMatch(/dagars&nbsp;ångerrätt/);
+    // Condition must not be a grid cell on the producer row
+    expect(col).not.toMatch(/col-start-2[\s\S]*pdp-price-condition/);
   });
 });

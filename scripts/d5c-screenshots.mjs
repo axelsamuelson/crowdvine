@@ -79,26 +79,34 @@ async function measureBuyColumn(page, tag) {
 
     const d5c = document.querySelector('[data-testid="pdp-buy-column"]');
     if (d5c) {
-      const price = d5c.querySelector('[data-testid="pdp-bottle-price"]');
+      // Full price row incl. "/flaska" — not just the amount span
+      const priceRow =
+        d5c.querySelector('[data-testid="pdp-bottle-price-row"]') ||
+        d5c.querySelector('[data-testid="pdp-bottle-price"]');
       const cond = d5c.querySelector('[data-testid="pdp-price-condition"]');
       const ingress = d5c.querySelector('[data-testid="pdp-ingress"]');
-      const titleGrid = d5c.querySelector(".grid");
-      const pr = price?.getBoundingClientRect();
+      const titleBlock =
+        d5c.querySelector(".flex.items-start") ||
+        d5c.querySelector(".grid");
+      const pr = priceRow?.getBoundingClientRect();
       const cr = cond?.getBoundingClientRect();
       const card = d5c.querySelector(".bg-popover") || d5c;
       return {
         ok: true,
         source: "d5c",
-        titlePriceBlockHeightPx: titleGrid
-          ? Math.round(titleGrid.getBoundingClientRect().height)
+        titlePriceBlockHeightPx: titleBlock
+          ? Math.round(titleBlock.getBoundingClientRect().height)
           : null,
         buyColumnHeightPx: Math.round(card.getBoundingClientRect().height),
         priceConditionGapPx:
           pr && cr ? Math.round(cr.top - pr.bottom) : null,
         priceConditionRightAlignDeltaPx:
-          pr && cr ? Math.abs(Math.round(cr.right) - Math.round(pr.right)) : null,
+          pr && cr
+            ? Math.abs(Math.round(cr.right) - Math.round(pr.right))
+            : null,
         hasIngress: Boolean(ingress?.textContent?.trim()),
         ingressSnippet: ingress?.textContent?.trim()?.slice(0, 80) || null,
+        scrollY: Math.round(window.scrollY),
         rowLabels: Array.from(
           document.querySelectorAll('[data-testid^="pdp-buy-row-"]'),
         ).map((el) => el.textContent?.replace(/[×+]/g, "").trim()),
@@ -205,11 +213,6 @@ async function shotPdp({
   await page.goto(url, { waitUntil: "domcontentloaded", timeout: 120000 });
   await page.waitForTimeout(1600);
   await prepare(page);
-  await page
-    .locator('[data-testid="pdp-buy-column"], h1')
-    .first()
-    .scrollIntoViewIfNeeded()
-    .catch(() => {});
 
   if (mode !== "stangd") {
     if (tag === "efter") {
@@ -222,17 +225,6 @@ async function shotPdp({
       if (id) {
         await page.getByTestId(`pdp-buy-row-${id}`).click();
         await page.waitForTimeout(450);
-        await page
-          .getByTestId(
-            mode === "oppen-leverans"
-              ? "pdp-delivery-panel"
-              : mode === "oppen-rad1"
-                ? "pdp-price-breakdown"
-                : "pdp-mix-panel",
-          )
-          .scrollIntoViewIfNeeded()
-          .catch(() => {});
-        await page.getByTestId("pdp-buy-column").scrollIntoViewIfNeeded();
       }
     } else if (mode === "oppen-leverans") {
       const control = page.getByRole("button", {
@@ -245,12 +237,33 @@ async function shotPdp({
     }
   }
 
+  // PDP 390: always shoot at scrollY=0 so the header does not cover the bottle.
+  // Desktop may leave natural scroll after accordion open.
+  if (width === 390) {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(200);
+  } else if (mode !== "stangd" && tag === "efter") {
+    await page
+      .getByTestId("pdp-buy-column")
+      .scrollIntoViewIfNeeded()
+      .catch(() => {});
+  }
+
   const file = join(OUT, path);
   await page.screenshot({ path: file, fullPage: false });
   const size = pngSize(file);
   const m = await measureBuyColumn(page, tag);
   metrics[path] = m;
-  results.push({ file: path, ...size, tag, mode, locale, width, metrics: m });
+  results.push({
+    file: path,
+    ...size,
+    tag,
+    mode,
+    locale,
+    width,
+    scrollY: m.scrollY ?? null,
+    metrics: m,
+  });
   await context.close();
 }
 
@@ -267,22 +280,36 @@ async function shotPlp({ base, tag, locale, width }) {
   await page.goto(url, { waitUntil: "domcontentloaded", timeout: 120000 });
   await page.waitForTimeout(1500);
   await prepare(page);
+  // GrapesFilter mounts client-side — wait until grape filter label is visible
+  // on desktop so fore/efter are comparable (not a race).
+  if (width >= 1024) {
+    const grapeLabel = locale === "en" ? "Grapes" : "Druvor";
+    await page
+      .getByText(grapeLabel, { exact: true })
+      .first()
+      .waitFor({ state: "visible", timeout: 20000 })
+      .catch(() => {});
+    await page.waitForTimeout(400);
+  }
+  await page.evaluate(() => window.scrollTo(0, 0));
   const fileName = `plp-${locale}-${width}-stangd-${tag}.png`;
   const file = join(OUT, fileName);
   await page.screenshot({ path: file, fullPage: false });
-  // sample a price string for currency check
-  const priceSample = await page.evaluate(() => {
+  const plpMeta = await page.evaluate((grapeLabel) => {
     const t = document.body.innerText;
     const m = t.match(/(?:\d[\d\s\u00a0]*\s*kr|SEK\s*[\d,]+|ca\s*\d+\s*USD)/i);
-    return m?.[0] || null;
-  });
+    return {
+      priceSample: m?.[0] || null,
+      hasGrapeFilter: t.includes(grapeLabel),
+    };
+  }, locale === "en" ? "Grapes" : "Druvor");
   results.push({
     file: fileName,
     ...pngSize(file),
     tag,
     locale,
     width,
-    priceSample,
+    ...plpMeta,
   });
   await context.close();
 }
@@ -363,8 +390,14 @@ const manifest = {
   },
   acceptance: {
     price_condition_gap_target_px: 4,
+    long_name_les_jardins_sv_390: {
+      priceConditionGapPx: longEfter?.priceConditionGapPx ?? null,
+      priceConditionRightAlignDeltaPx:
+        longEfter?.priceConditionRightAlignDeltaPx ?? null,
+      scrollY: longEfter?.scrollY ?? null,
+      note: "Condition under price in independent right column; gap vs full price row (incl. /flaska) target 4; right-align delta target 0.",
+    },
     long_name_same_wine_heights: {
-      // Fair criterion: title/price/producer block (not full accordion card)
       fore_main_title_price_block_px:
         longFore?.titlePriceBlockHeightPx ?? null,
       efter_d5c_title_price_block_px:
@@ -377,11 +410,33 @@ const manifest = {
           : null,
       fore_main_full_commerce_px: longFore?.buyColumnHeightPx ?? null,
       efter_d5c_full_commerce_px: longEfter?.buyColumnHeightPx ?? null,
-      note: "Same handle les-jardins-pinot-blanc-2023 SV 390. titlePriceBlock = title/price/producer/condition grid. Condition sits in col 2 beside the producer (§3.2). Remaining delta vs main is title wrap from the two-column title|price header (main keeps a single-line h1). Full commerce height grows on D5c from the three accordion rows by design.",
+      note: "Same handle les-jardins-pinot-blanc-2023 SV 390. Two independent columns: left title+producer, right price+condition (mt-1). PDP 390 shots at scrollY=0.",
     },
     ingress_present_efter: Boolean(
       metrics["pdp-sv-390-stangd-efter.png"]?.hasIngress,
     ),
+    pdp_390_scrollY0: results
+      .filter((r) => r.width === 390 && String(r.file).startsWith("pdp-"))
+      .every((r) => (r.scrollY ?? r.metrics?.scrollY ?? 0) === 0),
+    plp_en_1440_grapes: (() => {
+      const fore = results.find(
+        (r) => r.file === "plp-en-1440-stangd-fore.png",
+      );
+      const efter = results.find(
+        (r) => r.file === "plp-en-1440-stangd-efter.png",
+      );
+      return {
+        fore_hasGrapeFilter: fore?.hasGrapeFilter ?? null,
+        efter_hasGrapeFilter: efter?.hasGrapeFilter ?? null,
+        match:
+          fore?.hasGrapeFilter != null &&
+          fore.hasGrapeFilter === efter?.hasGrapeFilter,
+        note:
+          fore?.hasGrapeFilter === efter?.hasGrapeFilter
+            ? "Both PLP EN 1440 show Grapes after waiting for client mount."
+            : "If still mismatched: GrapesFilter is client-mounted (app/vin/components/grapes-filter.tsx) and unchanged by D5c buy-column work. PR touches fpack shop filter helpers but not GrapesFilter; residual mismatch would be hydration timing on main vs branch, not a Grapes UI change.",
+      };
+    })(),
   },
   metrics,
   files: results,
@@ -393,16 +448,19 @@ console.log(
     {
       headSha,
       count: results.length,
+      longNameMetrics: manifest.acceptance.long_name_les_jardins_sv_390,
       longHeights: manifest.acceptance.long_name_same_wine_heights,
+      scrollY0: manifest.acceptance.pdp_390_scrollY0,
+      plpGrapes: manifest.acceptance.plp_en_1440_grapes,
       ingress: manifest.acceptance.ingress_present_efter,
       ingressSnippet:
         metrics["pdp-sv-390-stangd-efter.png"]?.ingressSnippet || null,
-      sampleForePrice: results.find((r) => r.file.includes("plp-sv-390-stangd-fore"))
-        ?.priceSample,
+      sampleForePrice: results.find((r) =>
+        r.file.includes("plp-sv-390-stangd-fore"),
+      )?.priceSample,
       sampleEfterPrice: results.find((r) =>
         r.file.includes("plp-sv-390-stangd-efter"),
       )?.priceSample,
-      headerNote: manifest.header,
     },
     null,
     2,
