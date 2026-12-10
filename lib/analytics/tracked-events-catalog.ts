@@ -299,7 +299,7 @@ export const TRACKED_USER_EVENTS_CATALOG: TrackedEventCatalogEntry[] = [
     eventType: "pdp_section_opened",
     category: "engagement",
     description:
-      "PDP collapsible section opened. Metadata: section (e.g. price_breakdown). No PII.",
+      "PDP collapsible section opened (once per section+product per page). Metadata: section (price_breakdown|delivery|mix), row (Låda om 6|Leverans|Blanda viner). No PII.",
     sources: ["client"],
   },
   {
