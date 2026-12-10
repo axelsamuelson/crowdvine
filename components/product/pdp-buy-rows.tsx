@@ -126,9 +126,14 @@ export function PdpBuyRows({
   const selectedSource = useEffectiveCartSource();
   const breakdown = useProductPrice(product, selectedSource);
 
-  /** Stable section ids for analytics — map to Låda om 6 / Leverans / Blanda viner. */
+  /** Stable analytics ids — UI labels stay localized (Låda om 6 / Leverans / Blanda viner). */
   const sectionForRow = (id: RowId): string => {
     if (id === "box") return "price_breakdown";
+    if (id === "delivery") return "delivery";
+    return "mix";
+  };
+  const rowIdForRow = (id: RowId): "box_of_6" | "delivery" | "mix" => {
+    if (id === "box") return "box_of_6";
     if (id === "delivery") return "delivery";
     return "mix";
   };
@@ -139,19 +144,15 @@ export function PdpBuyRows({
     if (!next) return;
 
     const section = sectionForRow(next);
+    const row = rowIdForRow(next);
     emitOnce(`pdp_section_opened:${section}:${product.id}`, () => {
       void AnalyticsTracker.trackEvent({
         eventType: "pdp_section_opened",
         eventCategory: "engagement",
         metadata: {
           section,
-          // Row names (SV labels; EN: Box of 6 / Delivery / Mix wines)
-          row:
-            next === "box"
-              ? "Låda om 6"
-              : next === "delivery"
-                ? "Leverans"
-                : "Blanda viner",
+          row,
+          productId: product.id,
         },
       });
     });

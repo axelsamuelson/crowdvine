@@ -16,7 +16,7 @@ const firedKeys = new Set<string>();
 
 /**
  * Fires `onVisible` once the child enters the viewport (IntersectionObserver).
- * Dedupes by `onceKey` for the lifetime of the page (module Set + ref).
+ * Dedupes by `onceKey` for the lifetime of the tab (module Set + ref).
  */
 export function VisibleOnceTracker({
   onceKey,
@@ -35,7 +35,9 @@ export function VisibleOnceTracker({
 
     const obs = new IntersectionObserver(
       (entries) => {
-        const hit = entries.some((e) => e.isIntersecting);
+        const hit = entries.some(
+          (e) => e.isIntersecting && e.intersectionRatio >= threshold,
+        );
         if (!hit || calledRef.current || firedKeys.has(onceKey)) return;
         calledRef.current = true;
         firedKeys.add(onceKey);

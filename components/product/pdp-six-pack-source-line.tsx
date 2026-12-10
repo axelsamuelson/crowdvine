@@ -1,9 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
 import { AnalyticsTracker } from "@/lib/analytics/event-tracker";
-import { emitOnce } from "@/lib/analytics/emit-once";
 import { trackPdpDeliveryInfoClick } from "@/lib/analytics/pdp-click-events";
 import { useB2BModeServerHint } from "@/lib/context/b2b-mode-context";
 import type { AppLocale } from "@/lib/i18n/locale";
@@ -13,6 +11,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * Alternative A (linked source) or B (static fallback) — replaces live minSixMix.
+ * `six_pack_rule_viewed` (surface pdp_info) is emitted from PdpBuyColumn on view.
  */
 export function PdpSixPackSourceLine({
   locale = "sv",
@@ -26,19 +25,6 @@ export function PdpSixPackSourceLine({
   className?: string;
 }) {
   const isDirtywine = useB2BModeServerHint();
-  const tracked = useRef(false);
-
-  useEffect(() => {
-    if (tracked.current) return;
-    tracked.current = true;
-    emitOnce("six_pack_rule_viewed:pdp_info", () => {
-      void AnalyticsTracker.trackEvent({
-        eventType: "six_pack_rule_viewed",
-        eventCategory: "engagement",
-        metadata: { surface: "pdp_info" },
-      });
-    });
-  }, []);
 
   if (isDirtywine) return null;
 
@@ -86,7 +72,9 @@ export function PdpSixPackSourceLine({
               surface: "pdp_info",
               source_type: source.sourceType,
               locale,
+              ...(productId ? { productId } : {}),
             },
+            keepalive: true,
           });
           if (productId) {
             trackPdpDeliveryInfoClick({ element: "min_six", productId });

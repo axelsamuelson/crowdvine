@@ -2,8 +2,10 @@
 
 import { useCallback, type ReactNode } from "react";
 import Link from "next/link";
+import { PriceViewTracker } from "@/components/analytics/price-view-tracker";
 import { VisibleOnceTracker } from "@/components/analytics/visible-once-tracker";
 import { PeekTabAnchor } from "@/components/pdp/peek-tab-anchor";
+import { usePalletZoneStatus } from "@/components/pdp/pallet-zone-status-provider";
 import { PdpBuyRows } from "@/components/product/pdp-buy-rows";
 import {
   TERMS_SECTION_SELLER_ID,
@@ -70,6 +72,7 @@ export function PdpBuyColumn({
 }) {
   const { t } = useTranslations();
   const isB2B = useB2BPriceMode();
+  const { data: palletData } = usePalletZoneStatus();
   const lead = leadText?.trim();
   const legalProducerName = producerName?.trim() ?? "";
   const shownProducerName = producerDisplayName({
@@ -91,22 +94,53 @@ export function PdpBuyColumn({
   const boxSek = sixBottleBoxPriceSekFromProduct(product);
   const boxAmount =
     boxSek != null ? formatSixBottleBoxAmount(boxSek, locale) : null;
+  const listPriceForTracker =
+    bottleSek ??
+    (Number(product.priceRange.minVariantPrice.amount) || undefined);
+  const palletBarPercent =
+    palletData?.shipProgressPercent ?? palletData?.fillPercent ?? 0;
 
-  const onPriceLineVisible = useCallback(() => {
+  const onBuyColumnVisible = useCallback(() => {
     if (isB2B) return;
     emitOnce(`pdp_price_line_viewed:${product.id}:${locale}`, () => {
       void AnalyticsTracker.trackEvent({
         eventType: "pdp_price_line_viewed",
         eventCategory: "engagement",
-        metadata: { locale },
+        metadata: { locale, productId: product.id },
       });
     });
-  }, [isB2B, locale, product.id]);
+    // Former PalletStatusBar visibility event (UI removed; same payload).
+    emitOnce(
+      `pallet_status_viewed:product:${product.id}:${palletData?.userZoneName ?? "anon"}:${Math.round(palletBarPercent)}`,
+      () => {
+        void AnalyticsTracker.trackPalletStatusViewed({
+          source: "product",
+          fill_percent: palletData ? palletBarPercent : undefined,
+          bottles_remaining: palletData?.bottlesRemainingToShip,
+          is_ready_to_ship: palletData?.isReadyToShip === true,
+        });
+      },
+    );
+    // Six-pack rule copy lives under mix accordion; fire when buy column is shown.
+    emitOnce("six_pack_rule_viewed:pdp_info", () => {
+      void AnalyticsTracker.trackEvent({
+        eventType: "six_pack_rule_viewed",
+        eventCategory: "engagement",
+        metadata: { surface: "pdp_info", productId: product.id },
+      });
+    });
+  }, [
+    isB2B,
+    locale,
+    palletBarPercent,
+    palletData,
+    product.id,
+  ]);
 
   return (
     <VisibleOnceTracker
-      onceKey={`pdp_price_line_viewed:${product.id}:${locale}`}
-      onVisible={onPriceLineVisible}
+      onceKey={`pdp_buy_column_viewed:${product.id}:${locale}`}
+      onVisible={onBuyColumnVisible}
       threshold={0.5}
       className={cn(
         "relative overflow-visible",
@@ -152,22 +186,39 @@ export function PdpBuyColumn({
               })
             }
           >
-            <div
-              className="flex flex-wrap items-baseline justify-end gap-x-0 whitespace-nowrap text-[18px] font-medium leading-6 text-foreground md:text-[22px] md:leading-7"
-              data-testid="pdp-bottle-price-row"
-            >
-              {bottleAmount && !isB2B ? (
-                <span className="tabular-nums" data-testid="pdp-bottle-price">
-                  {bottleAmount}
+            {bottleAmount && !isB2B ? (
+              <PriceViewTracker
+                productId={product.id}
+                productName={product.title}
+                source="product"
+                listPrice={listPriceForTracker}
+                currency={product.priceRange.minVariantPrice.currencyCode}
+              >
+                <div
+                  className="flex flex-wrap items-baseline justify-end gap-x-0 whitespace-nowrap text-[18px] font-medium leading-6 text-foreground md:text-[22px] md:leading-7"
+                  data-testid="pdp-bottle-price-row"
+                >
+                  <span className="tabular-nums" data-testid="pdp-bottle-price">
+                    {bottleAmount}
+                  </span>
+                  {compareAtPrice}
+                  <span className="text-sm font-normal leading-5 text-foreground/70">
+                    {t("product.pdp.pricePerBottleUnit")}
+                  </span>
+                </div>
+              </PriceViewTracker>
+            ) : (
+              <div
+                className="flex flex-wrap items-baseline justify-end gap-x-0 whitespace-nowrap text-[18px] font-medium leading-6 text-foreground md:text-[22px] md:leading-7"
+                data-testid="pdp-bottle-price-row"
+              >
+                {price}
+                {compareAtPrice}
+                <span className="text-sm font-normal leading-5 text-foreground/70">
+                  {t("product.pdp.pricePerBottleUnit")}
                 </span>
-              ) : (
-                price
-              )}
-              {compareAtPrice}
-              <span className="text-sm font-normal leading-5 text-foreground/70">
-                {t("product.pdp.pricePerBottleUnit")}
-              </span>
-            </div>
+              </div>
+            )}
             {!isB2B ? (
               <p
                 className="mt-1 text-right text-xs font-normal leading-4 text-foreground/70"

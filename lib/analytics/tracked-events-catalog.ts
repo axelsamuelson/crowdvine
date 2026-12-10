@@ -278,28 +278,28 @@ export const TRACKED_USER_EVENTS_CATALOG: TrackedEventCatalogEntry[] = [
     eventType: "six_pack_rule_viewed",
     category: "engagement",
     description:
-      "Six-bottle minimum rule copy was shown. Metadata: surface one of pdp_info | first_add | cart. No PII.",
+      "Six-bottle minimum rule copy was shown (dedupe once per tab session per surface). Metadata: surface one of pdp_info | first_add | cart; pdp_info also sends productId. No PII.",
     sources: ["client"],
   },
   {
     eventType: "six_pack_source_clicked",
     category: "engagement",
     description:
-      "PDP six-pack source name link clicked (alternative A). Metadata: surface=pdp_info, source_type (producer|wholesaler), locale. Never company/wholesaler names or labels. No PII.",
+      "PDP six-pack source name link clicked (alternative A). Metadata: surface=pdp_info, source_type (producer|wholesaler), locale, productId. keepalive on navigate. Never company/wholesaler names or labels. No PII.",
     sources: ["client"],
   },
   {
     eventType: "pdp_price_line_viewed",
     category: "engagement",
     description:
-      "PDP visible price line entered viewport (once per page view). Metadata: locale. No PII.",
+      "PDP buy-column price area entered viewport (once per product+locale per tab session). Metadata: locale, productId. No PII.",
     sources: ["client"],
   },
   {
     eventType: "pdp_section_opened",
     category: "engagement",
     description:
-      "PDP collapsible section opened (once per section+product per page). Metadata: section (price_breakdown|delivery|mix), row (Låda om 6|Leverans|Blanda viner). No PII.",
+      "PDP collapsible section opened (once per section+product per tab session). Metadata: section (price_breakdown|delivery|mix), row (box_of_6|delivery|mix), productId. No PII.",
     sources: ["client"],
   },
   {
