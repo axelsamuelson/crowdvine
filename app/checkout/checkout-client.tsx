@@ -7142,6 +7142,7 @@ function CheckoutContent({
                       <>
                         {authChecked && !authReady && !platformOpen ? (
                           <CheckoutEmailAuth
+                            wallReason="login_required"
                             emailHint={t("checkout.otpEmailHint")}
                             checkInbox={t("checkout.otpCheckInbox")}
                             emailLabel={t("checkout.otpEmailLabel")}
@@ -7161,6 +7162,7 @@ function CheckoutContent({
                         {authChecked && !authReady && platformOpen ? (
                           guestRequiresLogin ? (
                             <CheckoutEmailAuth
+                              wallReason="existing_account"
                               initialEmail={
                                 (deliveryDraft?.email ?? "").trim().toLowerCase()
                               }

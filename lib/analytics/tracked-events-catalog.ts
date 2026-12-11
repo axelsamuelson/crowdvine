@@ -55,14 +55,14 @@ export const TRACKED_USER_EVENTS_CATALOG: TrackedEventCatalogEntry[] = [
     eventType: "auth_email_step_shown",
     category: "auth",
     description:
-      "E-post/inloggnings-UI visades (checkout “Skicka inloggningslänk” eller /signup). Legacy: signup_started.",
+      "E-post/OTP-vägg visades i checkout (eller /signup). Metadata: source (checkout|direct), wall_reason (existing_account|login_required). Once per analytics session (sessionStorage); Strict Mode safe. Not for silent guest ensure-session. Legacy: signup_started.",
     sources: ["client"],
   },
   {
     eventType: "auth_email_step_completed",
     category: "auth",
     description:
-      "Magic-link/OTP lyckades — användaren har en autentiserad session. Legacy: signup_completed.",
+      "Magic-link/OTP lyckades efter email-steget. Metadata: source (checkout|checkout_otp|checkout_magic_link|magic_link|…); B2B inquiry OTP uses b2b_inquiry_otp (no checkout pairing cookies). wall_reason matching shown when known. Server insert uses validated client analytics_session_id (session_<ms>_<alnum>) when provided. Legacy: signup_completed. Silent guest → auth_silent_guest_account_created.",
     sources: ["server", "client"],
   },
   {
@@ -78,6 +78,13 @@ export const TRACKED_USER_EVENTS_CATALOG: TrackedEventCatalogEntry[] = [
     description:
       "Användaren skickade magic link/OTP till en e-postadress i checkout (metadata.email).",
     sources: ["client"],
+  },
+  {
+    eventType: "auth_silent_guest_account_created",
+    category: "auth",
+    description:
+      "Open-platform ensure-session created/auto-signed a new guest account without showing the OTP wall. Metadata: source=checkout_silent_guest. Not an email-step completion — do not pair with auth_email_step_shown.",
+    sources: ["server"],
   },
   // invitation
   {
