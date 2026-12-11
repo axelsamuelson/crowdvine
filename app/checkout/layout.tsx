@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 
-import { privatePageMetadata } from "@/lib/seo/private-page-metadata";
 import { CheckoutOverlayGuard } from "./checkout-overlay-guard";
+import { withDirtywineDocumentMetadata } from "@/lib/seo/dirtywine-document-metadata";
+import { privatePageMetadata } from "@/lib/seo/private-page-metadata";
 
-export const metadata: Metadata = privatePageMetadata;
+export function generateMetadata(): Promise<Metadata> {
+  return withDirtywineDocumentMetadata(privatePageMetadata);
+}
 
 export default function CheckoutLayout({
   children,

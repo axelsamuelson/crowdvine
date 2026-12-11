@@ -50,14 +50,12 @@ export function SidebarLinks({
   const isDirtyWine = useB2BModeServerHint();
   const links = (
     isDirtyWine
-      ? CONTACT_LINKS.map((link) =>
-          link.href.startsWith("mailto:")
-            ? {
-                label: DIRTYWINE_CONTACT_EMAIL,
-                href: `mailto:${DIRTYWINE_CONTACT_EMAIL}`,
-              }
-            : link,
-        )
+      ? [
+          {
+            label: DIRTYWINE_CONTACT_EMAIL,
+            href: `mailto:${DIRTYWINE_CONTACT_EMAIL}`,
+          },
+        ]
       : CONTACT_LINKS
   ).filter((link) => !(omitMailto && link.href.startsWith("mailto:")));
 

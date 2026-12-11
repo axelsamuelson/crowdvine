@@ -2,16 +2,12 @@
 
 import {
   useEffect,
-  useId,
   useRef,
   useState,
   type ReactNode,
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
 import Link from "next/link";
-import { ShopLinks } from "@/components/layout/shop-links";
-import { SidebarLinks } from "@/components/layout/sidebar/product-sidebar-links";
 import { useMobileMenu } from "@/components/layout/header/mobile-menu-context";
 import { useUserRole } from "@/lib/hooks/use-user-role";
 import { usePortalAccess } from "@/lib/hooks/use-portal-access";
@@ -20,8 +16,6 @@ import { PortalToggle } from "./portal-toggle";
 import { useTranslations } from "@/lib/hooks/use-translations";
 import { useLocalizedPaths } from "@/lib/hooks/use-localized-paths";
 import type { MegaMenuColumn } from "@/lib/nav/shop-mega-menu";
-import type { ShopNavLink } from "@/lib/nav/shop-submenu";
-import { ShopMegaColumns } from "./shop-mega-panel";
 import { MobileShoppingContextRow } from "@/components/market/header-shopping-context";
 import {
   BOX_PATH,
@@ -141,25 +135,18 @@ function SubpageShell({
 
 export function MobileMenu({
   popularCollections,
-  shopLinks,
   shopColumns,
   menuDirectory = null,
-  isDirtywineSite,
 }: {
   popularCollections: { handle: string; title: string }[];
-  shopLinks: readonly ShopNavLink[];
   shopColumns: readonly MegaMenuColumn[];
   menuDirectory?: MenuBDirectory | null;
-  isDirtywineSite: boolean;
 }) {
   const { t } = useTranslations();
   const paths = useLocalizedPaths();
   const { isOpen, openMobileMenu, closeMobileMenu } = useMobileMenu();
-  const shopPanelId = useId();
   const menuButtonRef = useRef<HTMLButtonElement>(null);
-  const shopButtonRef = useRef<HTMLButtonElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [shopOpen, setShopOpen] = useState(false);
   const [pactPanel, setPactPanel] = useState<PactPanel>("root");
   const [showScrollFade, setShowScrollFade] = useState(false);
   const [ship, setShip] = useState<string | null>(null);
@@ -170,11 +157,6 @@ export function MobileMenu({
   const [visibleGrapeCount, setVisibleGrapeCount] = useState<number | null>(
     null,
   );
-
-  const dirtyNavItems = [
-    { href: paths.shop, label: t("common.shop") },
-    { href: paths.home, label: t("common.home") },
-  ];
 
   const pathname = usePathname();
   const router = useRouter();
@@ -213,14 +195,12 @@ export function MobileMenu({
 
   useEffect(() => {
     closeMobileMenu();
-    setShopOpen(false);
     setPactPanel("root");
   }, [pathname, closeMobileMenu]);
 
   useEffect(() => {
     if (!isOpen) {
       setPactPanel("root");
-      setShopOpen(false);
     }
   }, [isOpen]);
 
@@ -229,17 +209,12 @@ export function MobileMenu({
     function onKey(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
       event.preventDefault();
-      if (!isDirtywineSite && (pactPanel === "all-producers" || pactPanel === "all-grapes")) {
+      if (pactPanel === "all-producers" || pactPanel === "all-grapes") {
         setPactPanel(pactPanel === "all-producers" ? "producers" : "grape");
         return;
       }
-      if (!isDirtywineSite && pactPanel !== "root") {
+      if (pactPanel !== "root") {
         setPactPanel("root");
-        return;
-      }
-      if (shopOpen) {
-        setShopOpen(false);
-        shopButtonRef.current?.focus();
         return;
       }
       closeMobileMenu();
@@ -247,10 +222,10 @@ export function MobileMenu({
     }
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [isOpen, shopOpen, closeMobileMenu, isDirtywineSite, pactPanel]);
+  }, [isOpen, closeMobileMenu, pactPanel]);
 
   useEffect(() => {
-    if (!isOpen || isDirtywineSite) {
+    if (!isOpen) {
       setShowScrollFade(false);
       return;
     }
@@ -267,9 +242,7 @@ export function MobileMenu({
       el.removeEventListener("scroll", updateFade);
       window.removeEventListener("resize", updateFade);
     };
-  }, [isOpen, isDirtywineSite, popularCollections.length, pactPanel]);
-
-  const pactShell = !isDirtywineSite;
+  }, [isOpen, popularCollections.length, pactPanel]);
 
   function openPanel(panel: PactPanel) {
     setPactPanel(panel);
@@ -286,39 +259,24 @@ export function MobileMenu({
 
   return (
     <>
-      {pactShell ? (
-        <button
-          ref={menuButtonRef}
-          type="button"
-          onClick={() => (isOpen ? closeMobileMenu() : openMobileMenu())}
-          aria-expanded={isOpen}
-          aria-label={isOpen ? t("common.closeMenu") : t("common.openMenu")}
-          data-testid={isOpen ? "mobile-menu-close" : "mobile-menu-open"}
-          className={cn(
-            // Text only — no fill, blur, or hover plate; keyboard focus ring kept.
-            "inline-flex h-11 min-h-11 min-w-[56px] items-center justify-center rounded-sm px-1",
-            "bg-transparent text-sm font-semibold uppercase text-foreground shadow-none",
-            "hover:bg-transparent focus-visible:outline-none",
-            "focus-visible:ring-1 focus-visible:ring-foreground/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-            "md:hidden",
-          )}
-        >
-          {isOpen ? t("common.close") : t("common.menu")}
-        </button>
-      ) : (
-        <Button
-          ref={menuButtonRef}
-          onClick={() => (isOpen ? closeMobileMenu() : openMobileMenu())}
-          aria-expanded={isOpen}
-          aria-label={isOpen ? t("common.closeMenu") : t("common.openMenu")}
-          data-testid={isOpen ? "mobile-menu-close" : "mobile-menu-open"}
-          variant="secondary"
-          size="sm"
-          className="h-11 min-h-11 min-w-[56px] rounded-sm normal-case md:hidden"
-        >
-          {isOpen ? t("common.close") : t("common.menu")}
-        </Button>
-      )}
+      <button
+        ref={menuButtonRef}
+        type="button"
+        onClick={() => (isOpen ? closeMobileMenu() : openMobileMenu())}
+        aria-expanded={isOpen}
+        aria-label={isOpen ? t("common.closeMenu") : t("common.openMenu")}
+        data-testid={isOpen ? "mobile-menu-close" : "mobile-menu-open"}
+        className={cn(
+          // Text only — no fill, blur, or hover plate; keyboard focus ring kept.
+          "inline-flex h-11 min-h-11 min-w-[56px] items-center justify-center rounded-sm px-1",
+          "bg-transparent text-sm font-semibold uppercase text-foreground shadow-none",
+          "hover:bg-transparent focus-visible:outline-none",
+          "focus-visible:ring-1 focus-visible:ring-foreground/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+          "md:hidden",
+        )}
+      >
+        {isOpen ? t("common.close") : t("common.menu")}
+      </button>
 
       <div
         className={cn(
@@ -330,8 +288,7 @@ export function MobileMenu({
       />
 
       {/* SSR-visible Stil + producer anchors (CSS-hidden when drawer closed). */}
-      {pactShell ? (
-        <nav
+      <nav
           data-testid="mobile-menu-ssr-links"
           className="sr-only"
           aria-hidden="true"
@@ -351,70 +308,7 @@ export function MobileMenu({
           <a href={paths.guides}>{t("nav.guides")}</a>
           <a href={paths.about}>{t("common.about")}</a>
         </nav>
-      ) : null}
 
-      {isDirtywineSite ? (
-        <div
-          className={cn(
-            "fixed inset-x-0 bottom-0 top-[var(--top-spacing)] z-[60] flex w-full p-modal-sides transition-transform duration-300 md:w-[400px]",
-            isOpen ? "translate-x-0" : "pointer-events-none -translate-x-full",
-          )}
-          aria-hidden={!isOpen}
-          inert={!isOpen ? true : undefined}
-        >
-          <div className="relative flex w-full flex-col overflow-hidden rounded bg-muted p-3 md:p-4">
-            <div className="mb-10 flex items-center justify-between pl-2">
-              <p className="text-2xl font-semibold text-foreground">
-                {t("common.menu")}
-              </p>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                data-testid="mobile-menu-close"
-                aria-label={t("common.closeMenu")}
-                onClick={closeMobileMenu}
-              >
-                {t("common.close")}
-              </Button>
-            </div>
-            <div className="flex-1 overflow-y-auto">
-              <nav className="mb-8 flex flex-col gap-2">
-                {dirtyNavItems.map((item) => (
-                  <Button
-                    key={item.href}
-                    size="sm"
-                    variant="ghost"
-                    className="justify-start uppercase bg-background/50"
-                    asChild
-                  >
-                    <Link href={item.href} prefetch>
-                      {item.label}
-                    </Link>
-                  </Button>
-                ))}
-              </nav>
-              <div className="mb-10">
-                <ShopLinks
-                  label={t("home.popularProducers")}
-                  locale={paths.locale}
-                  limit={10}
-                  collections={popularCollections}
-                  onLinkClick={closeMobileMenu}
-                />
-              </div>
-            </div>
-            <div className="mt-auto border-t border-gray-200/50 pt-6">
-              <div className="mb-4">
-                <p className="text-sm italic leading-tight opacity-50">
-                  {t("home.tagline")}
-                </p>
-              </div>
-              <SidebarLinks className="w-full gap-2" />
-            </div>
-          </div>
-        </div>
-      ) : (
         <div
           className={cn(
             "fixed inset-x-0 bottom-0 top-[var(--top-spacing)] z-[60] flex w-full flex-col border-y border-[#0A0A0A] bg-background transition-transform duration-300",
@@ -568,32 +462,7 @@ export function MobileMenu({
             />
           </div>
         </div>
-      )}
 
-      {/* Dirty Wine legacy shop stack */}
-      {shopLinks.length > 0 && isDirtywineSite ? (
-        <div
-          id={shopPanelId}
-          className={cn(
-            "fixed inset-x-0 bottom-0 top-[var(--top-spacing)] z-[65] flex flex-col border-y border-[#0A0A0A] bg-background",
-            shopOpen ? "visible" : "invisible pointer-events-none",
-          )}
-        >
-          <button
-            ref={shopButtonRef}
-            type="button"
-            className={cn(ROW_SM, "sticky top-0 z-10 shrink-0 border-b bg-background px-4")}
-            onClick={() => setShopOpen(false)}
-          >
-            {t("common.back")}
-          </button>
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            <ShopMegaColumns columns={shopColumns} layout="stack" />
-          </div>
-        </div>
-      ) : null}
-
-      {pactShell ? (
         <>
           <SubpageShell
             id="style"
@@ -904,7 +773,6 @@ export function MobileMenu({
             </div>
           </SubpageShell>
         </>
-      ) : null}
     </>
   );
 }

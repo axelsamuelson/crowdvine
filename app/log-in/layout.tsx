@@ -1,9 +1,12 @@
+import { withDirtywineDocumentMetadata } from "@/lib/seo/dirtywine-document-metadata";
 import { privatePageMetadata } from "@/lib/seo/private-page-metadata";
 
-export const metadata = {
-  ...privatePageMetadata,
-  title: "Log in",
-};
+export function generateMetadata() {
+  return withDirtywineDocumentMetadata({
+    ...privatePageMetadata,
+    title: "Log in",
+  });
+}
 
 export default function LogInLayout({
   children,

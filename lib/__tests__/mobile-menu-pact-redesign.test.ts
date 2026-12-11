@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 /**
  * PACT mobile menu (v4): large L1 rows, MER section, drawer subpages.
- * Dirty Wine pills unchanged.
+ * Dirty Wine has its own header and is not branched inside this menu.
  */
 describe("PACT mobile menu redesign", () => {
   const menuSrc = readFileSync(
@@ -22,17 +22,17 @@ describe("PACT mobile menu redesign", () => {
     readFileSync(resolve(process.cwd(), "messages/sv.json"), "utf8"),
   );
 
-  it("keeps Dirty Wine on the pill Button grid", () => {
-    expect(menuSrc).toMatch(
-      /isDirtywineSite \? \([\s\S]*?uppercase bg-background\/50/,
-    );
+  it("does not branch Dirty Wine inside the PACT menu", () => {
+    expect(menuSrc).not.toMatch(/isDirtywineSite/);
+    expect(headerSrc).not.toMatch(/isDirtywineSite/);
+    expect(menuSrc).not.toMatch(/uppercase bg-background\/50/);
   });
 
   it("matches desktop header uppercase nav for PACT", () => {
     expect(headerSrc).toMatch(
-      /font-semibold text-base transition-colors duration-200/,
+      /font-semibold text-base uppercase transition-colors duration-200/,
     );
-    expect(headerSrc).toMatch(/isDirtywineSite \? "normal-case" : "uppercase"/);
+    expect(headerSrc).toMatch(/text-base uppercase/);
     expect(menuSrc).toMatch(/data-testid="mobile-menu-nav-pact"/);
     expect(menuSrc).toMatch(/text-\[22px\] font-semibold uppercase/);
     expect(menuSrc).toMatch(/border-\[#0A0A0A\]/);
