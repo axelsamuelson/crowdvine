@@ -38,6 +38,7 @@ export async function buildHomeMetadata(
       description: DIRTY_WINE_CONFIG.defaultDescription,
       alternates: { canonical },
       openGraph: {
+        siteName: DIRTY_WINE_CONFIG.siteName,
         title: DIRTY_WINE_CONFIG.defaultTitle,
         description: DIRTY_WINE_CONFIG.defaultDescription,
         url: canonical,

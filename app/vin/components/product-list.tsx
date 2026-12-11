@@ -225,6 +225,17 @@ export default async function ProductList({
       products = sortProductsByStock(products, sort === "in-stock");
     }
 
+    const lager = resolvedSearchParams.lager;
+    const inStockOnly =
+      isB2BSite &&
+      (lager === "1" || (Array.isArray(lager) && lager.includes("1")));
+    if (inStockOnly) {
+      products = products.filter((product) => {
+        const stock = product.b2bStock;
+        return typeof stock === "number" && stock > 0;
+      });
+    }
+
     if (isPopularSort && viewStatsRecord) {
       products = sortProductsByPopularity(
         products,

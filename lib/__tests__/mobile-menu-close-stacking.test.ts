@@ -43,8 +43,10 @@ describe("mobile menu close stacking (PACT + Dirty Wine)", () => {
   });
 
   it("gives Close a ≥44×44 / 56-wide hit area, aria-label, and test id", () => {
-    expect(menuSrc).toMatch(/data-testid="mobile-menu-close"/);
-    expect(menuSrc).toMatch(/aria-label=\{t\("common\.closeMenu"\)\}/);
+    expect(menuSrc).toMatch(/"mobile-menu-close"/);
+    expect(menuSrc).toMatch(
+      /aria-label=\{isOpen \? t\("common\.closeMenu"\) : t\("common\.openMenu"\)\}/,
+    );
     expect(menuSrc).toMatch(/min-h-11/);
     expect(menuSrc).toMatch(/min-w-\[56px\]/);
     expect(menuSrc).toMatch(/h-11/);

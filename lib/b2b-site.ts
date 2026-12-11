@@ -67,6 +67,13 @@ export function isPactHost(
   return false;
 }
 
+/** True when this render is inside the `app/dw` segment (SSR-safe). */
+export function isDwLayoutSegment(
+  segments: readonly string[] | null | undefined,
+): boolean {
+  return segments?.[0] === "dw";
+}
+
 /** @deprecated Use isDirtywineHost */
 export const isB2BModeForHost = isDirtywineHost;
 
