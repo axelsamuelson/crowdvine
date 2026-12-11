@@ -75,12 +75,13 @@ export function resolveCheckoutGroupPalletAssignment(input: {
  * (no charge_blocked_reason overload; no silent strip-retry into billing hold).
  *
  * When confirming a succeeded PaymentIntent, pass paymentIntentId on the
- * **primary** row so idx_order_reservations_payment_intent_id_unique (migration
- * 138) rejects concurrent duplicates at INSERT — no ephemeral unpaid twin.
+ * **primary** row at INSERT so retries can find the PI early. Migration 323
+ * allows the same payment_intent_id on sibling producer rows (attached after
+ * insert); concurrent doubles rely on idempotency_key + find-by-PI replay.
  */
 export function buildDirectBoxReservationInsertPatch(input?: {
   includeChannelColumn?: boolean;
-  /** Primary row only — binds unique payment_intent_id at insert time. */
+  /** Bind payment_intent_id at insert (primary row; siblings get it on attach). */
   paymentIntentId?: string | null;
   paymentMethodId?: string | null;
   paymentMethodType?: string | null;

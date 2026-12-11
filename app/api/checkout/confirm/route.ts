@@ -1650,7 +1650,7 @@ export async function POST(request: Request) {
     }
 
     // Resolve PM details early for direct_box so payment_intent_id can bind at INSERT
-    // (migration 138 unique) — concurrent doubles fail at insert, not after side effects.
+    // for early find-by-PI replay (migration 323 allows siblings to share the same PI).
     let directInsertPaymentDetails: {
       payment_method_type: string | null;
       payment_method_brand: string | null;
@@ -1978,7 +1978,8 @@ export async function POST(request: Request) {
           ...(authorizedFulfillment?.channel === "direct_box"
             ? buildDirectBoxReservationInsertPatch({
                 includeChannelColumn: true,
-                // Primary only — unique payment_intent_id at insert (migration 138).
+                // Primary binds PI at INSERT for early find-by-PI replay; siblings
+                // get the same PI on attach (migration 323).
                 ...(createdReservations.length === 0 &&
                 intentType === "payment_intent" &&
                 intentId
@@ -2390,12 +2391,19 @@ export async function POST(request: Request) {
 
     if (checkoutGroupId && stripe && intentId && intentType) {
       try {
+        const primaryMetaReservationId =
+          typeof reservation?.id === "string" && reservation.id.trim()
+            ? reservation.id.trim()
+            : "";
         if (intentType === "setup_intent") {
           const si = await stripe.setupIntents.retrieve(intentId);
           await stripe.setupIntents.update(intentId, {
             metadata: {
               ...(si.metadata ?? {}),
               checkout_group_id: checkoutGroupId,
+              ...(primaryMetaReservationId
+                ? { reservation_id: primaryMetaReservationId }
+                : {}),
             },
           });
         } else {
@@ -2404,6 +2412,9 @@ export async function POST(request: Request) {
             metadata: {
               ...(pi.metadata ?? {}),
               checkout_group_id: checkoutGroupId,
+              ...(primaryMetaReservationId
+                ? { reservation_id: primaryMetaReservationId }
+                : {}),
             },
           });
         }
@@ -2412,10 +2423,10 @@ export async function POST(request: Request) {
       }
     }
 
-    // Unique partial indexes (migration 138) allow each setup_intent_id / payment_intent_id
-    // on at most one row. Multi-producer B2C checkout creates one reservation per producer but
-    // a single Stripe intent for the whole cart — attach intent id only to the primary row;
-    // siblings share payment_method_id + mode + status (auto-charge recomputes amount per row).
+    // Multi-producer B2C checkout: one reservation per producer, one Stripe intent for
+    // the cart. setup_intent_id stays unique (migration 138) — attach SI only on primary.
+    // payment_intent_id may be shared across the group (migration 323) so every producer
+    // order reconciles to the same PI; siblings still get payment_method_id + mode + status.
     const payIds = reservationIdsForPayment.filter(
       (id): id is string => typeof id === "string" && id.trim().length > 0,
     );
@@ -2466,6 +2477,7 @@ export async function POST(request: Request) {
             payment_method_id: stripePaymentMethodId,
             payment_mode: "payment_intent" as const,
             payment_status: "paid" as const,
+            payment_intent_id: intentId,
             payment_method_type: paymentMethodDetails.payment_method_type ?? ("card" as const),
             ...(paymentMethodDetails.payment_method_brand
               ? { payment_method_brand: paymentMethodDetails.payment_method_brand }
@@ -3239,10 +3251,11 @@ export async function POST(request: Request) {
 
     const markInternal = clientInternal || reservationIsTestPurchase;
 
-    /** True when order confirmation was sent or already claimed (queued). */
+    /** True when at least one order confirmation was sent or already claimed. */
     let confirmationEmailSent = false;
 
-    // Order confirmation: server-side only, once per reservation (email_sends claim).
+    // Order confirmation: once per producer reservation (email_sends claim).
+    // Multi-producer carts send one confirmation per order_reservations row.
     // Provider: Resend via sendGridService (legacy name). Gated by RESEND_API_KEY.
     try {
       if (!process.env.RESEND_API_KEY?.trim()) {
@@ -3274,61 +3287,103 @@ export async function POST(request: Request) {
           );
         }
 
-        const emailData = {
-          customerEmail: address.email,
-          customerName: address.fullName,
-          orderId: reservation.id,
-          orderDate: new Date().toLocaleDateString(),
-          items: cart.lines.map((line) => ({
-            name: `${line.merchandise.product.title}`,
-            quantity: line.quantity,
-            price: parseFloat(
+        const confirmationTargets =
+          b2cProducerCheckout && createdReservations.length > 0
+            ? createdReservations
+            : [
+                {
+                  id: reservation.id,
+                  producerId: String(producerIdForReservation ?? ""),
+                  palletId,
+                  amountSek: expectedFinalSek,
+                  bottleCount: (cart.lines || []).reduce(
+                    (sum, line) => sum + (Number(line.quantity) || 0),
+                    0,
+                  ),
+                },
+              ];
+
+        for (const target of confirmationTargets) {
+          const linesForOrder =
+            b2cProducerCheckout && target.producerId
+              ? (cart.lines || []).filter(
+                  (line) =>
+                    wineProducerByWineId.get(String(line.merchandise?.id)) ===
+                    target.producerId,
+                )
+              : cart.lines || [];
+          const orderLines =
+            linesForOrder.length > 0 ? linesForOrder : cart.lines || [];
+          const orderSubtotal = orderLines.reduce((sum, line) => {
+            const unit = parseFloat(
               line.merchandise.product.priceRange.minVariantPrice.amount,
-            ),
-            image: undefined,
-          })),
-          subtotal: Math.max(0, expectedFinalSek + promoDiscountAmountSek),
-          tax: 0,
-          shipping: 0,
-          discount:
-            promoDiscountAmountSek > 0 ? promoDiscountAmountSek : undefined,
-          total: expectedFinalSek,
-          shippingAddress: {
-            name: address.fullName,
-            street: address.street,
-            city: address.city,
-            postalCode: address.postcode,
-            country: address.countryCode,
-          },
-          chargeDeadlineAt,
-          chargeDeadlineLabel,
-        };
+            );
+            return sum + (Number.isFinite(unit) ? unit : 0) * (Number(line.quantity) || 0);
+          }, 0);
+          const orderTotal =
+            typeof target.amountSek === "number" && Number.isFinite(target.amountSek)
+              ? Math.max(0, target.amountSek)
+              : Math.max(0, orderSubtotal);
 
-        const sendResult = await sendTransactionalEmailOnce({
-          emailType: "order_confirmation",
-          recipient: address.email,
-          reservationId: String(reservation.id),
-          send: () => sendGridService.sendOrderConfirmation(emailData),
-        });
+          const emailData = {
+            customerEmail: address.email,
+            customerName: address.fullName,
+            orderId: target.id,
+            orderDate: new Date().toLocaleDateString(),
+            items: orderLines.map((line) => ({
+              name: `${line.merchandise.product.title}`,
+              quantity: line.quantity,
+              price: parseFloat(
+                line.merchandise.product.priceRange.minVariantPrice.amount,
+              ),
+              image: undefined,
+            })),
+            subtotal: Math.max(0, orderSubtotal),
+            tax: 0,
+            shipping: 0,
+            discount: undefined as number | undefined,
+            total: orderTotal,
+            shippingAddress: {
+              name: address.fullName,
+              street: address.street,
+              city: address.city,
+              postalCode: address.postcode,
+              country: address.countryCode,
+            },
+            chargeDeadlineAt,
+            chargeDeadlineLabel,
+          };
 
-        if (sendResult === "sent") {
-          confirmationEmailSent = true;
-          console.log(
-            "📧 Order confirmation email sent to:",
-            address.email,
-          );
-        } else if (sendResult === "skipped") {
-          // Prior claim means the confirmation was already queued/sent for this reservation.
-          confirmationEmailSent = true;
-          console.warn(
-            "[email_sends] skip order_confirmation — already claimed for",
-            reservation.id,
-          );
-        } else {
-          console.error(
-            "📧 Order confirmation send failed for:",
-            address.email,
-          );
+          const sendResult = await sendTransactionalEmailOnce({
+            emailType: "order_confirmation",
+            recipient: address.email,
+            reservationId: String(target.id),
+            send: () => sendGridService.sendOrderConfirmation(emailData),
+          });
+
+          if (sendResult === "sent") {
+            confirmationEmailSent = true;
+            console.log(
+              "📧 Order confirmation email sent to:",
+              address.email,
+              "reservation:",
+              target.id,
+            );
+          } else if (sendResult === "skipped") {
+            // Prior claim means the confirmation was already queued/sent for this reservation.
+            confirmationEmailSent = true;
+            console.warn(
+              "[email_sends] skip order_confirmation — already claimed for",
+              target.id,
+            );
+          } else {
+            console.error(
+              "📧 Order confirmation send failed for:",
+              address.email,
+              "reservation:",
+              target.id,
+            );
+          }
         }
       }
     } catch (emailError) {

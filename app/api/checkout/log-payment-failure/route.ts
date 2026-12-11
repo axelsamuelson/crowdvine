@@ -140,25 +140,34 @@ export async function POST(request: Request) {
       }
     }
 
+    let matchedPaymentIntentIds: string[] | null = null;
     if (!existing?.id && paymentId) {
+      // Same PI may sit on several producer rows (migration 323) — load all, use earliest for attempts.
       const { data, error } = await sb
         .from("order_reservations")
         .select("id, payment_attempts, user_id")
         .eq("payment_intent_id", paymentId)
-        .maybeSingle();
+        .order("created_at", { ascending: true });
       if (error) {
         console.error("[log-payment-failure] lookup payment_intent_id:", error);
-      } else if (data?.id) {
-        existing = {
-          id: String(data.id),
-          user_id: typeof data.user_id === "string" ? data.user_id : null,
-          payment_attempts:
-            typeof data.payment_attempts === "number"
-              ? data.payment_attempts
-              : data.payment_attempts != null
-                ? Number(data.payment_attempts)
-                : 0,
-        };
+      } else {
+        const rows = Array.isArray(data) ? data : data ? [data] : [];
+        matchedPaymentIntentIds = rows
+          .map((r) => (typeof r.id === "string" ? r.id : ""))
+          .filter((id) => id.length > 0);
+        const first = rows[0];
+        if (first?.id) {
+          existing = {
+            id: String(first.id),
+            user_id: typeof first.user_id === "string" ? first.user_id : null,
+            payment_attempts:
+              typeof first.payment_attempts === "number"
+                ? first.payment_attempts
+                : first.payment_attempts != null
+                  ? Number(first.payment_attempts)
+                  : 0,
+          };
+        }
       }
     }
 
@@ -168,18 +177,25 @@ export async function POST(request: Request) {
 
     if (existing?.id) {
       const nextAttempts = (existing.payment_attempts ?? 0) + 1;
-      const { error: upErr } = await sb
-        .from("order_reservations")
-        .update({
-          payment_status: "failed",
-          stripe_decline_code: body.decline_code ?? null,
-          stripe_failure_code: body.error_code ?? null,
-          stripe_error_type: body.error_type ?? null,
-          payment_failed_reason: reason,
-          payment_attempts: nextAttempts,
-          payment_last_attempt_at: new Date().toISOString(),
-        })
-        .eq("id", existing.id);
+      const patch = {
+        payment_status: "failed" as const,
+        stripe_decline_code: body.decline_code ?? null,
+        stripe_failure_code: body.error_code ?? null,
+        stripe_error_type: body.error_type ?? null,
+        payment_failed_reason: reason,
+        payment_attempts: nextAttempts,
+        payment_last_attempt_at: new Date().toISOString(),
+      };
+      const { error: upErr } =
+        matchedPaymentIntentIds && matchedPaymentIntentIds.length > 0
+          ? await sb
+              .from("order_reservations")
+              .update(patch)
+              .in("id", matchedPaymentIntentIds)
+          : await sb
+              .from("order_reservations")
+              .update(patch)
+              .eq("id", existing.id);
       if (upErr) {
         console.error("[log-payment-failure] update:", upErr);
       }

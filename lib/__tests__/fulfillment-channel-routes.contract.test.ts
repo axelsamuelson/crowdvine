@@ -145,6 +145,7 @@ vi.mock("@/lib/supabase-admin", () => ({
             const chain: Record<string, unknown> = {};
             const self = () => chain;
             chain.eq = self;
+            chain.in = self;
             chain.select = self;
             chain.or = (clause: string) => {
               orClause = clause;
