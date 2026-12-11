@@ -814,7 +814,13 @@ function PalletDialog({ group }: { group: AddressPalletData }) {
 
                       {/* Step 4: Payment */}
                       {(() => {
-                        const isPaid = group.paymentStatus === "paid" || group.latestReservationStatus === "confirmed";
+                        const isRefunded =
+                          group.paymentStatus === "refunded" ||
+                          group.paymentStatus === "partially_refunded";
+                        const isPaid =
+                          !isRefunded &&
+                          (group.paymentStatus === "paid" ||
+                            group.latestReservationStatus === "confirmed");
                         const isPending = group.paymentStatus === "pending_payment" || group.latestReservationStatus === "pending_payment";
                         return (
                           <div className="flex items-start gap-4">
@@ -835,13 +841,18 @@ function PalletDialog({ group }: { group: AddressPalletData }) {
                                 <Badge variant="outline" className={`text-xs ${
                                   isPending ? "border-amber-200 bg-amber-50 text-amber-700" :
                                   isPaid ? "border-emerald-200 bg-emerald-50 text-emerald-700" :
+                                  isRefunded ? "border-slate-200 bg-slate-50 text-slate-700" :
                                   ""
                                 }`}>
-                                  {isPaid
-                                    ? t("profile.resStatusPaid")
-                                    : isPending
-                                      ? t("profile.resStatusPaymentPending")
-                                      : t("profile.paymentPendingShort")}
+                                  {isRefunded
+                                    ? group.paymentStatus === "partially_refunded"
+                                      ? t("profile.resStatusPartiallyRefunded")
+                                      : t("profile.resStatusRefunded")
+                                    : isPaid
+                                      ? t("profile.resStatusPaid")
+                                      : isPending
+                                        ? t("profile.resStatusPaymentPending")
+                                        : t("profile.paymentPendingShort")}
                                 </Badge>
                               </div>
                               {group.paymentDeadline && (

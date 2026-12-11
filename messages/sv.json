@@ -1170,6 +1170,8 @@
     "resStatusPickedUp": "Upphämtad",
     "resStatusAwaitingPickup": "Väntar på upphämtning",
     "resStatusPaid": "Betald",
+    "resStatusRefunded": "Återbetald",
+    "resStatusPartiallyRefunded": "Delvis återbetald",
     "resStatusPaymentPending": "Betalning väntar",
     "resStatusPalletComplete": "Pall full",
     "resStatusAwaitingProducer": "Väntar på producentgodkännande",

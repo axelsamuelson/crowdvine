@@ -152,6 +152,12 @@ function formatPaymentStatus(status: string | null | undefined): string {
       return "Väntar på betalning";
     case "failed":
       return "Betalning misslyckades";
+    case "expired":
+      return "Utgången";
+    case "refunded":
+      return "Återbetald";
+    case "partially_refunded":
+      return "Delvis återbetald";
     default:
       return "Ej debiterad ännu";
   }
@@ -164,7 +170,11 @@ function paymentStatusPillClass(status: string | null | undefined): string {
     case "pending":
       return "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400";
     case "failed":
+    case "expired":
       return "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400";
+    case "refunded":
+    case "partially_refunded":
+      return "bg-slate-100 text-slate-700 dark:bg-slate-900/30 dark:text-slate-400";
     case null:
     case undefined:
       return "bg-gray-100 text-gray-700 dark:bg-gray-900/30 dark:text-gray-400";
