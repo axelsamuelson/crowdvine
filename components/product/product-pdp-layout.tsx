@@ -24,7 +24,7 @@ import { MobileGallerySlider } from "@/app/product/[handle]/components/mobile-ga
 import { DesktopGallery } from "@/app/product/[handle]/components/desktop-gallery";
 import { DesktopGalleryWrapper } from "@/app/product/[handle]/components/desktop-gallery-wrapper";
 import { ProductHeroPrice } from "@/app/product/[handle]/components/product-hero-price";
-import { PdpSiblingWinesSection } from "@/components/product/pdp-sibling-wines-section";
+import { ProducerBand } from "@/components/product/producer-band";
 import { WineProducerMap } from "@/components/product/wine-producer-map";
 import { CasePurchaseHelpTrigger } from "@/components/cart/case-purchase-help-trigger";
 import { PdpBuyColumn } from "@/components/product/pdp-buy-column";
@@ -41,7 +41,7 @@ const PdpRecommendationsSection = dynamic(
   { loading: () => null },
 );
 import type { PdpRecommendationsResult } from "@/lib/product/recommendations";
-import { pickPdpSiblingWines } from "@/lib/product/pdp-sibling-wines";
+import { selectProducerBandSiblings } from "@/lib/product/producer-band";
 import type { AppLocale } from "@/lib/i18n/locale";
 import type { ZoneStatusPayload } from "@/lib/pallet/zone-status";
 import { generateProducerSlug } from "@/lib/producer-handle";
@@ -132,10 +132,9 @@ export async function ProductPdpLayout({
 
   const siblingWines =
     product.productType === "wine" && recommendations?.sameProducer?.length
-      ? pickPdpSiblingWines(
+      ? selectProducerBandSiblings(
           product,
           recommendations.sameProducer.map((r) => r.product),
-          3,
         )
       : [];
 
@@ -337,11 +336,17 @@ export async function ProductPdpLayout({
 
         {belowFold}
 
-        {!belowFold && siblingWines.length > 0 && shownProducerName ? (
-          <PdpSiblingWinesSection
+        {!belowFold && product.productType === "wine" && shownProducerName ? (
+          <ProducerBand
             producerName={shownProducerName}
+            producerSlug={producerSlug}
             locale={locale}
-            wines={siblingWines}
+            siblingWines={siblingWines}
+            location={{
+              name: product.producerName,
+              region: product.producerLocation?.region ?? null,
+              subregion: product.producerLocation?.subregion ?? null,
+            }}
             productId={product.id}
           />
         ) : null}
