@@ -2,17 +2,12 @@ import { Suspense, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { CartSourceProviderConditional } from "@/components/cart/cart-source-provider-conditional";
 import { AddToCartConditional } from "@/components/cart/add-to-cart-conditional";
-import { DirectBoxDeliveryPromise } from "@/components/commerce/direct-box-delivery-promise";
-import { MinSixBottlesHint } from "@/components/commerce/min-six-bottles-hint";
-import { PactSellerConsumerInfo } from "@/components/commerce/pact-seller-consumer-info";
 import { ServerListPrice } from "@/components/commerce/server-list-price";
 import { PageLayoutServer } from "@/components/layout/page-layout-server";
-import { PalletStatusBar } from "@/components/pdp/pallet-status-bar";
 import { isDirectBoxCheckoutEnabled } from "@/lib/commerce/fulfillment-channel";
 import { PalletZoneStatusProvider } from "@/components/pdp/pallet-zone-status-provider";
 import Prose from "@/components/prose";
 import { ProductBreadcrumbs } from "@/components/product/product-breadcrumbs";
-import { ProductPriceInfoBox } from "@/components/product/product-price-info-box";
 import { WineEnrichmentSpecs } from "@/components/product/wine-enrichment-specs";
 import { WineStyleScale } from "@/components/product/wine-style-scale";
 import { hasEnrichmentSpecs } from "@/lib/product/wine-enrichment";
@@ -31,7 +26,10 @@ import { DesktopGalleryWrapper } from "@/app/product/[handle]/components/desktop
 import { ProductHeroPrice } from "@/app/product/[handle]/components/product-hero-price";
 import { PdpSiblingWinesSection } from "@/components/product/pdp-sibling-wines-section";
 import { WineProducerMap } from "@/components/product/wine-producer-map";
-import { PdpB2BLink } from "@/components/product/pdp-b2b-link";
+import { CasePurchaseHelpTrigger } from "@/components/cart/case-purchase-help-trigger";
+import { PdpBuyColumn } from "@/components/product/pdp-buy-column";
+import { loadSixPackSourceCatalog } from "@/lib/pdp/load-six-pack-source-catalog";
+import { resolvePdpSixPackSource } from "@/lib/pdp/six-pack-source";
 
 // Below-fold carousel (framer-motion + ProductCard). Keep enrichment SSR'd in the
 // sticky sidebar so deferred mount does not inflate desktop CLS.
@@ -71,7 +69,7 @@ interface ProductPdpLayoutProps {
   addToCartPreviewDisabled?: boolean;
 }
 
-export function ProductPdpLayout({
+export async function ProductPdpLayout({
   product,
   locale = "en",
   competitorOffers = [],
@@ -83,6 +81,21 @@ export function ProductPdpLayout({
   devPreview,
   addToCartPreviewDisabled = false,
 }: ProductPdpLayoutProps) {
+  const sixPackCatalog =
+    product.productType === "wine"
+      ? await loadSixPackSourceCatalog(locale)
+      : [];
+  const sixPackSource = resolvePdpSixPackSource({
+    locale,
+    sourceType: product.sourceType,
+    sourceName: product.sourceName,
+    producerId: product.producerId,
+    region: product.region,
+    legalProducerName: product.producerName,
+    producerDisplayName: product.producerDisplayName,
+    catalog: sixPackCatalog,
+  });
+
   const showProducerMap =
     product.productType === "wine" &&
     Boolean(product.producerName) &&
@@ -154,94 +167,100 @@ export function ProductPdpLayout({
                 initialData={initialPalletStatus}
               >
                 <div className="col-span-full flex flex-col gap-4 max-md:order-2 md:mb-10">
-                  <WinePdpHeroBox
-                    title={product.title}
-                    leadText={product.summary || product.description}
-                    producerName={product.producerName}
-                    producerDisplayName={product.producerDisplayName}
-                    producerSlug={producerSlug}
-                    locale={locale}
-                    topLeftBadges={
-                      <PdpHeroBadges
-                        b2bStock={product.b2bStock}
-                        availableForSale={product.availableForSale}
-                        b2bAvailability={product.b2bAvailability}
-                        b2bIsNew={product.b2bIsNew}
-                      />
-                    }
-                    showCaseHelp={
-                      product.productType === "wine" &&
-                      Boolean(product.producerId)
-                    }
-                    productId={product.id}
-                    price={
-                      <>
-                        <noscript>
-                          <ServerListPrice
-                            product={product}
-                            locale={locale}
-                            className="text-lg font-semibold lg:text-xl 2xl:text-2xl"
-                          />
-                        </noscript>
-                        <ProductHeroPrice
-                          product={product}
-                          className="text-lg font-semibold lg:text-xl 2xl:text-2xl"
-                        />
-                      </>
-                    }
-                    compareAtPrice={compareAtPrice}
-                  />
-                  <div className="w-full space-y-3">
-                    <AddToCartConditional
+                  {product.productType === "wine" ? (
+                    <PdpBuyColumn
                       product={product}
-                      className="w-full"
-                      previewDisabled={addToCartPreviewDisabled}
-                      ctaAside={
-                        product.productType === "wine" ? (
-                          <PdpB2BLink locale={locale} />
-                        ) : null
+                      locale={locale}
+                      producerName={product.producerName}
+                      producerDisplayName={product.producerDisplayName}
+                      producerSlug={producerSlug}
+                      leadText={product.summary || product.description}
+                      topLeftBadges={
+                        <PdpHeroBadges
+                          b2bStock={product.b2bStock}
+                          availableForSale={product.availableForSale}
+                          b2bAvailability={product.b2bAvailability}
+                          b2bIsNew={product.b2bIsNew}
+                        />
+                      }
+                      price={
+                        <>
+                          <noscript>
+                            <ServerListPrice
+                              product={product}
+                              locale={locale}
+                              className="text-[18px] font-medium leading-6 md:text-[22px] md:leading-7"
+                            />
+                          </noscript>
+                          <ProductHeroPrice
+                            product={product}
+                            className="text-[18px] font-medium leading-6 md:text-[22px] md:leading-7"
+                          />
+                        </>
+                      }
+                      compareAtPrice={compareAtPrice}
+                      sixPackSource={sixPackSource}
+                      showDirectDelivery={isDirectBoxCheckoutEnabled()}
+                      addToCart={
+                        <AddToCartConditional
+                          product={product}
+                          className="w-full"
+                          previewDisabled={addToCartPreviewDisabled}
+                          segmentsFirst
+                          segmentsAside={
+                            product.producerId ? (
+                              <CasePurchaseHelpTrigger
+                                variant="plain"
+                                productId={product.id}
+                              />
+                            ) : null
+                          }
+                        />
                       }
                     />
-                    {/* Info block below buy / ×6 selector: 6-bottle rule + seller/consumer + delivery (PACT). */}
-                    {product.productType === "wine" ? (
-                      <>
-                        <MinSixBottlesHint
-                          locale={locale}
-                          trackSurface="pdp_info"
-                          productId={product.id}
+                  ) : (
+                    <WinePdpHeroBox
+                      title={product.title}
+                      leadText={product.summary || product.description}
+                      producerName={product.producerName}
+                      producerDisplayName={product.producerDisplayName}
+                      producerSlug={producerSlug}
+                      locale={locale}
+                      topLeftBadges={
+                        <PdpHeroBadges
+                          b2bStock={product.b2bStock}
+                          availableForSale={product.availableForSale}
+                          b2bAvailability={product.b2bAvailability}
+                          b2bIsNew={product.b2bIsNew}
                         />
-                        <PactSellerConsumerInfo
-                          locale={locale}
-                          showSharedPallet={false}
-                          productId={product.id}
-                        />
-                      </>
-                    ) : null}
-                    {/* SSR direct-box promise; client PalletStatusBar keeps analytics.
-                        Direct-box row hidden unless DIRECT_BOX_CHECKOUT_ENABLED. */}
-                    <noscript>
-                      {isDirectBoxCheckoutEnabled() ? (
-                        <DirectBoxDeliveryPromise
-                          locale={locale}
-                          sourceType={product.sourceType}
-                          enabled
-                        />
-                      ) : null}
-                      {product.productType === "wine" ? (
-                        <PactSellerConsumerInfo
-                          locale={locale}
-                          showSeller={false}
-                          showWithdrawal={false}
-                          showSharedPallet
-                        />
-                      ) : null}
-                    </noscript>
-                    <PalletStatusBar
-                      sourceType={product.sourceType}
-                      showDirectBoxPromise={isDirectBoxCheckoutEnabled()}
-                      showSharedPalletPromise={product.productType === "wine"}
+                      }
                       productId={product.id}
+                      price={
+                        <>
+                          <noscript>
+                            <ServerListPrice
+                              product={product}
+                              locale={locale}
+                              className="text-lg font-semibold lg:text-xl 2xl:text-2xl"
+                            />
+                          </noscript>
+                          <ProductHeroPrice
+                            product={product}
+                            className="text-lg font-semibold lg:text-xl 2xl:text-2xl"
+                          />
+                        </>
+                      }
+                      compareAtPrice={compareAtPrice}
                     />
+                  )}
+                  <div className="w-full space-y-3">
+                    {product.productType !== "wine" ? (
+                      <AddToCartConditional
+                        product={product}
+                        className="w-full"
+                        previewDisabled={addToCartPreviewDisabled}
+                      />
+                    ) : null}
                     {product.productType === "wine" &&
                     (
                       hasEnrichmentSpecs(
@@ -279,7 +298,6 @@ export function ProductPdpLayout({
                       <WinePdpEnrichment enrichment={product.wineEnrichment} />
                     ) : null}
 
-                    <ProductPriceInfoBox product={product} />
                     <CompetitorOffersSection offers={competitorOffers} />
                   </div>
 

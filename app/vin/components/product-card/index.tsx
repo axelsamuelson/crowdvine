@@ -165,6 +165,7 @@ export const ProductCard = memo(
     listSearchQuery,
     showMembershipTab = false,
     recommendationReason,
+    plainAnchor = false,
   }: {
     product: Product;
     index?: number;
@@ -174,6 +175,11 @@ export const ProductCard = memo(
     showMembershipTab?: boolean;
     /** Recommended wines: same producer / similar wine tab beside membership tab. */
     recommendationReason?: RecommendationReason;
+    /**
+     * fpack-filtered PLP: plain `<a href>` (no Next Link / prefetch) so
+     * product URLs are crawlable without inheriting the filtered listing.
+     */
+    plainAnchor?: boolean;
   }) => {
   const { t, context } = useTranslations();
   const paths = useLocalizedPaths();
@@ -214,6 +220,30 @@ export const ProductCard = memo(
     !isWineBox &&
     productType === "wine" &&
     Boolean(product.producerId);
+
+  const ProductTitleLink = ({
+    className,
+    onClick,
+    children,
+  }: {
+    className?: string;
+    onClick?: (e: React.MouseEvent<HTMLAnchorElement>) => void;
+    children: React.ReactNode;
+  }) =>
+    plainAnchor ? (
+      <a href={productHref} className={className} onClick={onClick}>
+        {children}
+      </a>
+    ) : (
+      <Link
+        href={productHref}
+        prefetch={false}
+        className={className}
+        onClick={onClick}
+      >
+        {children}
+      </Link>
+    );
 
   // White commerce box is hidden by default. Desktop (hover:hover): group-hover /
   // focus-within. Touch / coarse pointer: first tap sets isTouched (never always-on).
@@ -853,44 +883,91 @@ export const ProductCard = memo(
           </div>
         )}
 
-        <HoverPrefetchLink
-          href={productHref}
-          className="block size-full focus-visible:outline-none"
-          style={{ touchAction: 'pan-y', overscrollBehavior: 'auto' }}
-          aria-label={t("shop.viewProductAria", {
-            title: product.title,
-            price: `${product.priceRange.minVariantPrice.amount} ${product.priceRange.minVariantPrice.currencyCode}`,
-          })}
-          onClick={(e) => {
-            const touchUi = isPlpTouchUi(undefined, touchSeenRef.current);
-            const intercept = shouldInterceptPlpCardTap({
-              isTouchUi: touchUi,
-              isRevealed: isTouchedRef.current,
-            });
-            if (intercept || suppressClickRef.current) {
-              // Belt-and-braces: Next.js Link skips navigation when defaultPrevented.
-              e.preventDefault();
-              e.stopPropagation();
-              suppressClickRef.current = false;
-              if (intercept) revealCommerceBox();
-              return;
-            }
-            // Allow Next.js <Link> to navigate (PDP). Optional search analytics only.
-            const q = listSearchQuery?.trim();
-            if (!q) return;
-            void AnalyticsTracker.trackEvent({
-              eventType: "search_result_clicked",
-              eventCategory: "search",
-              metadata: {
-                productId: product.id,
-                handle: product.handle,
-                queryLength: q.length,
-              },
-            });
-          }}
-        >
-            <ProductListImage product={product} priority={index < 3} index={index} />
-        </HoverPrefetchLink>
+        {plainAnchor ? (
+          <a
+            href={productHref}
+            className="block size-full focus-visible:outline-none"
+            style={{ touchAction: "pan-y", overscrollBehavior: "auto" }}
+            aria-label={t("shop.viewProductAria", {
+              title: product.title,
+              price: `${product.priceRange.minVariantPrice.amount} ${product.priceRange.minVariantPrice.currencyCode}`,
+            })}
+            onClick={(e) => {
+              const touchUi = isPlpTouchUi(undefined, touchSeenRef.current);
+              const intercept = shouldInterceptPlpCardTap({
+                isTouchUi: touchUi,
+                isRevealed: isTouchedRef.current,
+              });
+              if (intercept || suppressClickRef.current) {
+                e.preventDefault();
+                e.stopPropagation();
+                suppressClickRef.current = false;
+                if (intercept) revealCommerceBox();
+                return;
+              }
+              const q = listSearchQuery?.trim();
+              if (!q) return;
+              void AnalyticsTracker.trackEvent({
+                eventType: "search_result_clicked",
+                eventCategory: "search",
+                metadata: {
+                  productId: product.id,
+                  handle: product.handle,
+                  queryLength: q.length,
+                },
+              });
+            }}
+          >
+            <ProductListImage
+              product={product}
+              priority={index < 3}
+              index={index}
+            />
+          </a>
+        ) : (
+          <HoverPrefetchLink
+            href={productHref}
+            className="block size-full focus-visible:outline-none"
+            style={{ touchAction: "pan-y", overscrollBehavior: "auto" }}
+            aria-label={t("shop.viewProductAria", {
+              title: product.title,
+              price: `${product.priceRange.minVariantPrice.amount} ${product.priceRange.minVariantPrice.currencyCode}`,
+            })}
+            onClick={(e) => {
+              const touchUi = isPlpTouchUi(undefined, touchSeenRef.current);
+              const intercept = shouldInterceptPlpCardTap({
+                isTouchUi: touchUi,
+                isRevealed: isTouchedRef.current,
+              });
+              if (intercept || suppressClickRef.current) {
+                // Belt-and-braces: Next.js Link skips navigation when defaultPrevented.
+                e.preventDefault();
+                e.stopPropagation();
+                suppressClickRef.current = false;
+                if (intercept) revealCommerceBox();
+                return;
+              }
+              // Allow Next.js <Link> to navigate (PDP). Optional search analytics only.
+              const q = listSearchQuery?.trim();
+              if (!q) return;
+              void AnalyticsTracker.trackEvent({
+                eventType: "search_result_clicked",
+                eventCategory: "search",
+                metadata: {
+                  productId: product.id,
+                  handle: product.handle,
+                  queryLength: q.length,
+                },
+              });
+            }}
+          >
+            <ProductListImage
+              product={product}
+              priority={index < 3}
+              index={index}
+            />
+          </HoverPrefetchLink>
+        )}
       </div>
 
       {/* Interactive Overlay - moved outside wrapper to avoid overflow-clip issues */}
@@ -963,14 +1040,12 @@ export const ProductCard = memo(
             {shopCaseWineCta ? (
               <>
                 <div className="flex min-w-0 items-baseline justify-between gap-2">
-                  <Link
-                    href={productHref}
-                    prefetch={false}
+                  <ProductTitleLink
                     className="min-w-0 truncate text-[15px] font-medium leading-none text-foreground pointer-events-auto"
                     onClick={(e) => e.stopPropagation()}
                   >
                     {product.title}
-                  </Link>
+                  </ProductTitleLink>
                   <MemberPrice
                     amount={product.priceRange.minVariantPrice.amount}
                     currencyCode={product.priceRange.minVariantPrice.currencyCode}
@@ -1014,14 +1089,12 @@ export const ProductCard = memo(
             ) : (
               <>
                 <div className="flex min-w-0 items-baseline justify-between gap-2">
-                  <Link
-                    href={productHref}
-                    prefetch={false}
+                  <ProductTitleLink
                     className="min-w-0 truncate text-[15px] font-medium leading-none text-foreground pointer-events-auto"
                     onClick={(e) => e.stopPropagation()}
                   >
                     {product.title}
-                  </Link>
+                  </ProductTitleLink>
                   <MemberPrice
                     amount={product.priceRange.minVariantPrice.amount}
                     currencyCode={product.priceRange.minVariantPrice.currencyCode}
@@ -1065,13 +1138,9 @@ export const ProductCard = memo(
           {shopCaseWineCta ? (
             <>
               <div className="flex min-w-0 items-baseline justify-between gap-2">
-                  <Link
-                    href={productHref}
-                    prefetch={false}
-                    className="min-w-0 truncate text-[15px] font-medium leading-none text-foreground pointer-events-auto"
-                  >
+                <ProductTitleLink className="min-w-0 truncate text-[15px] font-medium leading-none text-foreground pointer-events-auto">
                   {product.title}
-                </Link>
+                </ProductTitleLink>
                 <MemberPrice
                   amount={product.priceRange.minVariantPrice.amount}
                   currencyCode={product.priceRange.minVariantPrice.currencyCode}
@@ -1119,13 +1188,9 @@ export const ProductCard = memo(
           ) : showCartActions ? (
             <>
               <div className="flex min-w-0 items-baseline justify-between gap-2">
-                  <Link
-                    href={productHref}
-                    prefetch={false}
-                    className="min-w-0 truncate text-[15px] font-medium leading-none text-foreground pointer-events-auto"
-                  >
+                <ProductTitleLink className="min-w-0 truncate text-[15px] font-medium leading-none text-foreground pointer-events-auto">
                   {product.title}
-                </Link>
+                </ProductTitleLink>
                 <MemberPrice
                   amount={product.priceRange.minVariantPrice.amount}
                   currencyCode={product.priceRange.minVariantPrice.currencyCode}
