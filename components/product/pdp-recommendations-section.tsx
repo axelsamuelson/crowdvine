@@ -11,13 +11,14 @@ import {
 import { DEFAULT_WINE_IMAGE_PATH } from "@/lib/constants";
 import { useLocalizedPaths } from "@/lib/hooks/use-localized-paths";
 import { useTranslations } from "@/lib/hooks/use-translations";
+import type { AppLocale } from "@/lib/i18n/locale";
 import { getProductListPriceSek } from "@/lib/price-breakdown";
 import { producerDisplayName } from "@/lib/producer-display-name";
 import type {
   PdpRecommendation,
   PdpRecommendationsResult,
 } from "@/lib/product/recommendations";
-import { formatPrice } from "@/lib/shopify/utils";
+import { formatMoney } from "@/lib/shopping-context/format";
 import { cn } from "@/lib/utils";
 
 interface PdpRecommendationsSectionProps {
@@ -28,16 +29,21 @@ interface PdpRecommendationsSectionProps {
 }
 
 /**
- * Prototyp C reco card: image 4:5, name + price row, producer under.
+ * Prototyp C reco card: image 4:5 on warm plate, name/price/producer.
  * Hover: 1px ink ring only (no lift / scale).
+ *
+ * Mobile: name → producer → price (semibold).
+ * Desktop: name left, price right; producer under (col-span-full).
  */
 function PdpRecoCard({
   recommendation,
   productHref,
+  locale,
   onClick,
 }: {
   recommendation: PdpRecommendation;
   productHref: string;
+  locale: AppLocale;
   onClick?: () => void;
 }) {
   const { product } = recommendation;
@@ -50,7 +56,9 @@ function PdpRecoCard({
   const amount =
     listPriceSek ?? (Number.isFinite(parsedAmount) ? parsedAmount : 0);
   const currency = product.priceRange.minVariantPrice.currencyCode || "SEK";
-  const priceLabel = formatPrice(amount, currency);
+  // formatMoney (not formatPrice): EN+SEK → "150 SEK"; SV → "150 kr".
+  // formatPrice only takes intlLocale + narrowSymbol and cannot emit "SEK" for EN.
+  const priceLabel = formatMoney(amount, currency, locale, { round: "round" });
 
   const image =
     product.featuredImage ||
@@ -70,14 +78,14 @@ function PdpRecoCard({
         "hover:shadow-[0_0_0_1px_#0a0a0a]",
       )}
     >
-      {/* Same plate as PLP / ProductCard image area: bg-muted */}
-      <div className="relative aspect-[4/5] w-full bg-muted">
+      {/* Prototyp C plate: warm #faf5ee, full bottle via object-contain */}
+      <div className="relative aspect-[4/5] w-full bg-[#faf5ee]">
         <Image
           src={imageUrl}
           alt={image?.altText || product.title}
           fill
           sizes="(max-width: 768px) 50vw, 25vw"
-          className="object-cover"
+          className="object-contain"
           quality={80}
         />
       </div>
@@ -85,11 +93,12 @@ function PdpRecoCard({
         <span className="text-sm font-semibold leading-snug text-foreground">
           {product.title}
         </span>
-        <span className="text-sm font-medium leading-snug text-foreground md:justify-self-end">
+        {/* Desktop: price top-right. Mobile: order after producer. */}
+        <span className="order-3 text-sm font-semibold leading-snug text-foreground md:order-none md:justify-self-end md:font-medium">
           {priceLabel}
         </span>
         {shownProducer ? (
-          <span className="col-span-full text-[13px] leading-snug text-[#5c5c5c]">
+          <span className="order-2 col-span-full text-[13px] leading-snug text-foreground/70 md:order-none">
             {shownProducer}
           </span>
         ) : null}
@@ -99,31 +108,31 @@ function PdpRecoCard({
 }
 
 /**
- * PDP “Rekommenderade viner” / “Liknande vin” — prototyp C grid.
- * Replaces the previous dual-carousel ProductCard layout for this section only.
+ * PDP “Rekommenderade viner” / “Liknande vin” — prototyp C grid (max 4).
  * Analytics: section=similar, surface=carousel (same props as PR348).
- * position is 0-based within the grid.
+ * position is 0-based within the displayed grid.
  */
 export function PdpRecommendationsSection({
   recommendations,
   productId,
   className,
 }: PdpRecommendationsSectionProps) {
-  const { t } = useTranslations();
+  const { t, context } = useTranslations();
+  const locale = context.locale;
   const paths = useLocalizedPaths();
-  const similar = recommendations.similar;
+  const displayedSimilar = recommendations.similar.slice(0, 4);
 
   const onVisible = useCallback(() => {
-    if (!productId || similar.length === 0) return;
+    if (!productId || displayedSimilar.length === 0) return;
     trackPdpRecoView({
       section: "similar",
       surface: "carousel",
-      itemCount: similar.length,
+      itemCount: displayedSimilar.length,
       productId,
     });
-  }, [productId, similar.length]);
+  }, [productId, displayedSimilar.length]);
 
-  if (similar.length === 0) return null;
+  if (displayedSimilar.length === 0) return null;
 
   const title = t("product.pdp.recommendationsTitle");
   const subtitle = t("product.pdp.reasonSimilar");
@@ -137,11 +146,12 @@ export function PdpRecommendationsSection({
         {subtitle}
       </p>
       <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-3">
-        {similar.map((recommendation, index) => (
+        {displayedSimilar.map((recommendation, index) => (
           <PdpRecoCard
             key={recommendation.product.id}
             recommendation={recommendation}
             productHref={paths.product(recommendation.product.handle)}
+            locale={locale}
             onClick={
               productId
                 ? () => {
