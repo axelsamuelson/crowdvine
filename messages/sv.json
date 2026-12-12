@@ -425,7 +425,10 @@
       "producerBandKicker": "Producent",
       "producerBandEmpty": "Inga andra viner från {producer} finns i sortimentet just nu.",
       "producerBandMoreAbout": "Mer om {producer}",
-      "producerBandSeeAll": "Se alla {n} viner från {producer}"
+      "producerBandSeeAll": "Se alla {n} viner från {producer}",
+      "galleryPrevious": "Föregående bild",
+      "galleryNext": "Nästa bild",
+      "galleryLabel": "Produktbilder, bild {current} av {total}"
     }
   },
   "zone": {

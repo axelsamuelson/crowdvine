@@ -425,7 +425,10 @@
       "producerBandKicker": "Producer",
       "producerBandEmpty": "No other wines from {producer} are available right now.",
       "producerBandMoreAbout": "More about {producer}",
-      "producerBandSeeAll": "See all {n} wines from {producer}"
+      "producerBandSeeAll": "See all {n} wines from {producer}",
+      "galleryPrevious": "Previous image",
+      "galleryNext": "Next image",
+      "galleryLabel": "Product images, image {current} of {total}"
     }
   },
   "zone": {
