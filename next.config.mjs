@@ -4,11 +4,22 @@ import { fileURLToPath } from "url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const nextConfig = {
+  // Hide the Next.js Dev Tools "N" badge in local screenshots / review.
+  // Production builds never show it regardless.
+  devIndicators: false,
   turbopack: {
     root: __dirname,
   },
   /** Bundled Chromium (@sparticuz/chromium) must not be webpack-bundled into serverless chunks. */
   serverExternalPackages: ["@sparticuz/chromium", "playwright-core", "sharp"],
+  async rewrites() {
+    return {
+      beforeFiles: [
+        { source: "/_dw", destination: "/dw" },
+        { source: "/_dw/:path*", destination: "/dw/:path*" },
+      ],
+    };
+  },
   async headers() {
     return [
       {

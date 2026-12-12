@@ -29,6 +29,7 @@ import {
   defaultOpenGraphImages,
   pageTwitterCard,
 } from "@/lib/seo/default-social";
+import { DIRTY_WINE_CONFIG } from "@/lib/site-config";
 import { getPublicSiteConfig } from "@/lib/site-config-server";
 import { formatPrice } from "@/lib/shopify/utils";
 import type { Product } from "@/lib/shopify/types";
@@ -39,22 +40,21 @@ function getVintageFromTitle(title: string | null | undefined): number | null {
   return match ? parseInt(match[1], 10) : null;
 }
 
-/** Anonymous B2C host for ISR — Dirtywine hydrates client-side. */
-const PDP_ISR_HOST: string | null = null;
-
 export async function fetchProductForLocale(
   handle: string,
   locale: AppLocale,
+  isB2BSite = false,
 ): Promise<Product | null> {
-  return fetchCachedProductForLocale(handle, locale, PDP_ISR_HOST);
+  return fetchCachedProductForLocale(handle, locale, isB2BSite);
 }
 
 export async function buildProductPdpMetadata(
   handle: string,
   locale: AppLocale,
   pathSegment: ProductPathSegment,
+  isB2BSite = false,
 ): Promise<Metadata> {
-  const product = await fetchProductForLocale(handle, locale);
+  const product = await fetchProductForLocale(handle, locale, isB2BSite);
 
   if (!product) return notFound();
 
@@ -63,11 +63,12 @@ export async function buildProductPdpMetadata(
     tags: product.tags,
     catalogAvailableForSale: product.catalogAvailableForSale,
   });
+  const origin = isB2BSite ? DIRTY_WINE_CONFIG.baseUrl : PACT_PUBLIC_ORIGIN;
   const urls = productPageUrls(handle);
-  const canonical = `${PACT_PUBLIC_ORIGIN}${productPagePath(handle, pathSegment)}`;
+  const canonical = `${origin}${productPagePath(handle, pathSegment)}`;
   const title = product.seo.title || product.title;
   const description = product.seo.description || product.description || "";
-  const config = getPublicSiteConfig();
+  const config = isB2BSite ? DIRTY_WINE_CONFIG : getPublicSiteConfig();
   const ogImages = url
     ? [
         {
@@ -90,14 +91,16 @@ export async function buildProductPdpMetadata(
         follow: indexable,
       },
     },
-    alternates: {
-      canonical,
-      languages: {
-        "sv-SE": urls.sv,
-        en: urls.en,
-        "x-default": urls.xDefault,
-      },
-    },
+    alternates: isB2BSite
+      ? { canonical }
+      : {
+          canonical,
+          languages: {
+            "sv-SE": urls.sv,
+            en: urls.en,
+            "x-default": urls.xDefault,
+          },
+        },
     openGraph: {
       title,
       description,
@@ -162,24 +165,27 @@ export async function renderProductPdpPage(options: {
   handle: string;
   locale: AppLocale;
   pathSegment: ProductPathSegment;
+  isB2BSite?: boolean;
 }) {
   const { handle, locale, pathSegment } = options;
+  const isB2BSite = options.isB2BSite === true;
+  const origin = isB2BSite ? DIRTY_WINE_CONFIG.baseUrl : PACT_PUBLIC_ORIGIN;
   const [product, config] = await Promise.all([
-    fetchCachedProductForLocale(handle, locale, PDP_ISR_HOST),
-    Promise.resolve(getPublicSiteConfig()),
+    fetchCachedProductForLocale(handle, locale, isB2BSite),
+    Promise.resolve(isB2BSite ? DIRTY_WINE_CONFIG : getPublicSiteConfig()),
   ]);
 
   if (!product) notFound();
 
-  const productUrl = `${PACT_PUBLIC_ORIGIN}${productPagePath(handle, pathSegment)}`;
-  const includeB2cReturnPolicy = true;
+  const productUrl = `${origin}${productPagePath(handle, pathSegment)}`;
+  const includeB2cReturnPolicy = !isB2BSite;
   const directDeliveryAvailable =
     includeB2cReturnPolicy &&
     buildDirectBoxUiAvailability({ countryCode: "SE" }).deliverySelectable;
 
   const recommendationsPromise =
     product.productType === "wine"
-      ? fetchPdpRecommendationsForWine(product, { host: PDP_ISR_HOST }).catch(
+      ? fetchPdpRecommendationsForWine(product, { isB2BSite }).catch(
           () => ({
             sameProducer: [],
             similar: [],
@@ -290,7 +296,7 @@ export async function renderProductPdpPage(options: {
           <PdpRecommendationsAsync
             product={product}
             locale={locale}
-            host={PDP_ISR_HOST}
+            isB2BSite={isB2BSite}
             recommendationsPromise={recommendationsPromise}
           />
         }

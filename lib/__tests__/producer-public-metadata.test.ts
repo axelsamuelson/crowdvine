@@ -6,6 +6,14 @@ vi.mock("@/lib/crowdvine/producer-by-slug-data", () => ({
 
 vi.mock("@/lib/site-config-server", () => ({
   getSiteConfig: vi.fn(),
+  getPublicSiteConfig: () => ({
+    name: "PACT",
+    siteName: "PACT Wines",
+    baseUrl: "https://pactwines.com",
+    defaultTitle: "PACT",
+    defaultDescription: "desc",
+    twitterHandle: "@pact",
+  }),
 }));
 
 vi.mock("@/lib/crowdvine/products-data", () => ({

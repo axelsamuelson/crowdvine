@@ -26,9 +26,10 @@ import {
 } from "@/lib/shopping-context/format";
 import {
   aggregateB2BPalletStockWithFullPalletTotals,
+  b2bAvailabilityForWine,
   B2B_PALLET_ITEM_STOCK_SELECT,
-  fetchB2BWineAvailability,
-  fetchB2BWineIsNew,
+  fetchB2BPalletAssortment,
+  type B2BPalletAssortment,
   type B2BWineAvailability,
 } from "@/lib/b2b-pallet-stock";
 import { applyB2BPalletShippedSortIfNeeded } from "@/lib/b2b-pallet-shipped-sort";
@@ -438,22 +439,42 @@ export async function fetchProductsData(params?: {
   /** When set, only these wine ids. */
   ids?: readonly string[];
 }): Promise<ProductData[]> {
-  const idList = (params?.ids ?? []).filter((id) => id.length > 0);
-  const limit = idList.length > 0 ? idList.length : (params?.limit ?? 200);
   const sortKey = params?.sortKey || "RELEVANCE";
   const reverse = params?.reverse ?? false;
-  // Missing host / omitted flag must stay B2C so pact pages never hide wines.
+  // Missing flag must stay B2C so pact pages never hide wines.
   const isB2BSite = params?.isB2BSite ?? false;
   const wineLocale: WineLocale = params?.locale ?? "sv";
-  // Hidden wines / exact grape match run after the SQL limit, so the read
-  // must cover the live catalog before the caller's limit is applied.
-  const needsBroadPool =
-    isB2BSite || Boolean(params?.filterGrape);
-  const sqlLimit = needsBroadPool ? Math.max(limit, 5000) : limit;
+  const callerLimit = params?.limit ?? 200;
   const { displayCurrencyCode, sekToDisplayRate } =
     await resolveProductDisplayCurrency(params);
 
   const sb = getSupabaseAdmin();
+  let assortment: B2BPalletAssortment | null = null;
+  let idList = (params?.ids ?? []).filter((id) => id.length > 0);
+  if (isB2BSite) {
+    assortment = await fetchB2BPalletAssortment(sb);
+    const palletIds = new Set(assortment.wineIds);
+    idList =
+      idList.length > 0
+        ? idList.filter((id) => palletIds.has(id))
+        : assortment.wineIds;
+    if (idList.length === 0) return [];
+  }
+  const explicitIds = (params?.ids ?? []).some((id) => id.length > 0);
+  const limit = isB2BSite
+    ? explicitIds
+      ? idList.length
+      : callerLimit
+    : idList.length > 0
+      ? idList.length
+      : callerLimit;
+  // B2C exact grape match runs after the SQL limit (#343). B2B is pallet-scoped.
+  const needsBroadPool = Boolean(params?.filterGrape);
+  const sqlLimit = isB2BSite
+    ? idList.length
+    : needsBroadPool
+      ? Math.max(limit, 5000)
+      : limit;
 
   const winesSelect = `
       id,
@@ -480,6 +501,7 @@ export async function fetchProductsData(params?: {
       is_natural,
       available_for_sale,
       source_type,
+      source_name,
       created_at,
       producers!inner(name, display_name, is_live, boost_active, country_code, ${PRODUCER_ORGANIC_VERIFY_SELECT})
     `;
@@ -565,7 +587,7 @@ export async function fetchProductsData(params?: {
       id, wine_name, vintage, grape_varieties, color, handle, base_price_cents,
       cost_amount, cost_currency, exchange_rate, alcohol_tax_cents, margin_percentage,
       b2b_margin_percentage, b2b_stock, label_image_path, producer_id, description,
-      description_html, tags, farming, region, is_natural, available_for_sale, source_type, created_at,
+      description_html, tags, farming, region, is_natural, available_for_sale, source_type, source_name, created_at,
       producers!inner(${producerEmbed})
     `;
     if (
@@ -674,49 +696,52 @@ export async function fetchProductsData(params?: {
   const wineIds = rawData.map((wine: any) => wine.id) || [];
   const wineImagesMap = new Map<string, any[]>();
 
-  const [
-    { stockMap: b2bStockMap, shippingMap: b2bShippingMap },
-    rateMap,
-    wineImagesResult,
-  ] = await Promise.all([
-      isB2BSite
-        ? fetchB2BStockAndShippingFromPallets(sb, wineIds)
-        : Promise.resolve({
-            stockMap: new Map<string, number>(),
-            shippingMap: new Map<string, number>(),
-          }),
-      fetchExchangeRatesMap(currencies),
-      wineIds.length > 0
-        ? sb
-            .from("wine_images")
-            .select("wine_id, image_path, alt_text, sort_order, is_primary")
-            .in("wine_id", wineIds)
-            .order("sort_order", { ascending: true })
-        : Promise.resolve({ data: [] as any[] }),
-    ]);
+  const imageQuery =
+    wineIds.length > 0
+      ? sb
+          .from("wine_images")
+          .select("wine_id, image_path, alt_text, sort_order, is_primary")
+          .in("wine_id", wineIds)
+          .order("sort_order", { ascending: true })
+      : Promise.resolve({ data: [] as any[] });
 
-  const sellableStockByWineId = new Map<string, number | null>();
-  if (isB2BSite) {
-    for (const wine of rawData) {
-      const wineId = typeof wine?.id === "string" ? wine.id : "";
-      if (!wineId) continue;
+  let b2bStockMap = new Map<string, number>();
+  let b2bShippingMap = new Map<string, number>();
+  let rateMap: Record<string, number>;
+  let wineImagesResult: { data?: any[] | null };
+
+  if (isB2BSite && assortment) {
+    b2bStockMap = assortment.stockMap;
+    b2bShippingMap = assortment.shippingMap;
+    [rateMap, wineImagesResult] = await Promise.all([
+      fetchExchangeRatesMap(currencies),
+      imageQuery,
+    ]);
+  } else {
+    const [rates, images] = await Promise.all([
+      fetchExchangeRatesMap(currencies),
+      imageQuery,
+    ]);
+    rateMap = rates;
+    wineImagesResult = images;
+  }
+
+  const b2bAvailabilityByWineId = new Map<string, B2BWineAvailability>();
+  if (isB2BSite && assortment) {
+    for (const wineId of wineIds) {
       const fromPallets = b2bStockMap.get(wineId);
-      sellableStockByWineId.set(
+      b2bAvailabilityByWineId.set(
         wineId,
-        fromPallets != null
-          ? fromPallets
-          : wine.b2b_stock != null
-            ? Number(wine.b2b_stock)
-            : null,
+        b2bAvailabilityForWine(
+          wineId,
+          fromPallets != null ? fromPallets : 0,
+          assortment,
+        ),
       );
     }
   }
-  const b2bAvailabilityByWineId = isB2BSite
-    ? await fetchB2BWineAvailability(sb, wineIds, sellableStockByWineId)
-    : new Map<string, B2BWineAvailability>();
-  const b2bIsNewWineIds = isB2BSite
-    ? await fetchB2BWineIsNew(sb, wineIds)
-    : new Set<string>();
+  const b2bIsNewWineIds =
+    isB2BSite && assortment ? assortment.isNew : new Set<string>();
 
   wineImagesResult.data?.forEach((image: any) => {
     if (!wineImagesMap.has(image.wine_id)) wineImagesMap.set(image.wine_id, []);
@@ -734,9 +759,11 @@ export async function fetchProductsData(params?: {
     const b2bStock =
       b2bStockFromPallets != null
         ? b2bStockFromPallets
-        : i.b2b_stock != null
-          ? Number(i.b2b_stock)
-          : null;
+        : isB2BSite
+          ? null
+          : i.b2b_stock != null
+            ? Number(i.b2b_stock)
+            : null;
     const availableForSale = resolveProductAvailableForSale({
       isB2BSite,
       b2bStock,
@@ -797,6 +824,11 @@ export async function fetchProductsData(params?: {
       sourceType:
         typeof i.source_type === "string" && i.source_type.trim()
           ? i.source_type.trim()
+          : null,
+      sourceName:
+        typeof (i as { source_name?: string | null }).source_name === "string" &&
+        (i as { source_name?: string | null }).source_name!.trim()
+          ? (i as { source_name?: string | null }).source_name!.trim()
           : null,
       producerBoostActive: (i.producers as { boost_active?: boolean } | null)?.boost_active === true,
       ...producerOrganicVerificationFields(i.producers),
@@ -947,11 +979,11 @@ export async function fetchCollectionProductsData(
   const limit = params?.limit ?? 200;
   const isB2BSite = params?.isB2BSite ?? false;
   const wineLocale: WineLocale = params?.locale ?? "sv";
-  const sqlLimit = isB2BSite ? Math.max(limit, 5000) : limit;
   const { displayCurrencyCode, sekToDisplayRate } =
     await resolveProductDisplayCurrency(params);
 
   if (collectionId === "wine-boxes-collection") {
+    if (isB2BSite) return [];
     const calculations = await getAllWineBoxCalculations();
     if (calculations.length === 0) return [];
 
@@ -1074,6 +1106,15 @@ export async function fetchCollectionProductsData(
     return [];
   }
 
+  let assortment: B2BPalletAssortment | null = null;
+  if (isB2BSite) {
+    assortment = await fetchB2BPalletAssortment(sb);
+    if (assortment.wineIds.length === 0) return [];
+  }
+  const sqlLimit = isB2BSite ? assortment!.wineIds.length : limit;
+  const restrictToPallet = (query: any) =>
+    assortment ? query.in("id", assortment.wineIds) : query;
+
   const collSelect = `
       id,
       wine_name,
@@ -1095,14 +1136,17 @@ export async function fetchCollectionProductsData(
       region,
       available_for_sale,
       source_type,
+      source_name,
       producers(name, display_name, boost_active, ${PRODUCER_ORGANIC_VERIFY_SELECT})
     `;
   let collQuery = applyWineCollectionSearch(
-    sb
-      .from("wines")
-      .select(collSelect)
-      .eq("is_live", true)
-      .eq("producer_id", collectionId),
+    restrictToPallet(
+      sb
+        .from("wines")
+        .select(collSelect)
+        .eq("is_live", true)
+        .eq("producer_id", collectionId),
+    ),
     params?.searchQuery,
   );
   let collResult = await collQuery.limit(sqlLimit);
@@ -1119,11 +1163,13 @@ export async function fetchCollectionProductsData(
         "",
       );
       collQuery = applyWineCollectionSearch(
-        sb
-          .from("wines")
-          .select(collSelectWithoutVerify)
-          .eq("is_live", true)
-          .eq("producer_id", collectionId),
+        restrictToPallet(
+          sb
+            .from("wines")
+            .select(collSelectWithoutVerify)
+            .eq("is_live", true)
+            .eq("producer_id", collectionId),
+        ),
         params?.searchQuery,
       );
       collResult = await collQuery.limit(sqlLimit);
@@ -1136,10 +1182,12 @@ export async function fetchCollectionProductsData(
           "",
         );
         collQuery = applyWineCollectionSearch(
-          sb
-            .from("wines")
-            .select(collSelectWithoutVerify)
-            .eq("producer_id", collectionId),
+          restrictToPallet(
+            sb
+              .from("wines")
+              .select(collSelectWithoutVerify)
+              .eq("producer_id", collectionId),
+          ),
           params?.searchQuery,
         );
         collResult = await collQuery.limit(sqlLimit);
@@ -1171,31 +1219,31 @@ export async function fetchCollectionProductsData(
     (producerData as { boost_active?: boolean } | null)?.boost_active === true;
 
   const collWineIds = collData.map((w: any) => w.id) || [];
-  const { stockMap: collB2bStockMap, shippingMap: collB2bShippingMap } =
-    await fetchB2BStockAndShippingFromPallets(sb, collWineIds);
+  const palletStock = isB2BSite
+    ? {
+        stockMap: assortment?.stockMap ?? new Map<string, number>(),
+        shippingMap: assortment?.shippingMap ?? new Map<string, number>(),
+      }
+    : await fetchB2BStockAndShippingFromPallets(sb, collWineIds);
+  const collB2bStockMap = palletStock.stockMap;
+  const collB2bShippingMap = palletStock.shippingMap;
 
-  const collSellableStock = new Map<string, number | null>();
-  if (isB2BSite) {
-    for (const wine of collData) {
-      const wineId = typeof wine?.id === "string" ? wine.id : "";
-      if (!wineId) continue;
+  const collAvailability = new Map<string, B2BWineAvailability>();
+  if (isB2BSite && assortment) {
+    for (const wineId of collWineIds) {
       const fromPallets = collB2bStockMap.get(wineId);
-      collSellableStock.set(
+      collAvailability.set(
         wineId,
-        fromPallets != null
-          ? fromPallets
-          : wine.b2b_stock != null
-            ? Number(wine.b2b_stock)
-            : null,
+        b2bAvailabilityForWine(
+          wineId,
+          fromPallets != null ? fromPallets : 0,
+          assortment,
+        ),
       );
     }
   }
-  const collAvailability = isB2BSite
-    ? await fetchB2BWineAvailability(sb, collWineIds, collSellableStock)
-    : new Map<string, B2BWineAvailability>();
-  const collIsNewWineIds = isB2BSite
-    ? await fetchB2BWineIsNew(sb, collWineIds)
-    : new Set<string>();
+  const collIsNewWineIds =
+    isB2BSite && assortment ? assortment.isNew : new Set<string>();
 
   const collectionProducts = collData.map((i: any) => {
     const grapeVarieties = Array.isArray(i.grape_varieties)
@@ -1206,9 +1254,11 @@ export async function fetchCollectionProductsData(
     const b2bStock =
       b2bStockFromPallets != null
         ? b2bStockFromPallets
-        : i.b2b_stock != null
-          ? Number(i.b2b_stock)
-          : null;
+        : isB2BSite
+          ? null
+          : i.b2b_stock != null
+            ? Number(i.b2b_stock)
+            : null;
     const availableForSale = resolveProductAvailableForSale({
       isB2BSite,
       b2bStock,
@@ -1240,6 +1290,11 @@ export async function fetchCollectionProductsData(
       sourceType:
         typeof i.source_type === "string" && i.source_type.trim()
           ? i.source_type.trim()
+          : null,
+      sourceName:
+        typeof (i as { source_name?: string | null }).source_name === "string" &&
+        (i as { source_name?: string | null }).source_name!.trim()
+          ? (i as { source_name?: string | null }).source_name!.trim()
           : null,
       producerBoostActive:
         collectionProducerBoostActive ||

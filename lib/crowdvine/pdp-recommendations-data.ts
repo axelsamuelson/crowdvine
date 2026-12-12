@@ -1,4 +1,3 @@
-import { isB2BHost } from "@/lib/b2b-site";
 import {
   fetchCollectionProductsData,
   fetchProductsData,
@@ -17,7 +16,7 @@ import type { Product } from "@/lib/shopify/types";
 export async function fetchPdpRecommendationsForWine(
   product: Product,
   params?: {
-    host?: string | null;
+    isB2BSite?: boolean;
     maxTotal?: number;
   },
 ): Promise<PdpRecommendationsResult> {
@@ -29,7 +28,7 @@ export async function fetchPdpRecommendationsForWine(
 
   if (product.productType !== "wine" || !product.id) return empty;
 
-  const isB2BSite = isB2BHost(params?.host ?? null, null);
+  const isB2BSite = params?.isB2BSite === true;
   const anchor = extractSimilaritySignals(product);
 
   /** Keep list prices in SEK — client converts via shopping context (matches PDP hero). */

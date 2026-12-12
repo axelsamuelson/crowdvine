@@ -1,4 +1,6 @@
 import type { AppLocale } from "@/lib/i18n/locale";
+import { normalizeCountryCode } from "@/lib/market/country-registry";
+import { displayCurrencyForCountry } from "@/lib/market/shopping-context-label";
 import { PACT_CONFIG } from "@/lib/site-config";
 
 /**
@@ -101,6 +103,40 @@ export const PRODUCER_BOXES_COPY = {
     loadError: "The wine list could not be loaded.",
   },
 } as const;
+
+/** Price sentence inside the intro; SE keeps kronor, others use display currency. */
+export const PRODUCER_BOXES_INTRO_PRICE_SHOWN = {
+  sv: {
+    se: "Priset visas i kronor inklusive moms.",
+    foreign:
+      "Priset visas i {currency}, omräknat från kronor inklusive moms. Du betalar i SEK.",
+  },
+  en: {
+    se: "The price is shown in kronor including VAT.",
+    foreign:
+      "The price is shown in {currency}, converted from SEK including VAT. You pay in SEK.",
+  },
+} as const;
+
+/**
+ * Full intro with the price sentence matched to ship-to display currency.
+ * Sweden keeps the kronor line embedded in PRODUCER_BOXES_COPY.intro.
+ */
+export function producerBoxesIntro(
+  locale: AppLocale,
+  countryCode: string | null | undefined,
+): string {
+  const base = PRODUCER_BOXES_COPY[locale].intro;
+  const seSentence = PRODUCER_BOXES_INTRO_PRICE_SHOWN[locale].se;
+  const code = normalizeCountryCode(countryCode) ?? "SE";
+  if (code === "SE") return base;
+  const currency = displayCurrencyForCountry(code);
+  const foreign = PRODUCER_BOXES_INTRO_PRICE_SHOWN[locale].foreign.replaceAll(
+    "{currency}",
+    currency,
+  );
+  return base.replace(seSentence, foreign);
+}
 
 export interface ProducerBoxTextLink {
   phrase: string;
