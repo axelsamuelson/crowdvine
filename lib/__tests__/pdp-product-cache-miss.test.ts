@@ -31,12 +31,12 @@ describe("fetchCachedProductForLocale", () => {
     );
 
     await expect(
-      fetchCachedProductForLocale("supernova-2024", "en", "pactwines.com"),
+      fetchCachedProductForLocale("supernova-2024", "en", false),
     ).resolves.toBeNull();
     expect(getCrowdvineProductByHandle).toHaveBeenCalledWith({
       handle: "supernova-2024",
       locale: "en",
-      host: "pactwines.com",
+      isB2BSite: false,
     });
   });
 
@@ -49,7 +49,7 @@ describe("fetchCachedProductForLocale", () => {
     );
 
     await expect(
-      fetchCachedProductForLocale("supernova-2024", "en", "pactwines.com"),
+      fetchCachedProductForLocale("supernova-2024", "en", false),
     ).resolves.toEqual(product);
   });
 });

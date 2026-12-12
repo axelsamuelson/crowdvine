@@ -3,10 +3,8 @@ import { Suspense } from "react";
 import { ProductListShell } from "../../components/product-list-shell";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { notFound } from "next/navigation";
-import { headers } from "next/headers";
 import { DEFAULT_WINE_IMAGE_PATH } from "@/lib/constants";
-import { isB2BHost } from "@/lib/b2b-site";
-import { fetchHiddenB2BWineIds } from "@/lib/b2b-pallet-stock";
+import { fetchB2BPalletAssortment } from "@/lib/b2b-pallet-stock";
 import { b2cWholeKronorFromOre } from "@/lib/cart/b2c-line-pricing";
 import { wineDisplayTitle } from "@/lib/wine-display-title";
 import { producerDisplayName } from "@/lib/producer-display-name";
@@ -25,7 +23,10 @@ interface PageProps {
   params: Promise<{ groupId: string }>;
 }
 
-export default async function ProducerGroupPage({ params }: PageProps) {
+export async function renderProducerGroupPage(
+  { params }: PageProps,
+  isB2BSite: boolean,
+) {
   const { groupId } = await params;
   const sb = getSupabaseAdmin();
 
@@ -96,21 +97,14 @@ export default async function ProducerGroupPage({ params }: PageProps) {
     notFound();
   }
 
-  const headerList = await headers();
-  const hiddenWineIds = isB2BHost(
-    headerList.get("x-forwarded-host") ?? headerList.get("host"),
-  )
-    ? await fetchHiddenB2BWineIds(
-        sb,
-        (wines || [])
-          .map((wine: { id?: unknown }) => wine.id)
-          .filter((id): id is string => typeof id === "string"),
-      )
-    : new Set<string>();
-  const visibleWines = (wines || []).filter(
-    (wine: { id?: unknown }) =>
-      typeof wine.id === "string" && !hiddenWineIds.has(wine.id),
-  );
+  const assortmentIds = isB2BSite
+    ? new Set((await fetchB2BPalletAssortment(sb)).wineIds)
+    : null;
+  const visibleWines = (wines || []).filter((wine: { id?: unknown }) => {
+    if (typeof wine.id !== "string") return false;
+    if (!assortmentIds) return true;
+    return assortmentIds.has(wine.id);
+  });
 
   // Convert to Shopify-compatible product format
   const products = visibleWines.map((wine: any) => {
@@ -210,4 +204,8 @@ export default async function ProducerGroupPage({ params }: PageProps) {
       </Suspense>
     </div>
   );
+}
+
+export default function ProducerGroupPage(props: PageProps) {
+  return renderProducerGroupPage(props, false);
 }

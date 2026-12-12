@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { headers } from "next/headers";
 import { permanentRedirect } from "next/navigation";
 
 import ProductList from "@/app/vin/components/product-list";
@@ -28,11 +27,10 @@ import {
 } from "@/lib/seo/producer-shop-metadata";
 import { getCollectionProducts } from "@/lib/shopify";
 import { notFoundUnlessShopSlug } from "@/lib/shop/shop-slug-resolution";
-import { isB2BHost } from "@/lib/b2b-site";
 import { getShoppingContextFromRequest } from "@/lib/shopping-context/server";
 import { fallbackShoppingContext } from "@/lib/shopping-context/defaults";
 import { DIRTY_WINE_CONFIG } from "@/lib/site-config";
-import { getSiteConfig } from "@/lib/site-config-server";
+import { getPublicSiteConfig } from "@/lib/site-config-server";
 import { categoryPageTitle } from "@/lib/seo/category-page-title";
 import { shopCategoryCanonicalUrl } from "@/lib/wine-category-canonical";
 import { localizeGeneratedCategoryCopy } from "@/lib/wine-shop-filter-categories";
@@ -74,10 +72,13 @@ export async function generateStaticParams() {
   return WINE_CATEGORIES_EN.map((c) => ({ category: c.slug }));
 }
 
-export async function generateMetadata(props: {
-  params: Promise<{ category: string }>;
-  searchParams?: Promise<{ [key: string]: string | string[] | undefined }>;
-}): Promise<Metadata> {
+export async function buildWineCategoryMetadata(
+  props: {
+    params: Promise<{ category: string }>;
+    searchParams?: Promise<{ [key: string]: string | string[] | undefined }>;
+  },
+  isB2BSite: boolean,
+): Promise<Metadata> {
   const [{ category: slug }, searchParams] = await Promise.all([
     props.params,
     props.searchParams ?? Promise.resolve({}),
@@ -91,26 +92,21 @@ export async function generateMetadata(props: {
 
   if (resolved.kind === "category") {
     const category = resolved.category;
-    const headerList = await headers();
-    const isB2BSite = isB2BHost(
-      headerList.get("x-forwarded-host") ?? headerList.get("host"),
-    );
+    const origin = isB2BSite ? DIRTY_WINE_CONFIG.baseUrl : PACT_PUBLIC_ORIGIN;
     const regionBelowIndexMinimum =
       isWineRegionShopCategory(category) && category.filter.wineRegion
         ? await isWineRegionBelowIndexMinimum(category.filter.wineRegion)
         : false;
-    const [config, hasProducts] = await Promise.all([
-      getSiteConfig(),
-      catalogHasProducts({
-        ...wineCategoryCatalogFilters(category.filter),
-        isB2BSite,
-      }),
-    ]);
-    const pageUrl = `${PACT_PUBLIC_ORIGIN}/wine/${slug}`;
-    const canonicalUrl = shopCategoryCanonicalUrl(slug, "en", PACT_PUBLIC_ORIGIN);
+    const config = isB2BSite ? DIRTY_WINE_CONFIG : getPublicSiteConfig();
+    const hasProducts = await catalogHasProducts({
+      ...wineCategoryCatalogFilters(category.filter),
+      isB2BSite,
+    });
+    const pageUrl = `${origin}/wine/${slug}`;
+    const canonicalUrl = shopCategoryCanonicalUrl(slug, "en", origin);
 
     const title = categoryPageTitle(category.title, config.siteName);
-    const { metaDescription } = localizeGeneratedCategoryCopy(
+    const { metaDescription: generatedDescription } = localizeGeneratedCategoryCopy(
       category,
       config.siteName,
       config.baseUrl === DIRTY_WINE_CONFIG.baseUrl,
@@ -118,23 +114,29 @@ export async function generateMetadata(props: {
 
     return {
       title,
-      description: metaDescription,
+      description: isB2BSite
+        ? DIRTY_WINE_CONFIG.defaultDescription
+        : generatedDescription,
       robots: categoryPageRobots(slug, "en", searchParams, {
         emptyListing: !hasProducts,
         thinDynamicGrape: isThinDynamicGrapeCategory(category),
         regionBelowIndexMinimum,
       }),
-      alternates: {
-        canonical: canonicalUrl,
-        languages: {
-          en: pageUrl,
-          "sv-SE": `${PACT_PUBLIC_ORIGIN}/vin/${category.hreflang ?? ""}`,
-          "x-default": pageUrl,
-        },
-      },
+      alternates: isB2BSite
+        ? { canonical: canonicalUrl }
+        : {
+            canonical: canonicalUrl,
+            languages: {
+              en: pageUrl,
+              "sv-SE": `${PACT_PUBLIC_ORIGIN}/vin/${category.hreflang ?? ""}`,
+              "x-default": pageUrl,
+            },
+          },
       openGraph: {
         title: category.title,
-        description: metaDescription,
+        description: isB2BSite
+          ? DIRTY_WINE_CONFIG.defaultDescription
+          : generatedDescription,
         url: canonicalUrl,
         type: "website",
         locale: "en_US",
@@ -143,13 +145,17 @@ export async function generateMetadata(props: {
           locale: "en",
         }),
       },
-      twitter: pageTwitterCard(category.title, metaDescription),
+      twitter: pageTwitterCard(
+        category.title,
+        isB2BSite ? DIRTY_WINE_CONFIG.defaultDescription : generatedDescription,
+      ),
     };
   }
 
   const collection = resolved.collection;
-  const config = await getSiteConfig();
-  const shopUrl = `${PACT_PUBLIC_ORIGIN}${producerShopPagePath(collection.title, "en")}`;
+  const origin = isB2BSite ? DIRTY_WINE_CONFIG.baseUrl : PACT_PUBLIC_ORIGIN;
+  const config = isB2BSite ? DIRTY_WINE_CONFIG : getPublicSiteConfig();
+  const shopUrl = `${origin}${producerShopPagePath(collection.title, "en")}`;
   const producer = asProducerCollectionData(collection);
   const shopTitle = producerShopPageTitle(
     collection.title,
@@ -164,6 +170,7 @@ export async function generateMetadata(props: {
   const collectionProducts = await getCollectionProducts({
     collection: slug,
     limit: 1,
+    isB2BSite,
   });
   const emptyListing = collectionProducts.length === 0;
 
@@ -173,14 +180,16 @@ export async function generateMetadata(props: {
     robots: emptyListing
       ? emptyListingRobots(searchParams)
       : shopSearchParamsRobots(searchParams),
-    alternates: {
-      canonical: shopUrl,
-      languages: {
-        "sv-SE": `${PACT_PUBLIC_ORIGIN}${producerShopPagePath(collection.title, "sv")}`,
-        en: shopUrl,
-        "x-default": shopUrl,
-      },
-    },
+    alternates: isB2BSite
+      ? { canonical: shopUrl }
+      : {
+          canonical: shopUrl,
+          languages: {
+            "sv-SE": `${PACT_PUBLIC_ORIGIN}${producerShopPagePath(collection.title, "sv")}`,
+            en: shopUrl,
+            "x-default": shopUrl,
+          },
+        },
     openGraph: {
       title: shopTitle,
       description: shopDescription,
@@ -201,7 +210,14 @@ interface PageProps {
   searchParams?: Promise<{ [key: string]: string | string[] | undefined }>;
 }
 
-export default async function WineCategoryPage(props: PageProps) {
+export async function generateMetadata(props: PageProps): Promise<Metadata> {
+  return buildWineCategoryMetadata(props, false);
+}
+
+export async function renderWineCategoryPage(
+  props: PageProps,
+  isB2BSite: boolean,
+) {
   const { category: slug } = await props.params;
   const searchParams = await props.searchParams;
 
@@ -223,8 +239,9 @@ export default async function WineCategoryPage(props: PageProps) {
       "en",
       collection.displayName,
     );
-    const config = await getSiteConfig();
-    const shopUrl = `${PACT_PUBLIC_ORIGIN}${producerShopPagePath(collection.title, "en")}`;
+    const origin = isB2BSite ? DIRTY_WINE_CONFIG.baseUrl : PACT_PUBLIC_ORIGIN;
+    const config = isB2BSite ? DIRTY_WINE_CONFIG : getPublicSiteConfig();
+    const shopUrl = `${origin}${producerShopPagePath(collection.title, "en")}`;
     const producerCollection = asProducerCollectionData(collection);
 
     // Shop → producer shop PLP only. Profile lives in the editorial block, not crumbs.
@@ -249,12 +266,14 @@ export default async function WineCategoryPage(props: PageProps) {
 
     return (
       <>
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: JSON.stringify(breadcrumbJsonLd),
-          }}
-        />
+        {isB2BSite ? null : (
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{
+              __html: JSON.stringify(breadcrumbJsonLd),
+            }}
+          />
+        )}
         <div className="p-sides pt-8">
           <h1 className="mb-3 text-3xl font-medium tracking-[-0.02em] text-stone-900">
             {shopHeading}
@@ -264,6 +283,7 @@ export default async function WineCategoryPage(props: PageProps) {
           collection={slug}
           searchParams={searchParams}
           breadcrumbLabel={shopHeading}
+          isB2BSite={isB2BSite}
         />
         <ProducerShopEditorialBlock
           collection={producerCollection}
@@ -275,17 +295,11 @@ export default async function WineCategoryPage(props: PageProps) {
 
   const category = resolved.category;
 
-  const [config, shoppingContext] = await Promise.all([
-    getSiteConfig(),
-    getShoppingContextFromRequest({ skipUser: true }).catch(() =>
-      fallbackShoppingContext(),
-    ),
-  ]);
-
-  const headerList = await headers();
-  const isB2BSite = isB2BHost(
-    headerList.get("x-forwarded-host") ?? headerList.get("host"),
+  const config = isB2BSite ? DIRTY_WINE_CONFIG : getPublicSiteConfig();
+  const shoppingContext = await getShoppingContextFromRequest({ skipUser: true }).catch(() =>
+    fallbackShoppingContext(),
   );
+
   const rawProducts = await fetchProductsData({
     ...wineCategoryCatalogFilters(category.filter),
     isB2BSite,
@@ -300,7 +314,8 @@ export default async function WineCategoryPage(props: PageProps) {
   const allSourceSlugs = await getCachedAllWineSourceSlugs();
   const wineSourceSlugs = pickWineSourceSlugsForProducts(allSourceSlugs, wineIds);
 
-  const canonical = shopCategoryCanonicalUrl(slug, "en", PACT_PUBLIC_ORIGIN);
+  const origin = isB2BSite ? DIRTY_WINE_CONFIG.baseUrl : PACT_PUBLIC_ORIGIN;
+  const canonical = shopCategoryCanonicalUrl(slug, "en", origin);
   const { description, metaDescription } = localizeGeneratedCategoryCopy(
     category,
     config.siteName,
@@ -330,7 +345,7 @@ export default async function WineCategoryPage(props: PageProps) {
         "@type": "ListItem",
         position: 2,
         name: category.h1,
-        item: `${PACT_PUBLIC_ORIGIN}/wine/${slug}`,
+        item: `${origin}/wine/${slug}`,
       },
     ],
   };
@@ -360,39 +375,43 @@ export default async function WineCategoryPage(props: PageProps) {
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify(collectionJsonLd),
-        }}
-      />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify(breadcrumbJsonLd),
-        }}
-      />
-      {faqJsonLd ? (
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: JSON.stringify(faqJsonLd),
-          }}
-        />
-      ) : null}
+      {isB2BSite ? null : (
+        <>
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{
+              __html: JSON.stringify(collectionJsonLd),
+            }}
+          />
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{
+              __html: JSON.stringify(breadcrumbJsonLd),
+            }}
+          />
+          {faqJsonLd ? (
+            <script
+              type="application/ld+json"
+              dangerouslySetInnerHTML={{
+                __html: JSON.stringify(faqJsonLd),
+              }}
+            />
+          ) : null}
+        </>
+      )}
       <div className="p-sides py-8">
         <div className="mb-8 max-w-2xl">
           <h1 className="mb-3 text-3xl font-medium tracking-[-0.02em] text-stone-900">
             {category.h1}
           </h1>
-          {description.trim() ? (
+          {description.trim() && !isB2BSite ? (
             <p className="leading-relaxed text-stone-600">
               {description.includes("](")
                 ? renderArticleRichText(description, "category-description")
                 : description}
             </p>
           ) : null}
-          {category.descriptionLink ? (
+          {!isB2BSite && category.descriptionLink ? (
             <CategoryPillLinks
               heading="Explore"
               links={[
@@ -432,7 +451,7 @@ export default async function WineCategoryPage(props: PageProps) {
           />
         ) : null}
 
-        {category.longDescription ? (
+          {!isB2BSite && category.longDescription ? (
           <div className="mt-16 pt-12">
             <h2 className="mb-6 text-sm font-medium uppercase tracking-widest text-stone-400">
               {getCategoryLongDescriptionHeading(category)}
@@ -445,7 +464,7 @@ export default async function WineCategoryPage(props: PageProps) {
           </div>
         ) : null}
 
-        {category.tastingProfile?.length ? (
+        {!isB2BSite && category.tastingProfile?.length ? (
           <div className="mt-12">
             <h2 className="mb-6 text-sm font-medium uppercase tracking-widest text-stone-400">
               Tasting profile
@@ -463,7 +482,7 @@ export default async function WineCategoryPage(props: PageProps) {
           </div>
         ) : null}
 
-        {category.foodPairing ? (
+        {!isB2BSite && category.foodPairing ? (
           <div className="mt-12">
             <h2 className="mb-4 text-sm font-medium uppercase tracking-widest text-stone-400">
               Food pairing
@@ -474,7 +493,8 @@ export default async function WineCategoryPage(props: PageProps) {
           </div>
         ) : null}
 
-        {(category.aboutText ||
+        {!isB2BSite &&
+        (category.aboutText ||
           exploreLinks.length > 0 ||
           showLanguedocGuideLink) && (
           <div className="mt-12 pt-12">
@@ -512,10 +532,14 @@ export default async function WineCategoryPage(props: PageProps) {
           </div>
         )}
 
-        {category.faq?.length ? (
+        {!isB2BSite && category.faq?.length ? (
           <CategoryFaqSection h1={category.h1} locale="en" faq={category.faq} />
         ) : null}
       </div>
     </>
   );
+}
+
+export default function WineCategoryPage(props: PageProps) {
+  return renderWineCategoryPage(props, false);
 }

@@ -6,6 +6,7 @@ import { B2cOnly } from "@/components/commerce/b2c-only";
 import { CategoryFaqSection } from "@/components/shop/category-faq-section";
 import { CategoryPillLinks } from "@/components/shop/category-pill-links";
 import { ShopRegionLinks } from "@/components/shop/shop-region-links";
+import { FpackSeoEffects } from "@/components/shop/fpack-seo-effects";
 import { mapProductDataToShopProducts } from "@/lib/map-product-data-to-shop-product";
 import { getIndexableRegionLinks } from "@/lib/shop/indexable-region-links";
 import { getCachedShopProducts } from "@/lib/shop/cached-shop-products";
@@ -19,8 +20,15 @@ import { mapSortKeys } from "@/lib/shopify/utils";
 import { getPublicSiteConfig } from "@/lib/site-config-server";
 import { buildFaqPageJsonLd } from "@/lib/wine-category-faq";
 
-async function ShopRootJsonLd({ locale }: { locale: "sv" | "en" }) {
-  const content = getShopRootNaturalWineContent(locale, { isB2BSite: false });
+async function ShopRootJsonLd({
+  locale,
+  isB2BSite,
+}: {
+  locale: "sv" | "en";
+  isB2BSite: boolean;
+}) {
+  if (isB2BSite) return null;
+  const content = getShopRootNaturalWineContent(locale, { isB2BSite });
   const config = getPublicSiteConfig();
   const { sortKey, reverse } = mapSortKeys(DEFAULT_B2C_SHOP_SORT, "product");
   let rawProducts: Awaited<ReturnType<typeof getCachedShopProducts>> = [];
@@ -28,7 +36,7 @@ async function ShopRootJsonLd({ locale }: { locale: "sv" | "en" }) {
     rawProducts = await getCachedShopProducts({
       sortKey,
       reverse,
-      isB2BSite: false,
+      isB2BSite,
       displayCurrencyCode: "SEK",
       sekToDisplayRate: 1,
       locale,
@@ -121,8 +129,14 @@ async function ShopRootJsonLd({ locale }: { locale: "sv" | "en" }) {
   );
 }
 
-function ShopRootBelowFold({ locale }: { locale: "sv" | "en" }) {
-  const content = getShopRootNaturalWineContent(locale, { isB2BSite: false });
+function ShopRootBelowFold({
+  locale,
+  isB2BSite,
+}: {
+  locale: "sv" | "en";
+  isB2BSite: boolean;
+}) {
+  const content = getShopRootNaturalWineContent(locale, { isB2BSite });
   const exploreHref =
     locale === "sv" ? "/vin/rott-naturvin" : "/wine/red-natural-wine";
   const exploreLabel =
@@ -196,20 +210,22 @@ function ShopRootBelowFold({ locale }: { locale: "sv" | "en" }) {
             >
               {exploreLabel}
             </Link>
-            <B2cOnly>
-              <Link
-                href={guideHref}
-                className="text-sm text-stone-600 underline underline-offset-4 hover:text-stone-900"
-              >
-                {guideLabel}
-              </Link>
-              <Link
-                href={deliveryGuideHref}
-                className="text-sm text-stone-600 underline underline-offset-4 hover:text-stone-900"
-              >
-                {deliveryGuideLabel}
-              </Link>
-            </B2cOnly>
+            {isB2BSite ? null : (
+              <B2cOnly>
+                <Link
+                  href={guideHref}
+                  className="text-sm text-stone-600 underline underline-offset-4 hover:text-stone-900"
+                >
+                  {guideLabel}
+                </Link>
+                <Link
+                  href={deliveryGuideHref}
+                  className="text-sm text-stone-600 underline underline-offset-4 hover:text-stone-900"
+                >
+                  {deliveryGuideLabel}
+                </Link>
+              </B2cOnly>
+            )}
           </div>
         </div>
       </div>
@@ -224,18 +240,20 @@ function ShopRootBelowFold({ locale }: { locale: "sv" | "en" }) {
 export async function MainShopContent({
   searchParams,
   locale,
+  isB2BSite,
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
   locale: "sv" | "en";
+  isB2BSite: boolean;
 }) {
   const sp = await searchParams;
-  const content = getShopRootNaturalWineContent(locale, { isB2BSite: false });
+  const content = getShopRootNaturalWineContent(locale, { isB2BSite });
   const [regionLinks, styleLinks] = await Promise.all([
-    getIndexableRegionLinks(locale).catch((error) => {
+    getIndexableRegionLinks(locale, { isB2BSite }).catch((error) => {
       console.warn("Failed to resolve shop region links:", error);
       return [] as Awaited<ReturnType<typeof getIndexableRegionLinks>>;
     }),
-    getShopRootStylePillLinks(locale, false).catch((error) => {
+    getShopRootStylePillLinks(locale, isB2BSite).catch((error) => {
       console.warn("Failed to resolve shop style links:", error);
       return [] as Awaited<ReturnType<typeof getShopRootStylePillLinks>>;
     }),
@@ -246,7 +264,10 @@ export async function MainShopContent({
   return (
     <>
       <Suspense fallback={null}>
-        <ShopRootJsonLd locale={locale} />
+        <FpackSeoEffects />
+      </Suspense>
+      <Suspense fallback={null}>
+        <ShopRootJsonLd locale={locale} isB2BSite={isB2BSite} />
       </Suspense>
       <div className="p-sides pt-8">
         <div className="max-w-2xl">
@@ -272,8 +293,9 @@ export async function MainShopContent({
         collection={storeCatalog.rootCategoryId}
         searchParams={sp}
         locale={locale}
+        isB2BSite={isB2BSite}
       />
-      <ShopRootBelowFold locale={locale} />
+      <ShopRootBelowFold locale={locale} isB2BSite={isB2BSite} />
     </>
   );
 }

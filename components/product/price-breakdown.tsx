@@ -12,8 +12,10 @@ import {
   calculateListCompositionPercentages,
   calculatePercentages,
 } from "@/lib/price-breakdown";
+import { buildConsumerPriceBreakdownDisplay } from "@/lib/pdp/consumer-price-breakdown";
 import { useDisplayMoney } from "@/lib/hooks/use-display-money";
 import { useTranslations } from "@/lib/hooks/use-translations";
+import { roundAmountForDisplay } from "@/lib/shopping-context/format";
 
 export type BreakdownLineKey =
   | "bottleCost"
@@ -21,6 +23,7 @@ export type BreakdownLineKey =
   | "shipping"
   | "margin"
   | "vat"
+  | "handling"
   | "memberDiscount";
 
 const BREAKDOWN_LINE_MESSAGE_KEYS: Record<BreakdownLineKey, string> = {
@@ -29,6 +32,7 @@ const BREAKDOWN_LINE_MESSAGE_KEYS: Record<BreakdownLineKey, string> = {
   shipping: "product.pdp.lineShipping",
   margin: "product.pdp.lineMargin",
   vat: "product.pdp.lineVat",
+  handling: "product.pdp.lineHandling",
   memberDiscount: "product.pdp.lineMemberDiscount",
 };
 
@@ -62,6 +66,11 @@ const BREAKDOWN_SEGMENT_STYLES: Record<
     value: "text-rose-600",
     dot: "bg-rose-500",
   },
+  handling: {
+    bar: "bg-stone-500",
+    value: "text-stone-600",
+    dot: "bg-stone-500",
+  },
   memberDiscount: {
     bar: "bg-emerald-500",
     value: "text-emerald-600",
@@ -69,7 +78,61 @@ const BREAKDOWN_SEGMENT_STYLES: Record<
   },
 };
 
-function getSegmentStyle(lineKey: BreakdownLineKey) {
+/** Consumer PDP / balanceToDisplayedPrice — foreground / muted / border only. */
+const MONOCHROME_SEGMENT_STYLES: Record<
+  BreakdownLineKey,
+  { bar: string; value: string; dot: string }
+> = {
+  bottleCost: {
+    bar: "bg-foreground",
+    value: "text-foreground",
+    dot: "bg-foreground",
+  },
+  alcoholTax: {
+    bar: "bg-foreground/70",
+    value: "text-foreground",
+    dot: "bg-foreground/70",
+  },
+  shipping: {
+    bar: "bg-muted-foreground",
+    value: "text-muted-foreground",
+    dot: "bg-muted-foreground",
+  },
+  margin: {
+    bar: "bg-foreground/55",
+    value: "text-foreground",
+    dot: "bg-foreground/55",
+  },
+  vat: {
+    bar: "bg-muted-foreground/80",
+    value: "text-muted-foreground",
+    dot: "bg-muted-foreground/80",
+  },
+  handling: {
+    bar: "bg-border",
+    value: "text-muted-foreground",
+    dot: "bg-border",
+  },
+  memberDiscount: {
+    bar: "bg-foreground/40",
+    value: "text-muted-foreground",
+    dot: "bg-foreground/40",
+  },
+};
+
+function getSegmentStyle(
+  lineKey: BreakdownLineKey,
+  monochrome = false,
+) {
+  if (monochrome) {
+    return (
+      MONOCHROME_SEGMENT_STYLES[lineKey] ?? {
+        bar: "bg-muted-foreground",
+        value: "text-foreground",
+        dot: "bg-muted-foreground",
+      }
+    );
+  }
   return (
     BREAKDOWN_SEGMENT_STYLES[lineKey] ?? {
       bar: "bg-muted-foreground",
@@ -100,6 +163,15 @@ export interface PriceBreakdownProps {
   roundMoney?: "ceil" | "round";
   /** When set, opening the popover fires pdp_price_click (price_info_icon). */
   productId?: string;
+  /** Omit line keys from bar + table (e.g. consumer PDP hides margin / member discount). */
+  omitLines?: BreakdownLineKey[];
+  /** Skip the composition intro paragraph (PDP uses Camille copy above). */
+  hideIntro?: boolean;
+  /**
+   * Consumer PDP (Ingrid): round row amounts in SEK first, add “Hantering och PACT”
+   * so visible rows sum to the bottle price shown in the view. Not Frakt/Shipping.
+   */
+  balanceToDisplayedPrice?: boolean;
 }
 
 /** When margin is 0, give it a small visible share; rest of bar reflects true value proportions */
@@ -154,6 +226,8 @@ function PriceBreakdownContent({
   barSegments,
   tableRows,
   roundMoney = "ceil",
+  hideIntro = false,
+  monochrome = false,
 }: Pick<
   PriceBreakdownProps,
   | "totalPrice"
@@ -163,14 +237,20 @@ function PriceBreakdownContent({
   | "listTotalInclVat"
   | "marginPercentage"
   | "roundMoney"
+  | "hideIntro"
 > & {
   barSegments: BarSegment[];
   tableRows: TableRow[];
+  monochrome?: boolean;
 }) {
   const { t } = useTranslations();
   const { formatSek } = useDisplayMoney();
-  const formatCurrency = (amount: number) =>
-    formatSek(amount, { round: roundMoney });
+  // Round in SEK first, then format the whole-kronor figure. Avoids locale /
+  // currency convert-then-ceil drift (Camille: same wine 88 EN vs 90 SV).
+  const formatCurrency = (amount: number) => {
+    const roundedSek = roundAmountForDisplay(amount, "SEK", roundMoney);
+    return formatSek(roundedSek, { round: "round" });
+  };
   const lineLabel = (lineKey: BreakdownLineKey) =>
     t(BREAKDOWN_LINE_MESSAGE_KEYS[lineKey]);
 
@@ -203,17 +283,19 @@ function PriceBreakdownContent({
 
   return (
     <div className="space-y-3 min-w-0 overflow-clip">
-      <p className="text-sm text-muted-foreground">
-        {t("product.pdp.priceBreakdownIntro", {
-          shipping: introShipping,
-          memberDiscount: introMemberDiscount,
-        })}
-      </p>
+      {!hideIntro ? (
+        <p className="text-sm text-muted-foreground">
+          {t("product.pdp.priceBreakdownIntro", {
+            shipping: introShipping,
+            memberDiscount: introMemberDiscount,
+          })}
+        </p>
+      ) : null}
 
       <div className="flex items-center gap-4">
         <div className="flex-1 rounded-full h-3 overflow-hidden flex bg-muted/30">
           {barSegments.map((component, index) => {
-            const segmentStyle = getSegmentStyle(component.lineKey);
+            const segmentStyle = getSegmentStyle(component.lineKey, monochrome);
             const widthPct = widthPcts[index];
             const label = lineLabel(component.lineKey);
             return (
@@ -236,7 +318,7 @@ function PriceBreakdownContent({
 
       <div className="space-y-2">
         {tableRows.map((row) => {
-          const segmentStyle = getSegmentStyle(row.lineKey);
+          const segmentStyle = getSegmentStyle(row.lineKey, monochrome);
           const label = lineLabel(row.lineKey);
           const amountStr =
             row.lineKey === "memberDiscount"
@@ -305,7 +387,30 @@ function buildBreakdownRows(
     hasMemberDiscount,
     memberDiscountAmount = 0,
     memberDiscountPercent = 0,
+    balanceToDisplayedPrice = false,
+    roundMoney = "ceil",
   } = props;
+
+  if (balanceToDisplayedPrice) {
+    const display = buildConsumerPriceBreakdownDisplay({
+      costSek: costAmount,
+      alcoholTaxSek: alcoholTax,
+      vatSek: vat,
+      displayedPriceSek: totalPrice,
+      round: roundMoney,
+    });
+    const tableRows: TableRow[] = display.rows.map((row) => ({
+      lineKey: row.lineKey,
+      amount: row.amountSek,
+      rowPercent: row.percent,
+    }));
+    const barSegments: BarSegment[] = display.rows.map((row) => ({
+      lineKey: row.lineKey,
+      amount: row.amountSek,
+      percentage: row.percent,
+    }));
+    return { barSegments, tableRows };
+  }
 
   const barFromList = listBarPct != null;
   const bp = barFromList
@@ -380,7 +485,11 @@ function buildBreakdownRows(
     },
   ];
 
-  return { barSegments, tableRows };
+  const omit = new Set(props.omitLines ?? []);
+  return {
+    barSegments: barSegments.filter((s) => !omit.has(s.lineKey)),
+    tableRows: tableRows.filter((r) => !omit.has(r.lineKey)),
+  };
 }
 
 export function PriceBreakdown({
@@ -399,6 +508,9 @@ export function PriceBreakdown({
   variant = "popover",
   roundMoney = "ceil",
   productId,
+  omitLines,
+  hideIntro = false,
+  balanceToDisplayedPrice = false,
 }: PriceBreakdownProps) {
   const { t } = useTranslations();
   const [isOpen, setIsOpen] = useState(false);
@@ -443,6 +555,9 @@ export function PriceBreakdown({
       memberDiscountPercent,
       memberDiscountAmount,
       listTotalInclVat,
+      omitLines,
+      balanceToDisplayedPrice,
+      roundMoney,
     },
     listBarPct,
     denomPct,
@@ -458,6 +573,8 @@ export function PriceBreakdown({
     barSegments,
     tableRows,
     roundMoney,
+    hideIntro,
+    monochrome: balanceToDisplayedPrice,
   };
 
   if (variant === "inline") {
