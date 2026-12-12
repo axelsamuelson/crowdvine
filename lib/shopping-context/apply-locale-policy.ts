@@ -11,7 +11,8 @@ import type { ShoppingContext } from "@/lib/shopping-context/types";
 
 /**
  * Server HTML stays on the locale already chosen from the URL or cookie,
- * and on SEK. Ship-to never rewrites the language.
+ * and on SEK. Changing Ship-to in the picker sets pact_locale (and may
+ * remap the path) separately — this helper does not read ship-to.
  */
 export function applyLocalePolicyToContext(ctx: ShoppingContext): ShoppingContext {
   const availableLocales = ctx.uiLocalizationEnabled

@@ -12,7 +12,7 @@ import type { Metadata } from "next";
 import { getCollections, getProducts } from "@/lib/shopify";
 import { getLabelPosition } from "@/lib/utils";
 import type { Product } from "@/lib/shopify/types";
-import { PACT_DEFAULT_COPY } from "@/lib/site-config";
+import { DIRTY_WINE_CONFIG, PACT_DEFAULT_COPY } from "@/lib/site-config";
 import { getPublicSiteConfig } from "@/lib/site-config-server";
 import { getHomepageHeroImages } from "@/lib/actions/content";
 import { getHomepageHeroCopy } from "@/lib/get-homepage-hero-copy";
@@ -26,7 +26,30 @@ import {
   PACT_PUBLIC_ORIGIN,
 } from "@/lib/i18n/localized-routes";
 
-export async function buildHomeMetadata(locale: AppLocale): Promise<Metadata> {
+export async function buildHomeMetadata(
+  locale: AppLocale,
+  options?: { isB2BSite?: boolean },
+): Promise<Metadata> {
+  if (options?.isB2BSite) {
+    const origin = DIRTY_WINE_CONFIG.baseUrl;
+    const canonical = `${origin}${homePathForLocale(locale)}`;
+    return {
+      title: { absolute: DIRTY_WINE_CONFIG.defaultTitle },
+      description: DIRTY_WINE_CONFIG.defaultDescription,
+      alternates: { canonical },
+      openGraph: {
+        title: DIRTY_WINE_CONFIG.defaultTitle,
+        description: DIRTY_WINE_CONFIG.defaultDescription,
+        url: canonical,
+        type: "website",
+        locale: locale === "sv" ? "sv_SE" : "en_US",
+      },
+      twitter: pageTwitterCard(
+        DIRTY_WINE_CONFIG.defaultTitle,
+        DIRTY_WINE_CONFIG.defaultDescription,
+      ),
+    };
+  }
   const config = getPublicSiteConfig();
   const seoOrigin = PACT_PUBLIC_ORIGIN;
   const svHome = `${seoOrigin}/`;
@@ -63,8 +86,12 @@ export async function buildHomeMetadata(locale: AppLocale): Promise<Metadata> {
   };
 }
 
-export async function renderHomePage(locale: AppLocale) {
-  const config = getPublicSiteConfig();
+export async function renderHomePage(
+  locale: AppLocale,
+  options?: { isB2BSite?: boolean },
+) {
+  const isB2BSite = options?.isB2BSite === true;
+  const config = isB2BSite ? DIRTY_WINE_CONFIG : getPublicSiteConfig();
   const productCurrencyParams = {
     displayCurrencyCode: "SEK" as const,
     sekToDisplayRate: 1,
@@ -89,7 +116,7 @@ export async function renderHomePage(locale: AppLocale) {
       limit: 5,
       sortKey: "CREATED_AT",
       reverse: true,
-      host: null,
+      isB2BSite,
       locale,
       ...productCurrencyParams,
     }).catch((error) => {
@@ -104,7 +131,7 @@ export async function renderHomePage(locale: AppLocale) {
   if (featuredProducts.length === 0) {
     try {
       const allProducts = await getProducts({
-        host: null,
+        isB2BSite,
         locale,
         ...productCurrencyParams,
       });
@@ -116,7 +143,7 @@ export async function renderHomePage(locale: AppLocale) {
   }
 
   const [lastProduct, ...restProducts] = featuredProducts;
-  const pageUrl = `${PACT_PUBLIC_ORIGIN}${homePathForLocale(locale)}`;
+  const pageUrl = `${isB2BSite ? DIRTY_WINE_CONFIG.baseUrl : PACT_PUBLIC_ORIGIN}${homePathForLocale(locale)}`;
 
   const jsonLdDescription = PACT_DEFAULT_COPY[locale].description;
 
@@ -141,18 +168,22 @@ export async function renderHomePage(locale: AppLocale) {
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify(organizationJsonLd),
-        }}
-      />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify(websiteJsonLd),
-        }}
-      />
+      {isB2BSite ? null : (
+        <>
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{
+              __html: JSON.stringify(organizationJsonLd),
+            }}
+          />
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{
+              __html: JSON.stringify(websiteJsonLd),
+            }}
+          />
+        </>
+      )}
       <main>
         <HomeTasteQuizProvider enabled={quizWines.length > 0}>
           <HomeHero images={heroImages} copy={heroCopy} />

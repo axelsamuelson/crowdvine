@@ -22,13 +22,23 @@ export type PromoDiscountCodeRow = {
 
 /**
  * Calculate SEK deduction for a promo code.
- * - percent/order: floor(cart_value * value / 100)
- * - sek/order: min(value, cart_value)
+ *
+ * Merchandise base (wine lines from `items`) is used for percent and as the
+ * hard cap for fixed SEK — never wine+shipping. Callers may still pass
+ * `cart_value_sek` as wine+shipping for `final_total_sek` continuity; this
+ * function ignores shipping when computing the discount amount.
+ *
+ * - percent/order: floor(merchandise * value / 100)
+ * - sek/order: min(value, merchandise)
  * - percent/item: sum floor(unit_price * qty * value / 100)
  * - sek/item: min(value, unit_price) * qty per line (cap per unit, not line total)
  *
  * Conversion coupons (`pact_points_conversion_2026-11-10`): also capped at
  * 50% of wine line total (items), same amount used by validate → quote/PI/confirm.
+ *
+ * Note: payment-intent / quote still accept client `promo_discount_sek`; this
+ * helper is shared by validate + confirm re-check. Full server-authoritative
+ * discount recomputation on every charge path is a separate follow-up.
  */
 export function calculatePromoDiscountAmountSek(params: {
   type: PromoDiscountType;
@@ -40,15 +50,19 @@ export function calculatePromoDiscountAmountSek(params: {
 }): number {
   const { type, value, applies_to, cart_value_sek, items } = params;
   const cart = Math.max(0, Number(cart_value_sek) || 0);
+  const wineSek = wineAmountSekFromItems(items);
+  // Prefer line items (excludes shipping). Fall back to cart_value_sek only when
+  // items are empty (legacy callers / empty cart).
+  const merchandiseSek = wineSek > 0 ? wineSek : cart;
   const v = Number(value) || 0;
-  if (v <= 0 || cart <= 0) return 0;
+  if (v <= 0 || merchandiseSek <= 0) return 0;
 
   let amount = 0;
   if (applies_to === "order") {
     if (type === "percent") {
-      amount = Math.floor((cart * v) / 100);
+      amount = Math.floor((merchandiseSek * v) / 100);
     } else {
-      amount = Math.min(v, cart);
+      amount = Math.min(v, merchandiseSek);
     }
   } else {
     // applies_to === "item"
@@ -63,17 +77,17 @@ export function calculatePromoDiscountAmountSek(params: {
         sum += Math.min(v, unit) * qty;
       }
     }
-    amount = Math.min(sum, cart);
+    amount = Math.min(sum, merchandiseSek);
   }
 
   if (isPactPointsConversionCoupon(params.description)) {
-    const wineSek = wineAmountSekFromItems(items);
-    const wineBase = wineSek > 0 ? wineSek : cart;
-    const halfWine = Math.floor(wineBase * 0.5);
+    const halfWine = Math.floor(merchandiseSek * 0.5);
     amount = Math.min(amount, halfWine);
   }
 
-  return Math.min(amount, cart);
+  // Cap at merchandise; also never exceed caller cart (wine or wine+shipping).
+  const cartCap = cart > 0 ? cart : merchandiseSek;
+  return Math.min(amount, merchandiseSek, cartCap);
 }
 
 /** True when the conversion 50% wine cap lowered the discount vs uncapped promo math. */

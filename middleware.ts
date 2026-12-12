@@ -42,6 +42,7 @@ import {
   pactStockholmDeliveryRedirectUrl,
 } from "@/lib/stockholm-delivery-landing/dirtywine-redirect";
 import { shouldRedirectDirtywineNoB2bAccessRequest } from "@/lib/access-request/no-b2b";
+import { dirtywineStorefrontRewritePath } from "@/lib/middleware/dirtywine-storefront-rewrite";
 import { buildPactRequestHeaders } from "@/lib/middleware/request-headers";
 
 const LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
@@ -67,6 +68,71 @@ function withGeoCountryCookie(
 ): NextResponse {
   applyGeoCountryCookie(req, res);
   return res;
+}
+
+function copyResponseCookies(from: NextResponse, to: NextResponse): void {
+  for (const cookie of from.cookies.getAll()) {
+    to.cookies.set(cookie);
+  }
+}
+
+function rewriteDirtywineStorefront(req: NextRequest): NextResponse | null {
+  const rewritten = dirtywineStorefrontRewritePath(req.nextUrl.pathname);
+  if (!rewritten) return null;
+
+  const url = req.nextUrl.clone();
+  url.pathname = rewritten;
+  const res = NextResponse.rewrite(url, {
+    request: { headers: buildPactRequestHeaders(req) },
+  });
+
+  const pathLocale = localeFromShopPath(req.nextUrl.pathname);
+  if (pathLocale) {
+    const currentLocale = parseLocaleCookie(
+      req.cookies.get(LOCALE_COOKIE)?.value,
+    );
+    if (currentLocale !== pathLocale) {
+      res.cookies.set(LOCALE_COOKIE, pathLocale, {
+        path: "/",
+        maxAge: LOCALE_COOKIE_MAX_AGE,
+        sameSite: "lax",
+      });
+    }
+  }
+
+  return withGeoCountryCookie(req, res);
+}
+
+/** Refresh session cookies, then rewrite so Dirty Wine storefront keeps auth. */
+async function rewriteDirtywineStorefrontWithSession(
+  req: NextRequest,
+): Promise<NextResponse | null> {
+  if (!dirtywineStorefrontRewritePath(req.nextUrl.pathname)) return null;
+
+  let sessionResponse: NextResponse | null = null;
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (supabaseUrl && supabaseAnonKey && hasSupabaseAuthCookies(req)) {
+    const { supabase, response } = createSupabaseMiddlewareClient(
+      req,
+      req.nextUrl.pathname,
+    );
+    const { error: userError } = await supabase.auth.getUser();
+    if (userError && isStaleRefreshTokenError(userError)) {
+      try {
+        await supabase.auth.signOut({ scope: "local" });
+      } catch {
+        /* ignore — clear cookies below either way */
+      }
+      clearSupabaseAuthCookies(req, response);
+    }
+    sessionResponse = response;
+  }
+
+  const rewritten = rewriteDirtywineStorefront(req);
+  if (!rewritten) return null;
+  if (sessionResponse) copyResponseCookies(sessionResponse, rewritten);
+  return rewritten;
 }
 
 /** True when the request may carry a Supabase session worth refreshing. */
@@ -105,6 +171,17 @@ function nextWithPathname(req: NextRequest): NextResponse {
         sameSite: "lax",
       });
     }
+  }
+
+  // Margaux: ?fpack= shop filters are noindex,follow (force-static pages
+  // cannot set this in generateMetadata). Never canonicalize to /vin.
+  const isShopRoot =
+    pathname === "/vin" ||
+    pathname === "/wine" ||
+    pathname === "/vin/" ||
+    pathname === "/wine/";
+  if (isShopRoot && req.nextUrl.searchParams.has("fpack")) {
+    res.headers.set("X-Robots-Tag", "noindex, follow");
   }
 
   return withGeoCountryCookie(req, res);
@@ -159,6 +236,17 @@ async function runMiddleware(req: NextRequest) {
 
   const host = req.headers.get("host");
   const onDirtywineSite = isDirtywineHost(host, req.nextUrl.searchParams);
+
+  // `/dw` is the filesystem target of the internal `/_dw` rewrite. Never public.
+  if (pathname === "/dw" || pathname.startsWith("/dw/")) {
+    return new NextResponse(null, { status: 404 });
+  }
+  if (
+    !onDirtywineSite &&
+    (pathname === "/_dw" || pathname.startsWith("/_dw/"))
+  ) {
+    return new NextResponse(null, { status: 404 });
+  }
 
   // Dirty Wine is open: retire /access-request?reason=no_b2b (stale invite/pact CTA).
   // Same-host 308 to `/`. pactwines.com and other reasons are unchanged.
@@ -298,6 +386,14 @@ async function runMiddleware(req: NextRequest) {
 
   const badSearchRedirect = redirectInvalidShopSearchQuery(req, pathname);
   if (badSearchRedirect) return badSearchRedirect;
+
+  // After Dirty Wine robots/sitemap rewrites, guide 301s, and URL-normalizing
+  // redirects. Public URL stays the same; the page renders from `/dw`.
+  // Refresh Supabase session first so auth cookies land on the rewrite response.
+  if (onDirtywineSite) {
+    const rewritten = await rewriteDirtywineStorefrontWithSession(req);
+    if (rewritten) return rewritten;
+  }
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;

@@ -452,7 +452,9 @@ function CheckoutContent({
     Array<{
       id: string;
       code: string;
-      value_sek: number;
+      type: "percent" | "sek";
+      value: number;
+      value_sek?: number;
       valid_until: string | null;
       description: string | null;
     }>
@@ -1916,13 +1918,40 @@ function CheckoutContent({
           coupons?: Array<{
             id: string;
             code: string;
-            value_sek: number;
+            type?: "percent" | "sek";
+            value?: number;
+            value_sek?: number;
             valid_until: string | null;
             description: string | null;
           }>;
         };
         if (!cancelled) {
-          setAccountCoupons(Array.isArray(data.coupons) ? data.coupons : []);
+          const raw = Array.isArray(data.coupons) ? data.coupons : [];
+          setAccountCoupons(
+            raw.map((c) => {
+              const type = c.type === "percent" ? "percent" : "sek";
+              const value =
+                typeof c.value === "number" && Number.isFinite(c.value)
+                  ? c.value
+                  : Number(c.value_sek) || 0;
+              return {
+                id: c.id,
+                code: c.code,
+                type,
+                value,
+                ...(type === "sek"
+                  ? {
+                      value_sek:
+                        typeof c.value_sek === "number"
+                          ? c.value_sek
+                          : value,
+                    }
+                  : {}),
+                valid_until: c.valid_until,
+                description: c.description,
+              };
+            }),
+          );
         }
       } catch {
         if (!cancelled) setAccountCoupons([]);
@@ -4379,13 +4408,11 @@ function CheckoutContent({
           unit_price: qty > 0 ? lineTotal / qty : 0,
         };
       }) ?? [];
-    const wineSek =
+    // Wine-only base (no shipping) — same as validate / calculatePromoDiscountAmountSek.
+    const cart_value_sek =
       pricingChannel === "direct_box"
         ? directBoxClientSubtotalSek
         : parseFloat(cart?.cost?.totalAmount?.amount ?? "0") || 0;
-    const cart_value_sek =
-      wineSek +
-      (serverQuote?.shipping_pending ? 0 : (displayShippingSek ?? 0));
     return isPromoDiscountReducedByConversionHalfCap({
       type: appliedDiscount.type,
       value: appliedDiscount.value,
@@ -4398,8 +4425,6 @@ function CheckoutContent({
     appliedDiscount,
     cart?.lines,
     cart?.cost?.totalAmount?.amount,
-    serverQuote?.shipping_pending,
-    displayShippingSek,
     pricingChannel,
     directBoxClientSubtotalSek,
   ]);
@@ -4506,9 +4531,12 @@ function CheckoutContent({
     setPendingTestkopDiscount(null);
   };
 
+  const lastAttemptedPromoCodeRef = useRef<string | null>(null);
+
   const applyDiscountCode = async (codeOverride?: string) => {
     const code = (codeOverride ?? discountCodeInput).trim();
     if (!code) return;
+    lastAttemptedPromoCodeRef.current = code.toUpperCase();
     if (codeOverride) setDiscountCodeInput(code);
     setDiscountError(null);
     setDiscountApplying(true);
@@ -4536,28 +4564,53 @@ function CheckoutContent({
             unit_price: qty > 0 ? lineTotal / qty : 0,
           };
         }) ?? [];
-      const wineSek =
+      // Percent / fixed promo base is wine only — never include shipping.
+      const cart_value_sek =
         pricingChannel === "direct_box"
           ? directBoxClientSubtotalSek
           : parseFloat(cart?.cost?.totalAmount?.amount ?? "0") || 0;
-      const cart_value_sek =
-        wineSek +
-        (serverQuote?.shipping_pending ? 0 : (displayShippingSek ?? 0));
+
+      const checkoutEmail =
+        (
+          effectiveDelivery?.email ||
+          deliveryDraft?.email ||
+          profile?.email ||
+          ""
+        ).trim() || null;
 
       const res = await fetch("/api/discount/validate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, cart_value_sek, items }),
+        body: JSON.stringify({
+          code,
+          cart_value_sek,
+          items,
+          checkout_email: checkoutEmail,
+          locale: shopping.locale === "en" ? "en" : "sv",
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setAppliedDiscount(null);
         setPendingTestkopDiscount(null);
-        setDiscountError(
-          typeof data?.error === "string"
-            ? data.error
-            : "Kunde inte tillämpa koden.",
-        );
+        const errorCode =
+          typeof data?.error_code === "string" ? data.error_code : null;
+        const stepTitle = t("checkout.stepAddress");
+        if (errorCode === "promo_email_mismatch") {
+          setDiscountError(
+            t("checkout.promoEmailMismatch", { step: stepTitle }),
+          );
+        } else if (errorCode === "promo_email_required") {
+          setDiscountError(
+            t("checkout.promoEmailRequired", { step: stepTitle }),
+          );
+        } else {
+          setDiscountError(
+            typeof data?.error === "string"
+              ? data.error
+              : "Kunde inte tillämpa koden.",
+          );
+        }
         return;
       }
 
@@ -4596,7 +4649,37 @@ function CheckoutContent({
     setDiscountError(null);
     setDiscountCodeInput("");
     setPendingTestkopDiscount(null);
+    lastAttemptedPromoCodeRef.current = null;
   };
+
+  // Re-check email-locked promos when the buyer email is filled or corrected
+  // (Inès: error row should clear and discount apply without pressing Tillämpa).
+  // Note: failed applies clear appliedDiscount, so we keep lastAttemptedPromoCodeRef.
+  const promoBuyerEmail =
+    (
+      effectiveDelivery?.email ||
+      deliveryDraft?.email ||
+      profile?.email ||
+      ""
+    ).trim() || null;
+  const promoBuyerEmailPrevRef = useRef(promoBuyerEmail);
+  useEffect(() => {
+    const prev = promoBuyerEmailPrevRef.current;
+    promoBuyerEmailPrevRef.current = promoBuyerEmail;
+    if (prev === promoBuyerEmail) return;
+    const code = (
+      appliedDiscount?.code ||
+      lastAttemptedPromoCodeRef.current ||
+      ""
+    ).trim();
+    if (!code) return;
+    const timer = window.setTimeout(() => {
+      void applyDiscountCode(code);
+    }, 450);
+    return () => window.clearTimeout(timer);
+    // Intentionally omit applyDiscountCode — closes over cart totals.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [promoBuyerEmail]);
 
   const handleStripeIntentCreated = useCallback(
     (data: {
@@ -5321,6 +5404,41 @@ function CheckoutContent({
                     )}
                   </span>
                 </div>
+                {appliedDiscount ? (
+                  <div className="space-y-1">
+                    <div
+                      className="flex items-center justify-between"
+                      data-testid="checkout-discount-summary-row"
+                    >
+                      <span className="inline-flex min-w-0 items-center text-muted-foreground">
+                        <span className="truncate">
+                          {t("checkout.discountSummaryLabel", {
+                            code: appliedDiscount.code,
+                          })}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={clearAppliedDiscount}
+                          className="relative ml-1.5 inline-flex shrink-0 items-center justify-center leading-none text-muted-foreground hover:text-foreground before:absolute before:left-1/2 before:top-1/2 before:h-6 before:w-6 before:-translate-x-1/2 before:-translate-y-1/2 before:content-['']"
+                          aria-label={t("checkout.removeDiscount")}
+                        >
+                          ×
+                        </button>
+                      </span>
+                      <span className="tabular-nums text-foreground">
+                        −{formatChargedAmount(appliedDiscount.discount_amount_sek)}
+                      </span>
+                    </div>
+                    {conversionCouponHalfCapReduced ? (
+                      <p
+                        className="text-[11px] text-muted-foreground"
+                        data-testid="checkout-coupon-half-cap-notice"
+                      >
+                        {t("checkout.couponHalfOrderCapNotice")}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
                 {pactPointsBalance > 0 ? (
                   <div className="space-y-2 border-b border-border/60 pb-3">
                     <div className="flex items-center justify-between text-sm">
@@ -5370,43 +5488,7 @@ function CheckoutContent({
                     </span>
                   </div>
                 ) : null}
-                {appliedDiscount ? (
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between gap-2 text-[#0A0A0A]">
-                      <span>
-                        {isPactPointsConversionCoupon(appliedDiscount.description)
-                          ? t("checkout.conversionCouponApplied", {
-                              amount: `${Math.round(appliedDiscount.discount_amount_sek)} ${
-                                shopping.locale === "en" ? "SEK" : "kr"
-                              }`,
-                            })
-                          : t("checkout.discountApplied", {
-                              code: appliedDiscount.code,
-                              amount:
-                                appliedDiscount.type === "percent"
-                                  ? `−${formatChargedAmount(appliedDiscount.discount_amount_sek)} (−${appliedDiscount.value}%)`
-                                  : `−${formatChargedAmount(appliedDiscount.discount_amount_sek)}`,
-                            })}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={clearAppliedDiscount}
-                        className="shrink-0 text-lg leading-none text-muted-foreground hover:text-foreground"
-                        aria-label={t("checkout.removeDiscount")}
-                      >
-                        ×
-                      </button>
-                    </div>
-                    {conversionCouponHalfCapReduced ? (
-                      <p
-                        className="text-[11px] text-muted-foreground"
-                        data-testid="checkout-coupon-half-cap-notice"
-                      >
-                        {t("checkout.couponHalfOrderCapNotice")}
-                      </p>
-                    ) : null}
-                  </div>
-                ) : (
+                {!appliedDiscount ? (
                   <div className="space-y-2 pt-1">
                     {accountCoupons.length > 0 ? (
                       <div
@@ -5415,9 +5497,11 @@ function CheckoutContent({
                       >
                         {accountCoupons.map((c) => {
                           const amountLabel =
-                            shopping.locale === "en"
-                              ? `${Math.round(c.value_sek)} SEK`
-                              : `${Math.round(c.value_sek)} kr`;
+                            c.type === "percent"
+                              ? `${Math.round(c.value)} %`
+                              : shopping.locale === "en"
+                                ? `${Math.round(c.value_sek ?? c.value)} SEK`
+                                : `${Math.round(c.value_sek ?? c.value)} kr`;
                           return (
                             <button
                               key={c.id}
@@ -5487,7 +5571,7 @@ function CheckoutContent({
                       <p className="text-xs text-red-600">{discountError}</p>
                     ) : null}
                   </div>
-                )}
+                ) : null}
 
                 <div
                   className="flex items-center justify-between pt-2 text-base font-medium text-foreground"

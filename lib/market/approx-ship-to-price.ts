@@ -13,10 +13,14 @@ export function formatShipToLocalPrice(
   const rate = fallbackSekToDisplayRate(currency);
   if (!rate || rate <= 0 || rate === 1) return null;
   const amount = Math.round(convertSekForDisplay(sek, currency, rate));
-  return `ca ${amount} ${currency}`;
+  const amountLabel = new Intl.NumberFormat("sv-SE", {
+    maximumFractionDigits: 0,
+    minimumFractionDigits: 0,
+  }).format(amount);
+  return `ca ${amountLabel} ${currency}`;
 }
 
-/** Small SEK amount shown beside the local price. */
+/** SEK amount as "N kr" (Sweden list/cart child; not shown beside foreign prices). */
 export function formatSekBeside(sek: number): string {
   const amount = new Intl.NumberFormat("sv-SE", {
     maximumFractionDigits: 0,
