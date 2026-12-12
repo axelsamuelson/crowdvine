@@ -197,9 +197,8 @@ export const FormAccessRequest = ({
         AnalyticsTracker.trackEvent({
           eventType: "access_approved",
           eventCategory: "auth",
-          metadata: { 
-            email: values.email,
-            invitationCode: inviteCode 
+          metadata: {
+            invitationCode: inviteCode,
           },
         });
 
@@ -457,7 +456,7 @@ async function requestAccess(email: string): Promise<ActionResult<string>> {
       AnalyticsTracker.trackEvent({
         eventType: "access_request_submitted",
         eventCategory: "auth",
-        metadata: { email },
+        metadata: {},
       });
 
       return {

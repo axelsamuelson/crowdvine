@@ -76,7 +76,7 @@ export const TRACKED_USER_EVENTS_CATALOG: TrackedEventCatalogEntry[] = [
     eventType: "auth_email_link_sent",
     category: "auth",
     description:
-      "Användaren skickade magic link/OTP till en e-postadress i checkout (metadata.email).",
+      "Användaren skickade magic link/OTP i checkout. Metadata: source, optional email_domain (never full email / PII).",
     sources: ["client"],
   },
   // invitation
