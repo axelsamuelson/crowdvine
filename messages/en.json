@@ -421,7 +421,11 @@
       "breadcrumbProducerWines": "{producer} wines",
       "recommendationsTitle": "Recommended Wines",
       "reasonSameProducer": "Same producer",
-      "reasonSimilar": "Similar wine"
+      "reasonSimilar": "Similar wine",
+      "producerBandKicker": "Producer",
+      "producerBandEmpty": "No other wines from {producer} are available right now.",
+      "producerBandMoreAbout": "More about {producer}",
+      "producerBandSeeAll": "See all {n} wines from {producer}"
     }
   },
   "zone": {

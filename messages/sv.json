@@ -421,7 +421,11 @@
       "breadcrumbProducerWines": "{producer} viner",
       "recommendationsTitle": "Rekommenderade viner",
       "reasonSameProducer": "Samma producent",
-      "reasonSimilar": "Liknande vin"
+      "reasonSimilar": "Liknande vin",
+      "producerBandKicker": "Producent",
+      "producerBandEmpty": "Inga andra viner från {producer} finns i sortimentet just nu.",
+      "producerBandMoreAbout": "Mer om {producer}",
+      "producerBandSeeAll": "Se alla {n} viner från {producer}"
     }
   },
   "zone": {
