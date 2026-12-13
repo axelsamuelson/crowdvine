@@ -92,6 +92,7 @@ import { resolveOrCreateMarketDropIdForCheckout } from "@/lib/market/get-or-crea
 import { resolveActiveGeoZoneForUser } from "@/lib/market/resolve-active-geo-zone";
 import { logUserEventServer } from "@/lib/analytics/log-user-event-server";
 import { emitCheckoutCompletedOnce } from "@/lib/analytics/emit-checkout-completed";
+import { normalizeClientAnalyticsSessionId } from "@/lib/auth/auth-flow-cookies";
 import { readVisitorIdentityFromCookies } from "@/lib/analytics/visitor-identity-server";
 import {
   buildReservationSuccessResponse,
@@ -341,10 +342,9 @@ export async function POST(request: Request) {
       null;
     const sessionIdRawEarly =
       typeof body.session_id === "string" ? body.session_id.trim() : "";
+    // Strict client sid only (`session_<ms>_<alnum>`) — never server_* / junk.
     const resolvedAnalyticsSessionId =
-      sessionIdRawEarly && !sessionIdRawEarly.startsWith("server_")
-        ? sessionIdRawEarly.slice(0, 128)
-        : null;
+      normalizeClientAnalyticsSessionId(sessionIdRawEarly);
 
     const requestHost =
       request.headers.get("x-forwarded-host") ?? request.headers.get("host");
@@ -2402,6 +2402,9 @@ export async function POST(request: Request) {
           typeof reservation?.id === "string" && reservation.id.trim()
             ? reservation.id.trim()
             : "";
+        const analyticsSessionMeta = resolvedAnalyticsSessionId
+          ? { analytics_session_id: resolvedAnalyticsSessionId }
+          : {};
         if (intentType === "setup_intent") {
           const si = await stripe.setupIntents.retrieve(intentId);
           await stripe.setupIntents.update(intentId, {
@@ -2411,6 +2414,7 @@ export async function POST(request: Request) {
               ...(primaryMetaReservationId
                 ? { reservation_id: primaryMetaReservationId }
                 : {}),
+              ...analyticsSessionMeta,
             },
           });
         } else {
@@ -2422,6 +2426,7 @@ export async function POST(request: Request) {
               ...(primaryMetaReservationId
                 ? { reservation_id: primaryMetaReservationId }
                 : {}),
+              ...analyticsSessionMeta,
             },
           });
         }
@@ -3454,6 +3459,7 @@ export async function POST(request: Request) {
           source: "checkout_confirm",
           userId: currentUser?.id ?? null,
           visitorId,
+          sessionId: analyticsSessionId,
           countryCode,
           firstTouch,
           internal: markInternal,

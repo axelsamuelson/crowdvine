@@ -355,7 +355,7 @@ export const TRACKED_USER_EVENTS_CATALOG: TrackedEventCatalogEntry[] = [
     eventType: "checkout_completed",
     category: "checkout",
     description:
-      "Payment captured successfully (server: checkout confirm payment_intent or Stripe webhook).",
+      "Payment captured successfully (server: checkout confirm payment_intent or Stripe webhook). Uses validated client analytics session_id (session_<ms>_<alnum>) when present on the reservation / PI metadata; otherwise server_<uuid>.",
     sources: ["server"],
   },
   {
