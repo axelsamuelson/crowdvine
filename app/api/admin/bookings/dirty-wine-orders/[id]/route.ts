@@ -102,7 +102,7 @@ export async function PATCH(
     const sb = getSupabaseAdmin();
     const { data: existing } = await sb
       .from("dirty_wine_orders")
-      .select("order_type")
+      .select("order_type, order_id")
       .eq("id", id)
       .maybeSingle();
 
@@ -113,11 +113,18 @@ export async function PATCH(
       return NextResponse.json({ error: "Only offline orders can be edited" }, { status: 403 });
     }
 
+    const orderId = typeof existing.order_id === "string" ? existing.order_id : "";
+    if (orderId === "INV-5488" || orderId === "INV-6213") {
+      invoice.invoiceNumber = orderId;
+    } else if (!invoice.invoiceNumber?.trim()) {
+      invoice.invoiceNumber = orderId;
+    }
+
     const { data: updated, error } = await sb
       .from("dirty_wine_orders")
       .update({
         invoice_data: invoice as unknown as Record<string, unknown>,
-        order_id: invoice.invoiceNumber.trim(),
+        order_id: orderId || invoice.invoiceNumber.trim(),
         order_date: invoice.date || new Date().toISOString().slice(0, 10),
         customer_name: (invoice.toName ?? "").trim(),
         customer_email: (invoice.toEmail ?? "").trim(),

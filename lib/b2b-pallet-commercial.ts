@@ -40,7 +40,7 @@ export function resolveB2bMarginPercent(
   return DEFAULT_B2B_MARGIN_PERCENT;
 }
 
-/** B2B customer price per bottle in SEK (ex moms), same formula as shop. */
+/** Unrounded B2B unit for pallet commercial totals. Shop and MCP round via resolveB2bPriceExclVatSek. */
 export function computeB2bCustomerUnitPriceExclVatSek(
   wine: WineCommercialFields | undefined,
   shippingPerBottleSek: number,

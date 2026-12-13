@@ -1,7 +1,13 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { createB2bOrderFromInvoice, listB2bOrders } from "@/lib/delivery-notes/b2b-orders";
+import {
+  createB2bOrderFromInvoice,
+  deleteB2bOrder,
+  getB2bOrder,
+  listB2bOrders,
+  updateB2bOrder,
+} from "@/lib/delivery-notes/b2b-orders";
 import {
   createDeliveryNote,
   getDeliveryNote,
@@ -27,6 +33,33 @@ const noteIdSchema = z.object({
 
 const invoiceIdSchema = z.object({
   invoice_id: z.string().uuid("Ogiltigt faktura-id"),
+});
+
+const b2bOrderIdSchema = z.object({
+  id: z.string().min(1, "Ogiltigt order-id"),
+});
+
+const updateB2bOrderToolSchema = z.object({
+  id: z.string().uuid("Ogiltigt order-id"),
+  customer_name: z.string().optional().describe("Företagsnamn"),
+  contact_name: z.string().optional().describe("Kontaktperson. Sätts ihop med företaget som Företag – Kontaktperson"),
+  customer_email: z.string().optional(),
+  order_date: z.string().optional(),
+  due_date: z.string().nullable().optional(),
+  status: z.string().optional(),
+  reference: z.string().optional(),
+  footer: z.string().optional(),
+  lines: z
+    .array(
+      z.object({
+        description: z.string().optional(),
+        wine_id: z.string().uuid().optional(),
+        vintage: z.string().nullable().optional(),
+        quantity: z.number().positive(),
+        unit_price_sek: z.number().nonnegative(),
+      }),
+    )
+    .optional(),
 });
 
 function fail(tool: string, error: unknown) {
@@ -167,6 +200,58 @@ export function registerDeliveryNoteTools(server: McpServer, sb: SupabaseClient)
       return mcpWriteTool(sb, "create_b2b_order", paramsOf(parsed.data), async () => {
         const actor = await getMcpActorProfileId(sb);
         return createB2bOrderFromInvoice(sb, parsed.data, actor);
+      });
+    },
+  );
+
+  server.registerTool(
+    "get_b2b_order",
+    {
+      description:
+        "Hämta en Dirty Wine B2B-order med invoice_data. id är orderns uuid, eller order_id (utkast-… eller fakturanummer).",
+      inputSchema: b2bOrderIdSchema.shape,
+    },
+    async (args) => {
+      const parsed = b2bOrderIdSchema.safeParse(args);
+      if (!parsed.success) return mcpErrorResult(zodMessage(parsed.error), "get_b2b_order");
+      try {
+        const row = await getB2bOrder(sb, parsed.data.id);
+        if (!row) return mcpErrorResult("Ordern hittades inte", "get_b2b_order");
+        return mcpJsonResult(row, { tool: "get_b2b_order", rowCount: 1 });
+      } catch (error) {
+        return fail("get_b2b_order", error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "update_b2b_order",
+    {
+      description:
+        "Uppdatera en B2B-order delvis: kund, kontakt, rader, datum, status, referens, sidfot. Kundnamn blir Företag – Kontaktperson. Rader på en utfärdad faktura kan inte ändras.",
+      inputSchema: updateB2bOrderToolSchema.shape,
+    },
+    async (args) => {
+      const parsed = updateB2bOrderToolSchema.safeParse(args);
+      if (!parsed.success) return mcpErrorResult(zodMessage(parsed.error), "update_b2b_order");
+      return mcpWriteTool(sb, "update_b2b_order", paramsOf(parsed.data), async () => {
+        return updateB2bOrder(sb, parsed.data);
+      });
+    },
+  );
+
+  server.registerTool(
+    "delete_b2b_order",
+    {
+      description:
+        "Ta bort en B2B-order. Tillåts bara om den saknar faktura eller om den kopplade fakturan fortfarande är ett utkast.",
+      inputSchema: b2bOrderIdSchema.shape,
+    },
+    async (args) => {
+      const parsed = b2bOrderIdSchema.safeParse(args);
+      if (!parsed.success) return mcpErrorResult(zodMessage(parsed.error), "delete_b2b_order");
+      return mcpWriteTool(sb, "delete_b2b_order", paramsOf(parsed.data), async () => {
+        return deleteB2bOrder(sb, parsed.data.id);
       });
     },
   );

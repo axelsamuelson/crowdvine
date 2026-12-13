@@ -28,6 +28,7 @@ import {
   listSavedInvoicesAction,
   saveInvoiceDraftAction,
   updateInvoiceDraftAction,
+  voidInvoiceAction,
 } from "@/lib/actions/invoices";
 import { createDeliveryNotePdfAction } from "@/lib/actions/delivery-notes";
 import type { SavedInvoice } from "@/lib/invoices/drafts";
@@ -49,52 +50,12 @@ import { computeInvoiceGrandTotal } from "@/lib/invoice-total";
 import type { InvoiceRecipient } from "@/app/api/admin/invoice-recipients/route";
 import type { InvoiceSenderDefaults } from "@/app/api/admin/invoice-sender-defaults/route";
 import {
-  resolveCompanyExciseNumber,
-  resolveCompanyOrgNumber,
-  resolveCompanyVatNumber,
-} from "@/lib/invoice-sender-constants";
-
-type SenderDefaultsFields = Pick<
-  InvoiceData,
-  | "companyName"
-  | "companyLogo"
-  | "companyDetails"
-  | "companyOrgNumber"
-  | "companyVatNumber"
-  | "companyExciseNumber"
-  | "fromName"
-  | "fromEmail"
-  | "fromAddress"
-  | "fromPostalCode"
-  | "fromCity"
-  | "fromCountry"
-  | "clearingNumber"
-  | "accountNumber"
-  | "paymentTerms"
-  | "footer"
->;
-
-function applySenderDefaultsToInvoice(defaults: InvoiceSenderDefaults | null): Partial<SenderDefaultsFields> {
-  if (!defaults) return {};
-  return {
-    companyName: defaults.company_name ?? "",
-    companyLogo: defaults.company_logo ?? "",
-    companyDetails: defaults.company_details ?? "",
-    companyOrgNumber: resolveCompanyOrgNumber(defaults.org_number),
-    companyVatNumber: resolveCompanyVatNumber(defaults.vat_number),
-    companyExciseNumber: resolveCompanyExciseNumber(defaults.excise_number),
-    fromName: defaults.from_name ?? "",
-    fromEmail: defaults.from_email ?? "",
-    fromAddress: defaults.from_address ?? "",
-    fromPostalCode: defaults.from_postal_code ?? "",
-    fromCity: defaults.from_city ?? "",
-    fromCountry: defaults.from_country ?? "",
-    clearingNumber: defaults.clearing_number ?? "",
-    accountNumber: defaults.account_number ?? "",
-    paymentTerms: defaults.payment_terms ?? "",
-    footer: defaults.default_footer || "Thank you for your business!",
-  };
-}
+  applySenderDefaultsToInvoice,
+  DEFAULT_SHIP_TO_SAME_AS_BILL_TO,
+  formatB2bBillToName,
+  formatB2bLineDescription,
+  INVOICE_FOOTER_FALLBACK,
+} from "@/lib/invoices/b2b-format";
 
 interface InvoiceGeneratorProps {
   /** After a manual invoice is saved as an offline order, parent can switch tab / refetch. */
@@ -116,7 +77,7 @@ export default function InvoiceGenerator(props?: InvoiceGeneratorProps) {
   const [senderDefaults, setSenderDefaults] = useState<InvoiceSenderDefaults | null>(null);
 
   const [invoiceData, setInvoiceData] = useState<InvoiceData>({
-    invoiceNumber: `INV-${Math.floor(Math.random() * 10000)}`,
+    invoiceNumber: "",
     date: new Date().toISOString().split("T")[0],
     dueDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split("T")[0],
     companyName: "",
@@ -135,7 +96,7 @@ export default function InvoiceGenerator(props?: InvoiceGeneratorProps) {
     toCity: "",
     toCountry: "",
     toContactName: "",
-    shipToSameAsBillTo: false,
+    shipToSameAsBillTo: DEFAULT_SHIP_TO_SAME_AS_BILL_TO,
     shipToName: "",
     shipToAddress: "",
     shipToPostalCode: "",
@@ -150,7 +111,7 @@ export default function InvoiceGenerator(props?: InvoiceGeneratorProps) {
     notes: "",
     taxRate: 25,
     currency: "SEK",
-    footer: "Thank you for your business!",
+    footer: INVOICE_FOOTER_FALLBACK,
     discountType: "percentage",
     discountValue: 0,
     applyInvoiceDiscountToDiscountedItems: true,
@@ -202,7 +163,7 @@ export default function InvoiceGenerator(props?: InvoiceGeneratorProps) {
   const applyRecipient = (r: InvoiceRecipient) => {
     setInvoiceData((prev) => ({
       ...prev,
-      toName: r.company_name || prev.toName,
+      toName: formatB2bBillToName(r.company_name, r.primary_contact?.name) || prev.toName,
       toEmail: r.email || prev.toEmail,
       toAddress: r.address || prev.toAddress,
       toPostalCode: r.postal_code ?? prev.toPostalCode,
@@ -334,6 +295,19 @@ export default function InvoiceGenerator(props?: InvoiceGeneratorProps) {
     }
   };
 
+  const handleVoid = async () => {
+    if (!savedInvoiceId) return;
+    if (!window.confirm("Makulera fakturan och återför flaskorna till pallagret?")) return;
+    const result = await voidInvoiceAction(savedInvoiceId);
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+    applySavedInvoice(result.data);
+    refreshSavedInvoices();
+    toast.success("Fakturan är makulerad och lagret är återfört.");
+  };
+
   const handleLoadSaved = async (id: string) => {
     const result = await getSavedInvoiceAction(id);
     if (!result.ok) {
@@ -344,10 +318,6 @@ export default function InvoiceGenerator(props?: InvoiceGeneratorProps) {
   };
 
   const handleSaveAsOfflineOrder = async () => {
-    if (!invoiceData.invoiceNumber?.trim()) {
-      toast.error("Ange fakturanummer.");
-      return;
-    }
     if (!invoiceData.items?.length) {
       toast.error("Lägg till minst en fakturarad.");
       return;
@@ -359,6 +329,11 @@ export default function InvoiceGenerator(props?: InvoiceGeneratorProps) {
     setSavingOrder(true);
     try {
       const isUpdate = Boolean(offlineOrderId);
+      let invoiceId = savedInvoiceId;
+      if (!isUpdate) {
+        invoiceId = await handleSaveDraft();
+        if (!invoiceId) return;
+      }
       const res = await fetch(
         isUpdate
           ? `/api/admin/bookings/dirty-wine-orders/${offlineOrderId}`
@@ -366,7 +341,7 @@ export default function InvoiceGenerator(props?: InvoiceGeneratorProps) {
         {
           method: isUpdate ? "PATCH" : "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ invoice: invoiceData }),
+          body: JSON.stringify({ invoice: invoiceData, invoice_id: invoiceId }),
         },
       );
       const data = await res.json().catch(() => ({}));
@@ -391,7 +366,7 @@ export default function InvoiceGenerator(props?: InvoiceGeneratorProps) {
   const handleNewInvoice = () => {
     const applied = applySenderDefaultsToInvoice(senderDefaults);
     setInvoiceData({
-      invoiceNumber: `INV-${Math.floor(Math.random() * 10000)}`,
+      invoiceNumber: "",
       date: new Date().toISOString().split("T")[0],
       dueDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split("T")[0],
       companyName: applied.companyName ?? "",
@@ -413,7 +388,7 @@ export default function InvoiceGenerator(props?: InvoiceGeneratorProps) {
       toCity: "",
       toCountry: "",
       toContactName: "",
-      shipToSameAsBillTo: false,
+      shipToSameAsBillTo: DEFAULT_SHIP_TO_SAME_AS_BILL_TO,
       shipToName: "",
       shipToAddress: "",
       shipToPostalCode: "",
@@ -428,7 +403,7 @@ export default function InvoiceGenerator(props?: InvoiceGeneratorProps) {
       notes: "",
       taxRate: 25,
       currency: "SEK",
-      footer: applied.footer ?? "Thank you for your business!",
+      footer: applied.footer ?? INVOICE_FOOTER_FALLBACK,
       discountType: "percentage",
       discountValue: 0,
       applyInvoiceDiscountToDiscountedItems: true,
@@ -510,9 +485,11 @@ export default function InvoiceGenerator(props?: InvoiceGeneratorProps) {
     base_price_cents?: number | null;
     b2b_price_excl_vat?: number | null;
   }) => {
-    const producerName = wine.producers?.name;
-    const description = [wine.wine_name, wine.vintage].filter(Boolean).join(" ") +
-      (producerName ? ` – ${producerName}` : "");
+    const description = formatB2bLineDescription(
+      wine.wine_name,
+      wine.vintage,
+      wine.producers?.name,
+    );
     const warehousePrice = wine.b2b_price_excl_vat ?? null;
     const price = warehousePrice ?? (wine.base_price_cents ?? 0) / 100;
     setInvoiceData({
@@ -815,6 +792,16 @@ export default function InvoiceGenerator(props?: InvoiceGeneratorProps) {
         >
           {issuing ? "Utfärdar…" : savedStatus && savedStatus !== "draft" ? "Utfärdad" : "Utfärda faktura"}
         </Button>
+        {savedInvoiceId && (savedStatus === "issued" || savedStatus === "paid") ? (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void handleVoid()}
+            className={cn(invoiceToolbarBtn, "border-border")}
+          >
+            Makulera
+          </Button>
+        ) : null}
 
         <Button
           type="button"

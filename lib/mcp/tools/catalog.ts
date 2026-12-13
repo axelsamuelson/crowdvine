@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { loadB2bCommercialFields, type B2bCommercialFields } from "@/lib/b2b/wine-price";
 import { catalogApiJson } from "@/lib/catalog-api-fetch";
 import {
   CATALOG_CERTIFICATION_VALUES,
@@ -79,6 +80,20 @@ const winePdpContentFields = {
   awards: z.array(z.string()).optional().describe("PDP dropdown Utmärkelser."),
 } as const;
 
+async function withB2bCommercial<T extends { id?: string }>(
+  sb: SupabaseClient,
+  wines: T[],
+): Promise<Array<T & Partial<B2bCommercialFields>>> {
+  const fields = await loadB2bCommercialFields(
+    sb,
+    wines.flatMap((wine) => (wine.id ? [wine.id] : [])),
+  );
+  return wines.map((wine) => ({
+    ...wine,
+    ...(wine.id ? fields.get(wine.id) : {}),
+  }));
+}
+
 async function catalogGet<T>(
   path: string,
   tool: string,
@@ -89,7 +104,6 @@ async function catalogGet<T>(
 }
 
 export function registerCatalogTools(server: McpServer, sb: SupabaseClient) {
-  void sb;
 
   server.registerTool(
     "list_producers",
@@ -258,7 +272,7 @@ export function registerCatalogTools(server: McpServer, sb: SupabaseClient) {
     "list_wines",
     {
       description:
-        "Lista catalog-viner. Filtrera på producer_id, type, is_published, sourcing_status.",
+        "Lista catalog-viner. Filtrera på producer_id, type, is_published, sourcing_status. Varje vin har b2b_price_sek (exkl. moms, samma formel som shoppen), b2b_cost_sek, b2b_margin_percentage och b2b_stock_bottles.",
       inputSchema: {
         producer_id: z.string().optional(),
         type: wineTypeSchema.optional(),
@@ -281,7 +295,10 @@ export function registerCatalogTools(server: McpServer, sb: SupabaseClient) {
           method: "GET",
         });
         if (!res.ok) return mcpErrorResult(res.error, "list_wines");
-        const rows = res.data.wines ?? [];
+        const rows = await withB2bCommercial(
+          sb,
+          (res.data.wines ?? []) as Array<{ id?: string }>,
+        );
         return mcpJsonResult(rows, {
           tool: "list_wines",
           rowCount: rows.length,
@@ -298,14 +315,23 @@ export function registerCatalogTools(server: McpServer, sb: SupabaseClient) {
   server.registerTool(
     "get_wine",
     {
-      description: "Hämta ett catalog-vin via id.",
+      description:
+        "Hämta ett catalog-vin via id, med b2b_price_sek (exkl. moms, samma pris som shoppen), b2b_cost_sek, b2b_margin_percentage och b2b_stock_bottles.",
       inputSchema: {
         id: z.string(),
       },
     },
     async ({ id }) => {
       try {
-        return catalogGet(`/api/wines/${encodeURIComponent(id)}`, "get_wine");
+        const res = await catalogApiJson<{ wine?: { id?: string } }>(
+          `/api/wines/${encodeURIComponent(id)}`,
+          { method: "GET" },
+        );
+        if (!res.ok) return mcpErrorResult(res.error, "get_wine");
+        const wine = res.data.wine;
+        if (!wine) return mcpErrorResult("Wine not found", "get_wine");
+        const [enriched] = await withB2bCommercial(sb, [wine]);
+        return mcpJsonResult({ wine: enriched }, { tool: "get_wine" });
       } catch (e) {
         return mcpErrorResult(
           e instanceof Error ? e.message : String(e),
@@ -401,6 +427,17 @@ export function registerCatalogTools(server: McpServer, sb: SupabaseClient) {
         winemaker_notes: winePdpContentFields.winemaker_notes.nullable().optional(),
         awards: winePdpContentFields.awards.optional(),
         locale: z.enum(["sv", "en"]).default("sv").optional(),
+        b2b_price_sek: z
+          .number()
+          .positive()
+          .optional()
+          .describe("B2B-pris exkl. moms i hela kronor. Marginalen räknas om så shoppen visar det här priset."),
+        b2b_margin_percentage: z
+          .number()
+          .min(0)
+          .max(99.99)
+          .optional()
+          .describe("B2B-marginal i procent. Priset räknas med samma formel som shoppen."),
       },
     },
     async (args) => {
@@ -410,7 +447,9 @@ export function registerCatalogTools(server: McpServer, sb: SupabaseClient) {
         "update_wine",
         args as Record<string, unknown>,
         async () => {
-          const res = await catalogApiJson(`/api/wines/${encodeURIComponent(id)}`, {
+          const res = await catalogApiJson<{ wine?: { id?: string } }>(
+            `/api/wines/${encodeURIComponent(id)}`,
+            {
             method: "PATCH",
             body: JSON.stringify(body),
             headers: {
@@ -424,7 +463,10 @@ export function registerCatalogTools(server: McpServer, sb: SupabaseClient) {
                 : res.error,
             );
           }
-          return res.data;
+          const wine = res.data.wine;
+          if (!wine?.id) return res.data;
+          const [enriched] = await withB2bCommercial(sb, [wine]);
+          return { wine: enriched };
         },
       );
     },

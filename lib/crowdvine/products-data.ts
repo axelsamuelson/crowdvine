@@ -14,7 +14,7 @@ import {
   buildWineBoxSeoTitle,
 } from "@/lib/seo/wine-box-metadata";
 import { b2cWholeKronorFromOre } from "@/lib/cart/b2c-line-pricing";
-import { calculateRoundedB2BPriceExclVat } from "@/lib/price-breakdown";
+import { resolveB2bPriceExclVatSek } from "@/lib/b2b/wine-price";
 import { resolveWineAlcoholTaxCents } from "@/lib/wine-alcohol-tax";
 import { convertSekForDisplay } from "@/lib/shopping-context/currency-convert";
 import {
@@ -900,7 +900,7 @@ export async function fetchProductsData(params?: {
       i.b2b_margin_percentage >= 0 &&
       i.b2b_margin_percentage < 100
         ? {
-            b2bPriceExclVat: calculateRoundedB2BPriceExclVat(
+            b2bPriceExclVat: resolveB2bPriceExclVatSek(
               i.cost_amount || 0,
               rateMap[(i.cost_currency || "EUR") as string] ??
                 i.exchange_rate ??
@@ -924,7 +924,7 @@ export async function fetchProductsData(params?: {
           i.b2b_margin_percentage != null &&
           i.b2b_margin_percentage >= 0 &&
           i.b2b_margin_percentage < 100
-            ? calculateRoundedB2BPriceExclVat(
+            ? resolveB2bPriceExclVatSek(
                 i.cost_amount || 0,
                 rateMap[(i.cost_currency || "EUR") as string] ??
                   i.exchange_rate ??
@@ -1376,7 +1376,7 @@ export async function fetchCollectionProductsData(
       i.b2b_margin_percentage >= 0 &&
       i.b2b_margin_percentage < 100
         ? {
-            b2bPriceExclVat: calculateRoundedB2BPriceExclVat(
+            b2bPriceExclVat: resolveB2bPriceExclVatSek(
               i.cost_amount || 0,
               collRateMap[(i.cost_currency || "EUR") as string] ??
                 i.exchange_rate ??

@@ -8,6 +8,7 @@ import {
   getInvoice,
   issueInvoice,
   listInvoices,
+  voidInvoice,
   updateInvoiceDraft,
   type SavedInvoice,
 } from "@/lib/invoices/drafts";
@@ -92,6 +93,20 @@ export async function issueInvoiceAction(
   if (!gate.ok) return gate;
   try {
     const data = await issueInvoice(gate.sb, invoiceId);
+    revalidatePath("/admin/bookings/dirty-wine");
+    return { ok: true, data };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export async function voidInvoiceAction(
+  invoiceId: string,
+): Promise<InvoiceActionResult<SavedInvoice>> {
+  const gate = await adminGate();
+  if (!gate.ok) return gate;
+  try {
+    const data = await voidInvoice(gate.sb, invoiceId);
     revalidatePath("/admin/bookings/dirty-wine");
     return { ok: true, data };
   } catch (error) {

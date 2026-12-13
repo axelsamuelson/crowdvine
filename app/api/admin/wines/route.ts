@@ -3,7 +3,7 @@ import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { getCurrentUser } from "@/lib/auth";
 import { getCurrentAdmin } from "@/lib/admin-auth-server";
 import { getAppUrl } from "@/lib/app-url";
-import { calculateB2BPriceExclVat } from "@/lib/price-breakdown";
+import { resolveB2bPriceExclVatSek } from "@/lib/b2b/wine-price";
 import {
   aggregateB2BPalletStockWithFullPalletTotals,
   B2B_PALLET_ITEM_STOCK_SELECT,
@@ -144,15 +144,13 @@ export async function GET(request: NextRequest) {
         b2bMarginPct != null && b2bMarginPct >= 0 && b2bMarginPct < 100 && costAmount > 0;
       const shippingPerBottleSek = b2bShippingMap.get(w.id) ?? 0;
       const b2bPriceExclVat = hasB2BMargin
-        ? Math.round(
-            calculateB2BPriceExclVat(
-              costAmount,
-              effectiveExchangeRate,
-              alcoholTaxCents,
-              b2bMarginPct,
-              shippingPerBottleSek,
-            ) * 100,
-          ) / 100
+        ? resolveB2bPriceExclVatSek(
+            costAmount,
+            effectiveExchangeRate,
+            alcoholTaxCents,
+            b2bMarginPct,
+            shippingPerBottleSek,
+          )
         : null;
       return {
         ...w,
