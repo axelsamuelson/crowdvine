@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  METRIC_DESCRIPTIONS_SV,
+  METRIC_LABELS_SV,
   REPORT_METRICS,
   parseReportConfigStrict,
 } from "@/lib/analytics/v2/reports/config";
@@ -110,21 +112,20 @@ describe("standard report templates", () => {
         metrics: [
           "purchase_sessions",
           "purchases",
+          "purchases_net",
           "purchase_value_sek",
-          "conversion_rate",
+          "purchase_value_net_sek",
         ],
         datePreset: "since_earliest",
         chartType: "bar",
       },
     });
     expect(bySlug["kop-och-ordervarde-per-manad"]?.description).toBe(
-      "Köp-sessioner, reservationer och köpvärde per månad. Visar brutto.",
+      "Köp-sessioner, reservationer och köpvärde per månad (brutto och netto).",
     );
-    expect(bySlug["kop-och-ordervarde-per-manad"]?.note).toBe(
-      "Netto kommer snart",
-    );
-    expect(bySlug["kop-och-ordervarde-per-manad"]?.note).not.toMatch(
-      /Delmånader/,
+    expect(bySlug["kop-och-ordervarde-per-manad"]?.note).toBeUndefined();
+    expect(bySlug["kop-och-ordervarde-per-manad"]?.config.metrics).toHaveLength(
+      5,
     );
   });
 
@@ -135,7 +136,7 @@ describe("standard report templates", () => {
     expect(getStandardReportTemplate("finns-inte", NOW)).toBeUndefined();
   });
 
-  it("uses only existing gross order metrics — no invented net keys", () => {
+  it("includes brutto and netto order metrics from the catalog", () => {
     const monthly = getStandardReportTemplate(
       "kop-och-ordervarde-per-manad",
       NOW,
@@ -143,13 +144,44 @@ describe("standard report templates", () => {
     expect(monthly).toBeDefined();
     const metrics = monthly!.config.metrics;
     expect(metrics).toContain("purchases");
+    expect(metrics).toContain("purchases_net");
     expect(metrics).toContain("purchase_value_sek");
-    expect(metrics.some((m) => /net/i.test(m))).toBe(false);
+    expect(metrics).toContain("purchase_value_net_sek");
     const allowed = new Set<string>(REPORT_METRICS);
     for (const t of getStandardReportTemplates(NOW)) {
       for (const m of t.config.metrics) {
         expect(allowed.has(m), `${t.slug} metric ${m}`).toBe(true);
       }
+      expect(t.config.metrics.length).toBeLessThanOrEqual(5);
+    }
+  });
+
+  it("registers brutto/netto labels and field descriptions", () => {
+    expect(METRIC_LABELS_SV.purchases).toBe(
+      "Slutförda reservationer (brutto)",
+    );
+    expect(METRIC_LABELS_SV.purchases_net).toBe(
+      "Slutförda reservationer (netto)",
+    );
+    expect(METRIC_LABELS_SV.purchase_value_sek).toBe("Köpvärde brutto (SEK)");
+    expect(METRIC_LABELS_SV.purchase_value_net_sek).toBe(
+      "Köpvärde netto (SEK)",
+    );
+    expect(METRIC_DESCRIPTIONS_SV.purchases).toBe(
+      "Alla slutförda reservationer, även de som senare annullerats eller återbetalats.",
+    );
+    expect(METRIC_DESCRIPTIONS_SV.purchases_net).toBe(
+      "Slutförda reservationer minus annullerade och återbetalda.",
+    );
+    expect(METRIC_DESCRIPTIONS_SV.purchase_value_sek).toBe(
+      "Köpvärde för alla slutförda reservationer, före annulleringar och återbetalningar.",
+    );
+    expect(METRIC_DESCRIPTIONS_SV.purchase_value_net_sek).toBe(
+      "Köpvärde minus annullerade och återbetalda belopp.",
+    );
+    for (const m of REPORT_METRICS) {
+      expect(METRIC_LABELS_SV[m].length).toBeGreaterThan(0);
+      expect(METRIC_DESCRIPTIONS_SV[m].length).toBeGreaterThan(0);
     }
   });
 });
