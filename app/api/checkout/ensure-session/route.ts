@@ -324,7 +324,8 @@ export async function POST(request: NextRequest) {
       firstTouchCookie: cookies.firstTouchCookie,
       countryCode: cookies.countryCode,
       cartSessionId: cookies.cartSessionId,
-      source: "checkout_guest",
+      // Silent guest account — not OTP email-step completion.
+      source: "checkout_silent_guest",
       emitSignupCompleted: wasSignup,
     });
 

@@ -35,6 +35,7 @@ const EVENT_TYPE_LABELS_SV: Readonly<Record<string, string>> = {
   auth_email_step_completed: "Inloggning via e-post klar",
   auth_email_step_abandoned: "Inloggningssteg övergivet",
   auth_email_link_sent: "Inloggningslänk skickad",
+  auth_silent_guest_account_created: "Tyst gästkonto skapat (utan OTP-vägg)",
   checkout_postal_started: "Började fylla i postnummer",
   checkout_delivery_captured: "Leveransuppgifter sparade",
   checkout_zone_error: "Leveranszon fel",

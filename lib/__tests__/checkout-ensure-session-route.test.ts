@@ -219,7 +219,12 @@ describe("POST /api/checkout/ensure-session", () => {
     expect(insert.mock.invocationCallOrder[0]).toBeLessThan(
       ephemeralVerifyOtp.mock.invocationCallOrder[0],
     );
-    expect(finalizeSignupAfterAuth).toHaveBeenCalled();
+    expect(finalizeSignupAfterAuth).toHaveBeenCalledWith(
+      expect.objectContaining({
+        source: "checkout_silent_guest",
+        emitSignupCompleted: true,
+      }),
+    );
   });
 
   it("never calls verifyOtp on the admin client used for profiles (RLS session pollution)", async () => {
