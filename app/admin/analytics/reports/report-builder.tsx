@@ -13,8 +13,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import {
-  ADMIN_OUTLINE_BUTTON_CLASS,
   ADMIN_PAGE_PRIMARY_BUTTON_CLASS,
+  ADMIN_REPORTS_OUTLINE_BUTTON_CLASS,
 } from "@/lib/admin-form-styles";
 import {
   AlertDialog,
@@ -263,7 +263,7 @@ export function ReportBuilder({
             <Button
               variant="outline"
               size="sm"
-              className={ADMIN_OUTLINE_BUTTON_CLASS}
+              className={ADMIN_REPORTS_OUTLINE_BUTTON_CLASS}
               onClick={() => void save(true)}
               disabled={saving}
             >
@@ -272,9 +272,9 @@ export function ReportBuilder({
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
-                  variant="outline"
+                  variant="ghost"
                   size="icon"
-                  className={ADMIN_OUTLINE_BUTTON_CLASS}
+                  className="h-8 w-8 text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white"
                   aria-label="Fler åtgärder"
                 >
                   <MoreHorizontal className="h-4 w-4" />
@@ -299,7 +299,7 @@ export function ReportBuilder({
             <Button
               variant="outline"
               size="sm"
-              className={ADMIN_OUTLINE_BUTTON_CLASS}
+              className={ADMIN_REPORTS_OUTLINE_BUTTON_CLASS}
               onClick={exportCsv}
               disabled={!result}
             >

@@ -2,17 +2,20 @@
 
 import type { ReactNode } from "react";
 
-/** Horizontally scrollable table with sticky first column + edge fade. */
+/** Horizontally scrollable table with sticky first column + optional edge fade. */
 export function ScrollTable({
   children,
   minWidth = "640px",
+  edgeFade = true,
 }: {
   children: ReactNode;
   minWidth?: string;
+  /** Soft right fade for long tables. Off when the card border must stay fully visible. */
+  edgeFade?: boolean;
 }) {
   return (
-    <div className="relative">
-      <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white dark:border-[#1F1F23] dark:bg-[#0F0F12]">
+    <div className="relative overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-[#1F1F23] dark:bg-[#0F0F12]">
+      <div className="overflow-x-auto">
         <table
           className="w-full text-left text-sm"
           style={{ minWidth }}
@@ -20,10 +23,12 @@ export function ScrollTable({
           {children}
         </table>
       </div>
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-y-0 right-0 w-8 rounded-r-xl bg-gradient-to-l from-white to-transparent dark:from-[#0F0F12]"
-      />
+      {edgeFade ? (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-white to-transparent dark:from-[#0F0F12]"
+        />
+      ) : null}
     </div>
   );
 }

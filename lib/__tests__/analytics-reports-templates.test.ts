@@ -117,11 +117,14 @@ describe("standard report templates", () => {
         chartType: "bar",
       },
     });
+    expect(bySlug["kop-och-ordervarde-per-manad"]?.description).toBe(
+      "Köp-sessioner, reservationer och köpvärde per månad. Visar brutto.",
+    );
     expect(bySlug["kop-och-ordervarde-per-manad"]?.note).toBe(
-      "Delmånader märks. Visar brutto: även reservationer som senare annullerats eller återbetalats räknas. Netto läggs till snart.",
+      "Netto kommer snart",
     );
     expect(bySlug["kop-och-ordervarde-per-manad"]?.note).not.toMatch(
-      /Axels beslut/,
+      /Delmånader/,
     );
   });
 

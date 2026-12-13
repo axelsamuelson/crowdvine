@@ -25,8 +25,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
-  ADMIN_OUTLINE_BUTTON_CLASS,
   ADMIN_PAGE_PRIMARY_BUTTON_CLASS,
+  ADMIN_REPORTS_OUTLINE_BUTTON_CLASS,
 } from "@/lib/admin-form-styles";
 import { formatStockholmDateTimeClock } from "@/lib/analytics/stockholm-time";
 import {
@@ -217,7 +217,7 @@ export default function ReportsListPage() {
             type="button"
             variant="outline"
             size="sm"
-            className={ADMIN_OUTLINE_BUTTON_CLASS}
+            className={ADMIN_REPORTS_OUTLINE_BUTTON_CLASS}
             onClick={() => void load()}
           >
             Försök igen
@@ -290,16 +290,22 @@ export default function ReportsListPage() {
               </p>
             </div>
           ) : (
-            <ScrollTable minWidth="880px">
+            <ScrollTable minWidth="960px" edgeFade={false}>
               <thead>
                 <tr className="border-b border-gray-200 text-xs font-medium text-gray-600 dark:border-[#1F1F23] dark:text-zinc-400">
-                  <th className={`${stickyFirstTh} pl-4 font-medium`}>Namn</th>
-                  <th className="px-3 py-2 font-medium">Dimensioner</th>
+                  <th
+                    className={`${stickyFirstTh} min-w-[20rem] pl-4 font-medium`}
+                  >
+                    Namn
+                  </th>
+                  <th className="whitespace-nowrap px-3 py-2 font-medium">
+                    Dimensioner
+                  </th>
                   <th className="px-3 py-2 font-medium">Mått</th>
                   <th className="whitespace-nowrap px-3 py-2 font-medium">
                     Period
                   </th>
-                  <th className="min-w-[11rem] whitespace-nowrap px-3 py-2 font-medium">
+                  <th className="min-w-[10.5rem] whitespace-nowrap px-3 py-2 font-medium">
                     Senast ändrad
                   </th>
                   <th className="w-24 px-3 py-2 font-medium">
@@ -443,20 +449,20 @@ function ReportRow({
   const isTemplate = entry.kind === "standard";
   return (
     <tr className="border-b border-gray-100 last:border-0 hover:bg-gray-50 dark:border-[#1F1F23] dark:hover:bg-zinc-900/40">
-      <td className={`${stickyFirstTd} py-3 pl-4 pr-3`}>
-        <div className="flex flex-wrap items-center gap-2">
+      <td className={`${stickyFirstTd} min-w-[20rem] py-3 pl-4 pr-3`}>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0">
           <Link
             href={
               isTemplate
                 ? `/admin/analytics/reports/new?template=${entry.id}`
                 : `/admin/analytics/reports/${entry.id}`
             }
-            className="text-sm font-medium text-gray-900 hover:underline dark:text-white"
+            className="whitespace-nowrap text-sm font-medium text-gray-900 hover:underline dark:text-white"
           >
             {entry.name}
           </Link>
           {isTemplate ? (
-            <span className="inline-flex rounded-md bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-900/30 dark:text-blue-400">
+            <span className="inline-flex shrink-0 rounded-md bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-900/30 dark:text-blue-400">
               Standard
             </span>
           ) : null}
@@ -467,7 +473,7 @@ function ReportRow({
           </p>
         ) : null}
         {entry.note ? (
-          <p className="mt-1 text-xs text-gray-500 dark:text-zinc-400">
+          <p className="mt-0.5 text-xs text-gray-500 dark:text-zinc-400">
             {entry.note}
           </p>
         ) : null}
@@ -488,13 +494,13 @@ function ReportRow({
             ? formatStockholmDateTimeClock(entry.updatedAt)
             : "—"}
       </td>
-      <td className="px-3 py-3 text-right">
+      <td className="px-3 py-3 pr-4 text-right">
         {isTemplate ? (
           <Button
             asChild
             variant="outline"
             size="sm"
-            className={ADMIN_OUTLINE_BUTTON_CLASS}
+            className={ADMIN_REPORTS_OUTLINE_BUTTON_CLASS}
           >
             <Link href={`/admin/analytics/reports/new?template=${entry.id}`}>
               Öppna

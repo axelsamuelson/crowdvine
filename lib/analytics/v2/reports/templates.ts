@@ -11,9 +11,8 @@ import {
   type ReportMetric,
 } from "@/lib/analytics/v2/reports/config";
 
-/** Neutral list note: gross now, net in a later PR (Axel 2026-12-13). */
-export const PURCHASE_VALUE_GROSS_NOTE =
-  "Delmånader märks. Visar brutto: även reservationer som senare annullerats eller återbetalats räknas. Netto läggs till snart.";
+/** Short list note under the monthly order template (Axel: gross now, net later). */
+export const PURCHASE_VALUE_GROSS_NOTE = "Netto kommer snart";
 
 /**
  * Gross order metrics currently returned by analytics_reports_rpc.
@@ -143,7 +142,8 @@ export function getStandardReportTemplates(
     {
       slug: "kop-och-ordervarde-per-manad",
       name: "Köp och ordervärde per månad",
-      description: "Köp-sessioner, reservationer och köpvärde i kronor.",
+      description:
+        "Köp-sessioner, reservationer och köpvärde per månad. Visar brutto.",
       note: PURCHASE_VALUE_GROSS_NOTE,
       config: buildConfig(
         {
