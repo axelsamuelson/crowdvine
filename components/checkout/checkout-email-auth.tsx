@@ -179,14 +179,15 @@ export function CheckoutEmailAuth({
       subscription.unsubscribe();
       if (emailEnteredRef.current && !completedRef.current) {
         const entered = emailRef.current.trim();
+        const abandonedMeta = buildAuthEmailStepAbandonedMetadata({
+          lastField: lastFieldRef.current,
+          email: entered,
+        });
         void AnalyticsTracker.trackEvent({
           eventType: "auth_email_step_abandoned",
           eventCategory: "auth",
           metadata: {
-            ...buildAuthEmailStepAbandonedMetadata({
-              lastField: lastFieldRef.current,
-              email: entered,
-            }),
+            ...abandonedMeta,
             wall_reason: wallReason,
           },
           keepalive: true,

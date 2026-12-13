@@ -41,8 +41,8 @@ On OTP send (`handleSendLink`, next to `setAuthNextCookie`), **checkout only** w
 
 **Keep two things separate:**
 
-- **(a) Checkout pairing / analytics** — only from the link's raw query `?next` (`/checkout` | `/checkout/…` | `/checkout?…`) plus `cv_auth_flow=checkout` on callback/pkce (or, on auth-code-error, query `?next` + a valid sid cookie — without writing `cv_auth_flow` during render). Never invent pairing from `cv_auth_next`. Middleware auth landing on `/` forwards `next` only when it was already on the query.
-- **(b) Post-login redirect UX** — if query `next` is missing, use `cv_auth_next` then `/` so customers are not dropped from checkout. That redirect is **not** counted as checkout.
+- **(a) Checkout pairing / analytics** — only from the link's raw query `?next` (`/checkout` | `/checkout/…` | `/checkout?…`) plus `cv_auth_flow=checkout` on callback/pkce (or, on auth-code-error, query `?next` + a valid sid cookie — without writing `cv_auth_flow` during render). Never invent pairing from `cv_auth_next`. Middleware auth landing on `/` forwards `next` only when it was already on the query. On auth-code-error resend, `emailRedirectTo` includes `next` only when the page had raw `?next` (omit the param otherwise).
+- **(b) Post-login redirect UX** — if query `next` is missing, use `cv_auth_next` then `/` so customers are not dropped from checkout (`router.replace` / callback redirect). That redirect is **not** counted as checkout and must not be copied into `emailRedirectTo`.
 
 `cv_auth_flow` is cleared when OTP send / magic-link verify / PKCE fails.
 

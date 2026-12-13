@@ -202,6 +202,58 @@ describe("GET /auth/callback Saga5/6 next gate", () => {
   });
 });
 
+describe("auth-code-error emailRedirectTo (raw ?next only)", () => {
+  it("includes next=/checkout when query has ?next=/checkout", async () => {
+    const { buildAuthCodeErrorEmailRedirectTo } = await import(
+      "@/app/auth/auth-code-error/auth-code-error-client"
+    );
+    const url = buildAuthCodeErrorEmailRedirectTo(
+      "https://example.test",
+      "/checkout",
+    );
+    expect(url).toBe(
+      "https://example.test/auth/callback?next=%2Fcheckout",
+    );
+    expect(url).toContain("next=%2Fcheckout");
+  });
+
+  it("omits next when query lacks ?next even if cv_auth_next=/checkout and flow=checkout", async () => {
+    const {
+      buildAuthCodeErrorEmailRedirectTo,
+      redirectTarget,
+      rawQueryNext,
+    } = await import("@/app/auth/auth-code-error/auth-code-error-client");
+
+    // Simulate cookies present for redirect UX / prior checkout flow — must not
+    // leak into the magic-link emailRedirectTo query.
+    const jar = new Map<string, string>([
+      [AUTH_NEXT_COOKIE, encodeURIComponent("/checkout")],
+      [AUTH_FLOW_COOKIE, "checkout"],
+    ]);
+    vi.stubGlobal("document", {
+      get cookie() {
+        return [...jar.entries()].map(([k, v]) => `${k}=${v}`).join("; ");
+      },
+      set cookie(_raw: string) {},
+    });
+    vi.stubGlobal("window", { location: { protocol: "https:" } });
+
+    const rawNext = rawQueryNext(null);
+    expect(rawNext).toBeNull();
+    // redirectTarget may still recover checkout for router.replace only
+    expect(redirectTarget(rawNext)).toBe("/checkout");
+
+    const url = buildAuthCodeErrorEmailRedirectTo(
+      "https://example.test",
+      rawNext,
+    );
+    expect(url).toBe("https://example.test/auth/callback");
+    expect(url).not.toContain("next=");
+
+    vi.unstubAllGlobals();
+  });
+});
+
 describe("auth-code-error checkout decision without writing flow", () => {
   it("pairs on raw ?next + valid sid cookie without requiring cv_auth_flow", () => {
     expect(

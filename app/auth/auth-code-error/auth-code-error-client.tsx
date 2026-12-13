@@ -41,16 +41,33 @@ import {
 const RESEND_COOLDOWN_MS = 60_000;
 
 /** Safe absolute-path next from query, or null when missing/invalid. */
-function rawQueryNext(raw: string | null): string | null {
+export function rawQueryNext(raw: string | null): string | null {
   if (raw && raw.startsWith("/") && !raw.startsWith("//")) return raw;
   return null;
 }
 
-/** Redirect only — query → cv_auth_next → `/` (never counts as checkout). */
-function redirectTarget(rawNext: string | null): string {
+/**
+ * Post-verify / router redirect only — query → cv_auth_next → `/`.
+ * Never used for emailRedirectTo / checkout pairing.
+ */
+export function redirectTarget(rawNext: string | null): string {
   if (rawNext) return rawNext;
   const fromCookie = rawQueryNext(readAuthCookie(AUTH_NEXT_COOKIE));
   return fromCookie ?? "/";
+}
+
+/**
+ * Magic-link emailRedirectTo: include `next` only when the page had raw `?next`.
+ * Do not copy cv_auth_next into the link (pairing must stay query-only).
+ */
+export function buildAuthCodeErrorEmailRedirectTo(
+  origin: string,
+  rawNext: string | null,
+): string {
+  if (rawNext) {
+    return `${origin}/auth/callback?next=${encodeURIComponent(rawNext)}`;
+  }
+  return `${origin}/auth/callback`;
 }
 
 function otpResentKey(email: string): string {
@@ -181,7 +198,8 @@ export default function AuthCodeErrorClient() {
         const { error: otpErr } = await supabase.auth.signInWithOtp({
           email: trimmed,
           options: {
-            emailRedirectTo: `${origin}/auth/callback?next=${encodeURIComponent(next)}`,
+            // Pairing / link next: raw ?next only — never invent from cv_auth_next.
+            emailRedirectTo: buildAuthCodeErrorEmailRedirectTo(origin, rawNext),
             shouldCreateUser: true,
           },
         });
@@ -215,7 +233,7 @@ export default function AuthCodeErrorClient() {
         setStatus("error");
       }
     },
-    [next, isCheckoutPairing, refreshCooldown],
+    [rawNext, next, isCheckoutPairing, refreshCooldown],
   );
 
   // Auto-resend exactly once per email (survives reloads via sessionStorage).
