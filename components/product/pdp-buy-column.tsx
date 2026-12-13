@@ -38,7 +38,7 @@ const UNKNOWN_PRODUCER_LABEL = "Unknown Producer";
 
 /**
  * D5c PDP buy column: title+price, condition under price, case controls,
- * three accordion rows, seller line, then lead.
+ * lead, three accordion rows, then seller line.
  */
 export function PdpBuyColumn({
   product,
@@ -233,6 +233,15 @@ export function PdpBuyColumn({
         {/* 32px from producer row to case selector (D5 spacing). */}
         <div className="mt-8 w-full min-w-0">{addToCart}</div>
 
+        {lead ? (
+          <p
+            className="mt-4 text-sm font-medium text-foreground"
+            data-testid="pdp-ingress"
+          >
+            {lead}
+          </p>
+        ) : null}
+
         {!isB2B && boxAmount != null ? (
           <div className="mt-4">
             <PdpBuyRows
@@ -287,15 +296,6 @@ export function PdpBuyColumn({
                 </>
               )}
             </Link>
-          </p>
-        ) : null}
-
-        {lead ? (
-          <p
-            className="mt-4 text-sm font-medium text-foreground"
-            data-testid="pdp-ingress"
-          >
-            {lead}
           </p>
         ) : null}
       </div>

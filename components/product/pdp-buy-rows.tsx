@@ -176,7 +176,10 @@ export function PdpBuyRows({
   const mixPanelId = `pdp-buy-panel-mix-${product.id}`;
 
   return (
-    <div className={cn("w-full min-w-0", className)} data-testid="pdp-buy-rows">
+    <div
+      className={cn("w-full min-w-0 overflow-clip", className)}
+      data-testid="pdp-buy-rows"
+    >
       <div className="border-t border-border">
         <RowButton
           id="box"
@@ -287,13 +290,41 @@ export function PdpBuyRows({
           controlsId={mixPanelId}
         />
         {open === "mix" ? (
-          <div id={mixPanelId} className="pb-3" data-testid="pdp-mix-panel">
-            <PdpSixPackSourceLine
-              locale={locale}
-              source={sixPackSource}
-              productId={product.id}
-              className="text-sm leading-5 text-foreground"
-            />
+          <div
+            id={mixPanelId}
+            className="overflow-clip pb-3"
+            data-testid="pdp-mix-panel"
+          >
+            <div className="space-y-3 overflow-clip text-sm leading-5">
+              <PdpSixPackSourceLine
+                locale={locale}
+                source={sixPackSource}
+                productId={product.id}
+                className="text-sm leading-5 text-foreground"
+              />
+              <div>
+                <p className="font-medium text-foreground">
+                  {t("cart.caseHelpSameTitle")}
+                </p>
+                <p className="text-foreground/70">{t("cart.caseHelpSameBody")}</p>
+              </div>
+              <div>
+                <p className="font-medium text-foreground">
+                  {t("cart.caseHelpMixedTitle")}
+                </p>
+                <p className="text-foreground/70">
+                  {t("cart.caseHelpMixedBody")}
+                </p>
+              </div>
+              <div>
+                <p className="font-medium text-foreground">
+                  {t("cart.caseHelpSingleTitle")}
+                </p>
+                <p className="text-foreground/70">
+                  {t("cart.caseHelpSingleBody")}
+                </p>
+              </div>
+            </div>
           </div>
         ) : null}
       </div>
