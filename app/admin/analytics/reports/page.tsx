@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BarChart3, MoreHorizontal, Plus, Search } from "lucide-react";
 import { ReportsShell } from "./reports-shell";
-import { ScrollTable, stickyFirstTd, stickyFirstTh } from "../v2/scroll-table";
+import { ScrollTable } from "../v2/scroll-table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -290,25 +290,21 @@ export default function ReportsListPage() {
               </p>
             </div>
           ) : (
-            <ScrollTable minWidth="960px" edgeFade={false}>
+            <ScrollTable minWidth="720px" edgeFade={false} fixed>
               <thead>
                 <tr className="border-b border-gray-200 text-xs font-medium text-gray-600 dark:border-[#1F1F23] dark:text-zinc-400">
-                  <th
-                    className={`${stickyFirstTh} min-w-[20rem] pl-4 font-medium`}
-                  >
-                    Namn
-                  </th>
-                  <th className="whitespace-nowrap px-3 py-2 font-medium">
+                  <th className="w-[30%] py-2 pl-4 pr-3 font-medium">Namn</th>
+                  <th className="w-[12%] whitespace-nowrap px-3 py-2 font-medium">
                     Dimensioner
                   </th>
                   <th className="px-3 py-2 font-medium">Mått</th>
-                  <th className="whitespace-nowrap px-3 py-2 font-medium">
+                  <th className="w-[14%] whitespace-nowrap px-3 py-2 font-medium">
                     Period
                   </th>
-                  <th className="min-w-[10.5rem] whitespace-nowrap px-3 py-2 font-medium">
+                  <th className="w-[12%] whitespace-nowrap px-3 py-2 font-medium">
                     Senast ändrad
                   </th>
-                  <th className="w-24 px-3 py-2 font-medium">
+                  <th className="w-[88px] px-3 py-2 font-medium">
                     <span className="sr-only">Åtgärd</span>
                   </th>
                 </tr>
@@ -449,7 +445,7 @@ function ReportRow({
   const isTemplate = entry.kind === "standard";
   return (
     <tr className="border-b border-gray-100 last:border-0 hover:bg-gray-50 dark:border-[#1F1F23] dark:hover:bg-zinc-900/40">
-      <td className={`${stickyFirstTd} min-w-[20rem] py-3 pl-4 pr-3`}>
+      <td className="py-3 pl-4 pr-3 align-top">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0">
           <Link
             href={
@@ -457,7 +453,7 @@ function ReportRow({
                 ? `/admin/analytics/reports/new?template=${entry.id}`
                 : `/admin/analytics/reports/${entry.id}`
             }
-            className="whitespace-nowrap text-sm font-medium text-gray-900 hover:underline dark:text-white"
+            className="text-sm font-medium text-gray-900 hover:underline dark:text-white"
           >
             {entry.name}
           </Link>
@@ -478,23 +474,25 @@ function ReportRow({
           </p>
         ) : null}
       </td>
-      <td className="whitespace-nowrap px-3 py-3 text-sm text-gray-700 dark:text-gray-300">
+      <td className="whitespace-nowrap px-3 py-3 align-top text-sm text-gray-700 dark:text-gray-300">
         {formatDimensionsLabel(entry.config.dimensions ?? [])}
       </td>
-      <td className="px-3 py-3">
+      <td className="px-3 py-3 align-top">
         <MetricChips metrics={entry.config.metrics ?? []} />
       </td>
-      <td className="whitespace-nowrap px-3 py-3 text-sm text-gray-700 dark:text-gray-300">
+      <td className="whitespace-nowrap px-3 py-3 align-top text-sm text-gray-700 dark:text-gray-300">
         {formatDateRangeLabel(entry.config)}
       </td>
-      <td className="min-w-[11rem] whitespace-nowrap px-3 py-3 text-sm tabular-nums text-gray-600 dark:text-gray-400">
-        {isTemplate
-          ? "Mall"
-          : entry.updatedAt
-            ? formatStockholmDateTimeClock(entry.updatedAt)
-            : "—"}
+      <td className="whitespace-nowrap px-3 py-3 align-top text-sm tabular-nums text-gray-700 dark:text-gray-300">
+        <span className="text-gray-700 dark:text-gray-300">
+          {isTemplate
+            ? "Mall"
+            : entry.updatedAt
+              ? formatStockholmDateTimeClock(entry.updatedAt)
+              : "—"}
+        </span>
       </td>
-      <td className="px-3 py-3 pr-4 text-right">
+      <td className="w-[88px] px-2 py-3 pr-3 text-right align-top">
         {isTemplate ? (
           <Button
             asChild
