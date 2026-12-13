@@ -40,11 +40,12 @@ import {
   downloadReportCsv,
   reportCsvFilename,
 } from "@/lib/analytics/v2/reports/csv";
-import type {
-  ReportChart,
-  ReportColumn,
-  ReportRpcRow,
-  ReportRpcStatus,
+import {
+  rowSessionsOf,
+  type ReportChart,
+  type ReportColumn,
+  type ReportRpcRow,
+  type ReportRpcStatus,
 } from "@/lib/analytics/v2/reports/query";
 import type { ReportMetric } from "@/lib/analytics/v2/reports/config";
 
@@ -222,12 +223,9 @@ export function ReportBuilder({
     downloadReportCsv(reportCsvFilename(name), csv);
   }
 
-  const lowN = (result?.rows ?? []).some((r) => {
-    const s = typeof r.sessions === "number" ? r.sessions : undefined;
-    // If sessions metric not selected, skip banner unless we can tell
-    if (s == null) return false;
-    return s < LOW_N_THRESHOLD;
-  });
+  const lowN = (result?.rows ?? []).some(
+    (r) => rowSessionsOf(r) < LOW_N_THRESHOLD && rowSessionsOf(r) > 0,
+  );
 
   const status = result?.status;
 

@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { getCurrentAdmin } from "@/lib/admin-auth-server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import {
-  parseAndValidateReportConfig,
+  parseReportConfigStrict,
+  parseSavedReportConfig,
   type ReportConfig,
 } from "@/lib/analytics/v2/reports/config";
 
@@ -46,7 +47,7 @@ export async function GET() {
   }
 
   const reports: SavedReportListItem[] = (data ?? []).map((row) => {
-    const parsed = parseAndValidateReportConfig(row.config);
+    const parsed = parseSavedReportConfig(row.config);
     return {
       id: row.id as string,
       name: row.name as string,
@@ -85,7 +86,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const parsed = parseAndValidateReportConfig(body?.config);
+  const parsed = parseReportConfigStrict(body?.config);
   if (!parsed.ok) {
     return NextResponse.json(
       { error: parsed.error, warnings: parsed.warnings },

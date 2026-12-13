@@ -10,6 +10,7 @@ import { lowNNumberClass } from "../v2/low-n-banner";
 import { ScrollTable, stickyFirstTd, stickyFirstTh } from "../v2/scroll-table";
 import {
   dimensionValueLabel,
+  rowSessionsOf,
   type ReportColumn,
   type ReportRpcRow,
 } from "@/lib/analytics/v2/reports/query";
@@ -88,10 +89,7 @@ export function ReportTable({
         </thead>
         <tbody>
           {rows.map((row, idx) => {
-            const sessions =
-              typeof row.sessions === "number"
-                ? row.sessions
-                : LOW_N_THRESHOLD;
+            const sessions = rowSessionsOf(row);
             const low = sessions < LOW_N_THRESHOLD;
             return (
               <tr

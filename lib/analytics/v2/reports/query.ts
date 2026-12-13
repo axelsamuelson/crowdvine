@@ -1,6 +1,6 @@
 /**
  * Post-process analytics_reports_rpc results: zero-fill time buckets,
- * high-cardinality top-N + Övriga, chart series, column defs.
+ * high-cardinality top-N + Övriga (chart only), chart series, column defs.
  */
 
 import {
@@ -28,6 +28,10 @@ import {
 export type ReportRpcRow = {
   d1: string | null;
   d2?: string | null;
+  /** Always present from RPC for low-n greying / Övriga rate math. */
+  row_sessions?: number | null;
+  row_engaged?: number | null;
+  row_purchase_sessions?: number | null;
 } & Partial<Record<ReportMetric, number | null>>;
 
 export type ReportRpcStatus = {
@@ -56,6 +60,8 @@ export type ReportColumn = {
 export type ReportChartSeries = {
   key: string;
   label: string;
+  yAxisId?: "left" | "right";
+  format?: "number" | "percent" | "sek" | "duration";
 };
 
 export type ReportChartPoint = {
@@ -70,6 +76,8 @@ export type ReportChart = {
   series: ReportChartSeries[];
   points: ReportChartPoint[];
   yFormat: "number" | "percent" | "sek" | "duration";
+  yFormatRight?: "number" | "percent" | "sek" | "duration";
+  dualAxis?: boolean;
 };
 
 const ZERO_METRICS = new Set<ReportMetric>([
@@ -86,8 +94,33 @@ const ZERO_METRICS = new Set<ReportMetric>([
   "purchase_value_sek",
 ]);
 
-function emptyMetricValues(metrics: ReportMetric[]): Partial<Record<ReportMetric, number | null>> {
-  const out: Partial<Record<ReportMetric, number | null>> = {};
+const NON_ADDITIVE_METRICS = new Set<ReportMetric>([
+  "visitors",
+  "engagement_rate",
+  "bounce_rate",
+  "conversion_rate",
+  "median_duration_s",
+]);
+
+export function isNonAdditiveMetric(m: string): boolean {
+  return NON_ADDITIVE_METRICS.has(m as ReportMetric);
+}
+
+function metricFormat(m: ReportMetric): ReportChart["yFormat"] {
+  if (isRateMetric(m)) return "percent";
+  if (m === "purchase_value_sek") return "sek";
+  if (m === "median_duration_s") return "duration";
+  return "number";
+}
+
+function emptyMetricValues(
+  metrics: ReportMetric[],
+): Partial<ReportRpcRow> {
+  const out: Partial<ReportRpcRow> = {
+    row_sessions: 0,
+    row_engaged: 0,
+    row_purchase_sessions: 0,
+  };
   for (const m of metrics) {
     if (ZERO_METRICS.has(m)) out[m] = 0;
     else if (isRateMetric(m)) out[m] = null;
@@ -149,38 +182,86 @@ export function dimensionValueLabel(
   return value;
 }
 
-/** Fill missing day/week/month buckets with zero metric rows. */
+export function rowSessionsOf(row: ReportRpcRow): number {
+  if (typeof row.row_sessions === "number") return row.row_sessions;
+  if (typeof row.sessions === "number") return row.sessions;
+  return 0;
+}
+
+/**
+ * Fill missing day/week/month buckets with zero metric rows.
+ * Works when the time dimension is dim1 or dim2.
+ */
 export function zeroFillTimeRows(
   rows: ReportRpcRow[],
   config: ReportConfig,
 ): ReportRpcRow[] {
   const dim1 = config.dimensions[0]!;
-  if (!isTimeDimension(dim1) || config.dimensions.length !== 1) {
-    // Only zero-fill single time dimension (dim1). For 2-dim with time, fill
-    // missing time×existing-d2 combos would explode; still fill missing times
-    // only when dim2 is absent.
-    if (!isTimeDimension(dim1) || config.dimensions.length > 1) {
-      return rows;
-    }
+  const dim2 = config.dimensions[1];
+  const zeros = emptyMetricValues(config.metrics);
+
+  if (isTimeDimension(dim1) && !dim2) {
+    const buckets = timeBuckets(dim1, config.from, config.to);
+    const byKey = new Map<string, ReportRpcRow>();
+    for (const r of rows) byKey.set(r.d1 ?? "", r);
+    return buckets.map((b) => byKey.get(b) ?? { d1: b, d2: null, ...zeros });
   }
 
-  const buckets = timeBuckets(dim1, config.from, config.to);
-  const byKey = new Map<string, ReportRpcRow>();
-  for (const r of rows) {
-    const k = r.d1 ?? "";
-    byKey.set(k, r);
+  if (isTimeDimension(dim1) && dim2) {
+    const buckets = timeBuckets(dim1, config.from, config.to);
+    const d2Keys = [...new Set(rows.map((r) => r.d2 ?? ""))];
+    if (d2Keys.length === 0) {
+      return buckets.map((b) => ({ d1: b, d2: null, ...zeros }));
+    }
+    const byKey = new Map<string, ReportRpcRow>();
+    for (const r of rows) byKey.set(`${r.d1 ?? ""}\0${r.d2 ?? ""}`, r);
+    const out: ReportRpcRow[] = [];
+    for (const b of buckets) {
+      for (const d2 of d2Keys) {
+        out.push(
+          byKey.get(`${b}\0${d2}`) ?? {
+            d1: b,
+            d2: d2 || null,
+            ...zeros,
+          },
+        );
+      }
+    }
+    return out;
   }
-  const zeros = emptyMetricValues(config.metrics);
-  return buckets.map((b) => {
-    const existing = byKey.get(b);
-    if (existing) return existing;
-    return { d1: b, d2: null, ...zeros };
-  });
+
+  if (dim2 && isTimeDimension(dim2)) {
+    const buckets = timeBuckets(dim2, config.from, config.to);
+    const d1Keys = [...new Set(rows.map((r) => r.d1 ?? ""))];
+    if (d1Keys.length === 0) {
+      return buckets.map((b) => ({ d1: null, d2: b, ...zeros }));
+    }
+    const byKey = new Map<string, ReportRpcRow>();
+    for (const r of rows) byKey.set(`${r.d1 ?? ""}\0${r.d2 ?? ""}`, r);
+    const out: ReportRpcRow[] = [];
+    for (const d1 of d1Keys) {
+      for (const b of buckets) {
+        out.push(
+          byKey.get(`${d1}\0${b}`) ?? {
+            d1: d1 || null,
+            d2: b,
+            ...zeros,
+          },
+        );
+      }
+    }
+    return out;
+  }
+
+  return rows;
 }
 
 function rowSortValue(row: ReportRpcRow, sortKey: string): string | number {
   if (sortKey === "d1" || sortKey === "d2") {
     return (sortKey === "d1" ? row.d1 : row.d2) ?? "";
+  }
+  if (sortKey === "sessions" || sortKey === "row_sessions") {
+    return rowSessionsOf(row);
   }
   const v = row[sortKey as ReportMetric];
   return typeof v === "number" ? v : Number.NEGATIVE_INFINITY;
@@ -208,7 +289,7 @@ export function sortReportRows(
 
 /**
  * Collapse high-cardinality dim1 values to top N by first metric + Övriga.
- * Only when a single dimension is used.
+ * Chart-only helper — table/CSV must keep the full row set.
  */
 export function collapseHighCardinality(
   rows: ReportRpcRow[],
@@ -221,55 +302,91 @@ export function collapseHighCardinality(
   }
   const metric = config.metrics[0]!;
   const ranked = [...rows].sort((a, b) => {
-    const av = typeof a[metric] === "number" ? (a[metric] as number) : 0;
-    const bv = typeof b[metric] === "number" ? (b[metric] as number) : 0;
+    const av =
+      typeof a[metric] === "number"
+        ? (a[metric] as number)
+        : rowSessionsOf(a);
+    const bv =
+      typeof b[metric] === "number"
+        ? (b[metric] as number)
+        : rowSessionsOf(b);
     return bv - av;
   });
   if (ranked.length <= topN) return ranked;
   const top = ranked.slice(0, topN);
   const rest = ranked.slice(topN);
-  const other = mergeRows(rest, "Övriga");
+  const other = mergeRows(rest, "Övriga", config.metrics);
   return [...top, other];
 }
 
-function mergeRows(rows: ReportRpcRow[], label: string): ReportRpcRow {
-  const out: ReportRpcRow = { d1: label, d2: null };
+function mergeRows(
+  rows: ReportRpcRow[],
+  label: string,
+  metrics: ReportMetric[],
+): ReportRpcRow {
+  const out: ReportRpcRow = {
+    d1: label,
+    d2: null,
+    row_sessions: 0,
+    row_engaged: 0,
+    row_purchase_sessions: 0,
+  };
   let sessions = 0;
   let engaged = 0;
   let purchaseSessions = 0;
+
   for (const r of rows) {
-    for (const [k, v] of Object.entries(r)) {
-      if (k === "d1" || k === "d2") continue;
+    const rs = rowSessionsOf(r);
+    const re =
+      typeof r.row_engaged === "number"
+        ? r.row_engaged
+        : typeof r.engaged === "number"
+          ? r.engaged
+          : 0;
+    const rp =
+      typeof r.row_purchase_sessions === "number"
+        ? r.row_purchase_sessions
+        : typeof r.purchase_sessions === "number"
+          ? r.purchase_sessions
+          : 0;
+    sessions += rs;
+    engaged += re;
+    purchaseSessions += rp;
+
+    for (const m of metrics) {
+      if (isNonAdditiveMetric(m)) continue;
+      const v = r[m];
       if (typeof v !== "number") continue;
-      const key = k as ReportMetric;
-      if (isRateMetric(key) || key === "median_duration_s" || key === "visitors") {
-        continue;
-      }
-      out[key] = ((out[key] as number | undefined) ?? 0) + v;
+      out[m] = ((out[m] as number | undefined) ?? 0) + v;
     }
-    sessions += typeof r.sessions === "number" ? r.sessions : 0;
-    engaged += typeof r.engaged === "number" ? r.engaged : 0;
-    purchaseSessions +=
-      typeof r.purchase_sessions === "number" ? r.purchase_sessions : 0;
   }
-  if ("engagement_rate" in (rows[0] ?? {}) || rows.some((r) => r.engagement_rate != null)) {
+
+  out.row_sessions = sessions;
+  out.row_engaged = engaged;
+  out.row_purchase_sessions = purchaseSessions;
+  if (metrics.includes("sessions")) out.sessions = sessions;
+  if (metrics.includes("engaged")) out.engaged = engaged;
+  if (metrics.includes("purchase_sessions")) {
+    out.purchase_sessions = purchaseSessions;
+  }
+  if (metrics.includes("engagement_rate")) {
     out.engagement_rate = sessions > 0 ? engaged / sessions : null;
   }
-  if (rows.some((r) => r.bounce_rate != null)) {
+  if (metrics.includes("bounce_rate")) {
     out.bounce_rate = sessions > 0 ? (sessions - engaged) / sessions : null;
   }
-  if (rows.some((r) => r.conversion_rate != null)) {
-    out.conversion_rate = sessions > 0 ? purchaseSessions / sessions : null;
+  if (metrics.includes("conversion_rate")) {
+    out.conversion_rate =
+      sessions > 0 ? purchaseSessions / sessions : null;
   }
-  // visitors / median are non-additive — leave null on Övriga
-  if (rows.some((r) => r.visitors != null)) out.visitors = null;
-  if (rows.some((r) => r.median_duration_s != null)) out.median_duration_s = null;
+  if (metrics.includes("visitors")) out.visitors = null;
+  if (metrics.includes("median_duration_s")) out.median_duration_s = null;
   return out;
 }
 
 /**
- * For 2 dimensions: keep top 8 values of dim2 (by first metric sum) + Övriga.
- * Rows still listed fully for the table; this helper is used for chart series.
+ * For 2 dimensions: keep top 8 values of dim2 (by metric sum) + Övriga.
+ * For non-additive metrics, Övriga is omitted (rates/uniques must not be summed).
  */
 export function topDim2Keys(
   rows: ReportRpcRow[],
@@ -279,16 +396,20 @@ export function topDim2Keys(
   const sums = new Map<string, number>();
   for (const r of rows) {
     const k = r.d2 ?? "";
-    const v = typeof r[metric] === "number" ? (r[metric] as number) : 0;
-    sums.set(k, (sums.get(k) ?? 0) + v);
+    const v =
+      typeof r[metric] === "number"
+        ? (r[metric] as number)
+        : rowSessionsOf(r);
+    sums.set(k, (sums.get(k) ?? 0) + (Number.isFinite(v) ? v : 0));
   }
   const ranked = [...sums.entries()].sort((a, b) => b[1] - a[1]);
   if (ranked.length <= limit) {
     return { keys: ranked.map(([k]) => k), hasOther: false };
   }
+  const allowOther = !isNonAdditiveMetric(metric);
   return {
     keys: ranked.slice(0, limit).map(([k]) => k),
-    hasOther: true,
+    hasOther: allowOther,
   };
 }
 
@@ -303,16 +424,12 @@ export function buildColumns(config: ReportConfig): ReportColumn[] {
     });
   });
   for (const m of config.metrics) {
-    let format: ReportColumn["format"] = "number";
-    if (isRateMetric(m)) format = "percent";
-    else if (m === "purchase_value_sek") format = "sek";
-    else if (m === "median_duration_s") format = "duration";
     cols.push({
       key: m,
       label: METRIC_LABELS_SV[m],
       kind: "metric",
       metric: m,
-      format,
+      format: metricFormat(m),
     });
   }
   return cols;
@@ -324,44 +441,76 @@ export function buildChart(
 ): ReportChart {
   const dim1 = config.dimensions[0]!;
   const dim2 = config.dimensions[1];
-  const metric = config.metrics[0]!;
   const type = config.chartType ?? "bar";
-  let yFormat: ReportChart["yFormat"] = "number";
-  if (isRateMetric(metric)) yFormat = "percent";
-  else if (metric === "purchase_value_sek") yFormat = "sek";
-  else if (metric === "median_duration_s") yFormat = "duration";
+  const metrics = config.metrics;
 
   if (!dim2) {
-    // Single dimension: top 20 for high-card; else all. Series = first metric.
     let chartRows = rows;
     if (isHighCardinalityDimension(dim1)) {
       chartRows = collapseHighCardinality(rows, config, 20);
     }
-    const seriesKey = metric;
-    const points: ReportChartPoint[] = chartRows.map((r) => ({
-      x: r.d1 ?? "",
-      label: dimensionValueLabel(dim1, r.d1),
-      [seriesKey]:
-        typeof r[metric] === "number" ? (r[metric] as number) : null,
-    }));
+
+    const hasRate = metrics.some(isRateMetric);
+    const hasNonRate = metrics.some((m) => !isRateMetric(m));
+    const dualAxis = hasRate && hasNonRate;
+
+    const series: ReportChartSeries[] = metrics.map((m) => {
+      const format = metricFormat(m);
+      const yAxisId: "left" | "right" | undefined = dualAxis
+        ? isRateMetric(m)
+          ? "right"
+          : "left"
+        : undefined;
+      return {
+        key: m,
+        label: METRIC_LABELS_SV[m],
+        yAxisId,
+        format,
+      };
+    });
+
+    const points: ReportChartPoint[] = chartRows.map((r) => {
+      const point: ReportChartPoint = {
+        x: r.d1 ?? "",
+        label: dimensionValueLabel(dim1, r.d1),
+      };
+      for (const m of metrics) {
+        point[m] = typeof r[m] === "number" ? (r[m] as number) : null;
+      }
+      return point;
+    });
+
+    const primary = metrics.find((m) => !isRateMetric(m)) ?? metrics[0]!;
+    const secondary = dualAxis
+      ? metrics.find((m) => isRateMetric(m))
+      : undefined;
+
     return {
       type,
       xKey: "x",
-      series: [{ key: seriesKey, label: METRIC_LABELS_SV[metric] }],
+      series,
       points,
-      yFormat,
+      yFormat: metricFormat(primary),
+      yFormatRight: secondary ? metricFormat(secondary) : undefined,
+      dualAxis,
     };
   }
 
-  // Two dimensions: dim1 on X, dim2 as up to 8 series + Övriga
+  // Two dimensions: dim1 on X, dim2 as up to 8 series (+ Övriga only if additive)
+  const metric = metrics[0]!;
   const { keys, hasOther } = topDim2Keys(rows, metric, 8);
   const keySet = new Set(keys);
   const series: ReportChartSeries[] = keys.map((k) => ({
     key: `s_${k || "_null"}`,
     label: dimensionValueLabel(dim2, k || null),
+    format: metricFormat(metric),
   }));
   if (hasOther) {
-    series.push({ key: "s_other", label: "Övriga" });
+    series.push({
+      key: "s_other",
+      label: "Övriga",
+      format: metricFormat(metric),
+    });
   }
 
   const byX = new Map<string, ReportChartPoint>();
@@ -373,11 +522,12 @@ export function buildChart(
       for (const s of series) point[s.key] = 0;
       byX.set(x, point);
     }
-    const d2 = r.d2 ?? "";
+    const d2v = r.d2 ?? "";
     const val = typeof r[metric] === "number" ? (r[metric] as number) : 0;
-    if (keySet.has(d2)) {
-      const sk = `s_${d2 || "_null"}`;
-      point[sk] = (typeof point[sk] === "number" ? (point[sk] as number) : 0) + val;
+    if (keySet.has(d2v)) {
+      const sk = `s_${d2v || "_null"}`;
+      point[sk] =
+        (typeof point[sk] === "number" ? (point[sk] as number) : 0) + val;
     } else if (hasOther) {
       point.s_other =
         (typeof point.s_other === "number" ? (point.s_other as number) : 0) +
@@ -389,7 +539,14 @@ export function buildChart(
     a.x < b.x ? -1 : a.x > b.x ? 1 : 0,
   );
 
-  return { type, xKey: "x", series, points, yFormat };
+  return {
+    type,
+    xKey: "x",
+    series,
+    points,
+    yFormat: metricFormat(metric),
+    dualAxis: false,
+  };
 }
 
 export function processReportQuery(
@@ -402,26 +559,17 @@ export function processReportQuery(
   chart: ReportChart;
   status: ReportRpcStatus;
 } {
-  let rows = zeroFillTimeRows(rpc.rows ?? [], config);
-  // Table keeps full (zero-filled) rows; high-card collapse is chart-oriented
-  // but for single high-card dim we also collapse table to top 20 + Övriga
-  // for readability (matches chart). Keep RPC total_rows for truncation notice.
-  if (
-    config.dimensions.length === 1 &&
-    isHighCardinalityDimension(config.dimensions[0]!)
-  ) {
-    rows = collapseHighCardinality(rows, config, 20);
-  }
-  rows = sortReportRows(rows, config);
-  const columns = buildColumns(config);
-  const chart = buildChart(
-    // Chart uses zero-filled + same collapse rules
-    rows,
+  // Table/CSV: full zero-filled set (no top-N / Övriga collapse).
+  const tableRows = sortReportRows(
+    zeroFillTimeRows(rpc.rows ?? [], config),
     config,
   );
+  const columns = buildColumns(config);
+  // Chart: may collapse high-cardinality dims independently.
+  const chart = buildChart(tableRows, config);
   return {
     columns,
-    rows,
+    rows: tableRows,
     totals: rpc.totals ?? {},
     chart,
     status: rpc.status,

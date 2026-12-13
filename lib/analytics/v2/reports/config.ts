@@ -264,7 +264,7 @@ export function resolveDateRange(
 export function createDefaultReportConfig(
   now: Date | number = Date.now(),
 ): ReportConfig {
-  const range = resolveDateRange("last_28", undefined, undefined, now);
+  const range = resolveDateRange("last_30", undefined, undefined, now);
   const dimensions: ReportDimension[] = ["day"];
   const metrics: ReportMetric[] = ["sessions"];
   return reportConfigSchema.parse({
@@ -282,7 +282,7 @@ export function createDefaultReportConfig(
   });
 }
 
-/** Normalize sort defaults: time dim → asc on dim1; else first metric desc. */
+/** Normalize sort defaults: time dim → asc on dim1; else sessions DESC. */
 export function withSortDefaults(config: ReportConfig): ReportConfig {
   const dim1 = config.dimensions[0]!;
   let sortKey = config.sortKey;
@@ -292,7 +292,7 @@ export function withSortDefaults(config: ReportConfig): ReportConfig {
       sortKey = dim1;
       sortDir = sortDir ?? "asc";
     } else {
-      sortKey = config.metrics[0]!;
+      sortKey = "sessions";
       sortDir = sortDir ?? "desc";
     }
   }
@@ -352,7 +352,63 @@ export function formatDateRangeLabel(config: {
   return `${config.from} – ${config.to}`;
 }
 
-export function parseAndValidateReportConfig(raw: unknown):
+function hasUnknownDimOrMetric(raw: unknown): string | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Record<string, unknown>;
+  if (Array.isArray(obj.dimensions)) {
+    for (const d of obj.dimensions) {
+      if (
+        typeof d !== "string" ||
+        !(REPORT_DIMENSIONS as readonly string[]).includes(d)
+      ) {
+        return `Unknown dimension: ${String(d)}`;
+      }
+    }
+  }
+  if (Array.isArray(obj.metrics)) {
+    for (const m of obj.metrics) {
+      if (
+        typeof m !== "string" ||
+        !(REPORT_METRICS as readonly string[]).includes(m)
+      ) {
+        return `Unknown metric: ${String(m)}`;
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Strict validation for POST/PATCH/query — unknown dim/metric keys → error
+ * (callers map to HTTP 400). Does not strip deprecated keys.
+ */
+export function parseReportConfigStrict(raw: unknown):
+  | { ok: true; config: ReportConfig; warnings: string[] }
+  | { ok: false; error: string; warnings: string[] } {
+  const unknown = hasUnknownDimOrMetric(raw);
+  if (unknown) {
+    return { ok: false, error: unknown, warnings: [] };
+  }
+  const parsed = reportConfigSchema.safeParse(raw);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Ogiltig rapportkonfiguration",
+      warnings: [],
+    };
+  }
+  return {
+    ok: true,
+    config: withSortDefaults(parsed.data),
+    warnings: [],
+  };
+}
+
+/**
+ * Graceful load of an already-saved report: strip deprecated dim/metric keys
+ * and return a Swedish warning instead of failing.
+ */
+export function parseSavedReportConfig(raw: unknown):
   | { ok: true; config: ReportConfig; warnings: string[] }
   | { ok: false; error: string; warnings: string[] } {
   const { config: stripped, warnings } = stripDeprecatedConfig(raw);
@@ -386,4 +442,11 @@ export function parseAndValidateReportConfig(raw: unknown):
     config: withSortDefaults(parsed.data),
     warnings,
   };
+}
+
+/** @deprecated Prefer parseReportConfigStrict or parseSavedReportConfig. */
+export function parseAndValidateReportConfig(raw: unknown):
+  | { ok: true; config: ReportConfig; warnings: string[] }
+  | { ok: false; error: string; warnings: string[] } {
+  return parseSavedReportConfig(raw);
 }

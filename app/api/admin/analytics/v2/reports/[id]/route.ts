@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { getCurrentAdmin } from "@/lib/admin-auth-server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
-import { parseAndValidateReportConfig } from "@/lib/analytics/v2/reports/config";
+import {
+  parseReportConfigStrict,
+  parseSavedReportConfig,
+} from "@/lib/analytics/v2/reports/config";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +33,7 @@ export async function GET(_request: Request, context: RouteContext) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  const parsed = parseAndValidateReportConfig(data.config);
+  const parsed = parseSavedReportConfig(data.config);
   return NextResponse.json({
     report: {
       ...data,
@@ -73,7 +76,7 @@ export async function PATCH(request: Request, context: RouteContext) {
   }
 
   if (body?.config !== undefined) {
-    const parsed = parseAndValidateReportConfig(body.config);
+    const parsed = parseReportConfigStrict(body.config);
     if (!parsed.ok) {
       return NextResponse.json(
         { error: parsed.error, warnings: parsed.warnings },

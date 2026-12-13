@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentAdmin } from "@/lib/admin-auth-server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import {
-  parseAndValidateReportConfig,
+  parseReportConfigStrict,
   toRpcConfig,
 } from "@/lib/analytics/v2/reports/config";
 import {
@@ -24,7 +24,7 @@ export async function POST(request: Request) {
       ? (bodyUnknown as Record<string, unknown>)
       : null;
 
-  const parsed = parseAndValidateReportConfig(body?.config ?? body);
+  const parsed = parseReportConfigStrict(body?.config ?? body);
   if (!parsed.ok) {
     return NextResponse.json(
       { error: parsed.error, warnings: parsed.warnings },

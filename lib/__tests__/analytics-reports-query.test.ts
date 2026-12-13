@@ -25,11 +25,11 @@ function baseConfig(over: Partial<ReportConfig> = {}): ReportConfig {
 }
 
 describe("zeroFillTimeRows", () => {
-  it("fills missing days with zeros", () => {
+  it("fills missing days with zeros (dim1)", () => {
     const config = baseConfig({ dimensions: ["day"], metrics: ["sessions"] });
     const rows: ReportRpcRow[] = [
-      { d1: "2026-08-07", sessions: 5 },
-      { d1: "2026-08-09", sessions: 2 },
+      { d1: "2026-08-07", sessions: 5, row_sessions: 5 },
+      { d1: "2026-08-09", sessions: 2, row_sessions: 2 },
     ];
     const filled = zeroFillTimeRows(rows, config);
     expect(filled.map((r) => r.d1)).toEqual([
@@ -39,6 +39,7 @@ describe("zeroFillTimeRows", () => {
       "2026-08-10",
     ]);
     expect(filled[1]?.sessions).toBe(0);
+    expect(filled[1]?.row_sessions).toBe(0);
   });
 
   it("fills missing weeks", () => {
@@ -49,33 +50,125 @@ describe("zeroFillTimeRows", () => {
       to: "2026-08-24",
     });
     const filled = zeroFillTimeRows([], config);
-    // 2026-08-10 is Monday; weeks 08-10 and 08-17 and 08-24
     expect(filled.length).toBeGreaterThanOrEqual(2);
     expect(filled.every((r) => r.sessions === 0)).toBe(true);
   });
+
+  it("zero-fills when time is dimension 2", () => {
+    const config = baseConfig({
+      dimensions: ["channel", "day"],
+      metrics: ["sessions"],
+      from: "2026-08-07",
+      to: "2026-08-09",
+    });
+    const rows: ReportRpcRow[] = [
+      { d1: "organic", d2: "2026-08-07", sessions: 3, row_sessions: 3 },
+      { d1: "direct", d2: "2026-08-09", sessions: 1, row_sessions: 1 },
+    ];
+    const filled = zeroFillTimeRows(rows, config);
+    const organic = filled.filter((r) => r.d1 === "organic");
+    const direct = filled.filter((r) => r.d1 === "direct");
+    expect(organic.map((r) => r.d2)).toEqual([
+      "2026-08-07",
+      "2026-08-08",
+      "2026-08-09",
+    ]);
+    expect(direct.map((r) => r.d2)).toEqual([
+      "2026-08-07",
+      "2026-08-08",
+      "2026-08-09",
+    ]);
+    expect(organic.find((r) => r.d2 === "2026-08-08")?.sessions).toBe(0);
+  });
 });
 
-describe("collapseHighCardinality / Övriga", () => {
-  it("keeps top 20 and merges rest as Övriga", () => {
+describe("collapseHighCardinality / Övriga (chart only)", () => {
+  it("keeps top 20 and merges rest as Övriga with computed conversion", () => {
     const config = baseConfig({
       dimensions: ["landing_path"],
-      metrics: ["sessions"],
+      metrics: ["conversion_rate"],
       chartType: "bar_horizontal",
     });
     const rows: ReportRpcRow[] = Array.from({ length: 25 }, (_, i) => ({
       d1: `/p/${i}`,
-      sessions: 25 - i,
+      conversion_rate: 0.1,
+      row_sessions: 25 - i,
+      row_engaged: 5,
+      row_purchase_sessions: i < 5 ? 2 : 0,
     }));
     const collapsed = collapseHighCardinality(rows, config, 20);
     expect(collapsed).toHaveLength(21);
     expect(collapsed[20]?.d1).toBe("Övriga");
-    // sessions 5+4+3+2+1 = 15
-    expect(collapsed[20]?.sessions).toBe(15);
+    // rest rows i=20..24: sessions 5+4+3+2+1=15, purchase_sessions=0
+    expect(collapsed[20]?.conversion_rate).toBe(0);
+    expect(collapsed[20]?.row_sessions).toBe(15);
+  });
+});
+
+describe("processReportQuery table vs chart", () => {
+  it("does not collapse table/CSV rows to top 20 + Övriga", () => {
+    const config = baseConfig({
+      dimensions: ["landing_path"],
+      metrics: ["sessions"],
+      chartType: "bar_horizontal",
+      from: "2026-08-07",
+      to: "2026-08-07",
+    });
+    const rows: ReportRpcRow[] = Array.from({ length: 25 }, (_, i) => ({
+      d1: `/p/${i}`,
+      sessions: 25 - i,
+      row_sessions: 25 - i,
+    }));
+    const result = processReportQuery(
+      {
+        rows,
+        totals: { sessions: 325 },
+        status: {
+          clean_before_filters: 325,
+          clean_after_filters: 325,
+          unlinked_purchases: 0,
+          refreshed_at: null,
+          truncated: false,
+          total_rows: 25,
+        },
+      },
+      config,
+    );
+    expect(result.rows).toHaveLength(25);
+    expect(result.rows.some((r) => r.d1 === "Övriga")).toBe(false);
+    expect(result.chart.points.some((p) => p.label === "Övriga")).toBe(true);
+    expect(result.chart.points).toHaveLength(21);
+  });
+
+  it("renders one chart series per selected metric (1 dimension)", () => {
+    const config = baseConfig({
+      dimensions: ["day"],
+      metrics: ["sessions", "conversion_rate"],
+      chartType: "line",
+    });
+    const chart = buildChart(
+      [
+        {
+          d1: "2026-08-07",
+          sessions: 10,
+          conversion_rate: 0.2,
+          row_sessions: 10,
+        },
+      ],
+      config,
+    );
+    expect(chart.series.map((s) => s.key)).toEqual([
+      "sessions",
+      "conversion_rate",
+    ]);
+    expect(chart.dualAxis).toBe(true);
+    expect(chart.series[0]?.yAxisId).toBe("left");
+    expect(chart.series[1]?.yAxisId).toBe("right");
   });
 });
 
 describe("2-dim chart series top 8 + Övriga", () => {
-  it("limits dim2 series to 8 + Övriga", () => {
+  it("limits dim2 series to 8 + Övriga for additive metrics", () => {
     const config = baseConfig({
       dimensions: ["day", "channel"],
       metrics: ["sessions"],
@@ -99,6 +192,7 @@ describe("2-dim chart series top 8 + Övriga", () => {
       d1: "2026-08-07",
       d2: c,
       sessions: 100 - i,
+      row_sessions: 100 - i,
     }));
     const { keys, hasOther } = topDim2Keys(rows, "sessions", 8);
     expect(keys).toHaveLength(8);
@@ -107,6 +201,27 @@ describe("2-dim chart series top 8 + Övriga", () => {
     const chart = buildChart(rows, config);
     expect(chart.series.length).toBe(9);
     expect(chart.series[8]?.label).toBe("Övriga");
+  });
+
+  it("omits Övriga for non-additive metrics (rates / visitors)", () => {
+    const config = baseConfig({
+      dimensions: ["day", "channel"],
+      metrics: ["conversion_rate"],
+      chartType: "line",
+      from: "2026-08-07",
+      to: "2026-08-07",
+    });
+    const rows: ReportRpcRow[] = Array.from({ length: 10 }, (_, i) => ({
+      d1: "2026-08-07",
+      d2: `c${i}`,
+      conversion_rate: 0.1 * (10 - i),
+      row_sessions: 10,
+    }));
+    const { hasOther } = topDim2Keys(rows, "conversion_rate", 8);
+    expect(hasOther).toBe(false);
+    const chart = buildChart(rows, config);
+    expect(chart.series.some((s) => s.label === "Övriga")).toBe(false);
+    expect(chart.series).toHaveLength(8);
   });
 });
 
@@ -149,6 +264,42 @@ describe("buildReportCsv", () => {
     });
     expect(csv).toContain('"a;b ""c"""');
   });
+
+  it("CSV includes all high-cardinality rows (no Övriga collapse)", () => {
+    const config = baseConfig({
+      dimensions: ["landing_path"],
+      metrics: ["sessions"],
+      from: "2026-08-07",
+      to: "2026-08-07",
+    });
+    const rows: ReportRpcRow[] = Array.from({ length: 25 }, (_, i) => ({
+      d1: `/p/${i}`,
+      sessions: 1,
+      row_sessions: 1,
+    }));
+    const processed = processReportQuery(
+      {
+        rows,
+        totals: { sessions: 25 },
+        status: {
+          clean_before_filters: 25,
+          clean_after_filters: 25,
+          unlinked_purchases: 0,
+          refreshed_at: null,
+        },
+      },
+      config,
+    );
+    const csv = buildReportCsv({
+      columns: processed.columns,
+      rows: processed.rows,
+      totals: processed.totals,
+      dimensions: config.dimensions,
+    });
+    const dataLines = csv.slice(1).split("\n").slice(1, -1);
+    expect(dataLines).toHaveLength(25);
+    expect(csv).not.toContain("Övriga");
+  });
 });
 
 describe("processReportQuery", () => {
@@ -160,7 +311,7 @@ describe("processReportQuery", () => {
     });
     const result = processReportQuery(
       {
-        rows: [{ d1: "2026-08-07", sessions: 3 }],
+        rows: [{ d1: "2026-08-07", sessions: 3, row_sessions: 3 }],
         totals: { sessions: 3 },
         status: {
           clean_before_filters: 10,

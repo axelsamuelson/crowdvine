@@ -2,19 +2,21 @@ import { describe, expect, it } from "vitest";
 import {
   DEPRECATED_STRIP_WARNING,
   createDefaultReportConfig,
-  parseAndValidateReportConfig,
+  parseReportConfigStrict,
+  parseSavedReportConfig,
   reportConfigSchema,
   stripDeprecatedConfig,
   toRpcConfig,
 } from "@/lib/analytics/v2/reports/config";
 
 describe("reportConfigSchema", () => {
-  it("accepts a valid default-like config", () => {
+  it("defaults to senaste 30 dagarna", () => {
     const cfg = createDefaultReportConfig(new Date("2026-12-13T12:00:00Z"));
     expect(cfg.site).toBe("pact");
     expect(cfg.dimensions).toEqual(["day"]);
     expect(cfg.metrics).toEqual(["sessions"]);
-    expect(cfg.from).toBe("2026-11-16");
+    expect(cfg.datePreset).toBe("last_30");
+    expect(cfg.from).toBe("2026-11-14");
     expect(cfg.to).toBe("2026-12-13");
     expect(cfg.chartType).toBe("line");
   });
@@ -113,7 +115,39 @@ describe("reportConfigSchema", () => {
   });
 });
 
-describe("stripDeprecatedConfig / graceful degradation", () => {
+describe("parseReportConfigStrict (HTTP 400 path)", () => {
+  it("rejects unknown dimension even alongside valid ones", () => {
+    const r = parseReportConfigStrict({
+      site: "pact",
+      datePreset: "custom",
+      from: "2026-08-07",
+      to: "2026-08-14",
+      dimensions: ["day", "is_returning_visitor"],
+      metrics: ["sessions"],
+      invited: "include",
+      market: "all",
+    });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toMatch(/unknown dimension/i);
+  });
+
+  it("rejects unknown metric even alongside valid ones", () => {
+    const r = parseReportConfigStrict({
+      site: "pact",
+      datePreset: "custom",
+      from: "2026-08-07",
+      to: "2026-08-14",
+      dimensions: ["day"],
+      metrics: ["sessions", "legacy_bounce"],
+      invited: "include",
+      market: "all",
+    });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toMatch(/unknown metric/i);
+  });
+});
+
+describe("parseSavedReportConfig / graceful strip", () => {
   it("strips unknown dimension and metric with Swedish warning", () => {
     const { config, warnings } = stripDeprecatedConfig({
       site: "pact",
@@ -127,8 +161,8 @@ describe("stripDeprecatedConfig / graceful degradation", () => {
     expect(warnings).toEqual([DEPRECATED_STRIP_WARNING]);
   });
 
-  it("parseAndValidateReportConfig succeeds after strip", () => {
-    const r = parseAndValidateReportConfig({
+  it("succeeds after strip for already-saved configs", () => {
+    const r = parseSavedReportConfig({
       site: "pact",
       datePreset: "custom",
       from: "2026-08-07",
@@ -154,5 +188,18 @@ describe("toRpcConfig", () => {
     expect(rpc.sortKey).toBe("d1");
     expect(rpc.sortDir).toBe("asc");
     expect(rpc.dimensions).toEqual(["day"]);
+  });
+
+  it("defaults non-time sort to sessions desc", () => {
+    const cfg = createDefaultReportConfig(new Date("2026-12-13T12:00:00Z"));
+    const rpc = toRpcConfig({
+      ...cfg,
+      dimensions: ["channel"],
+      sortKey: undefined,
+      sortDir: undefined,
+      chartType: "bar",
+    });
+    expect(rpc.sortKey).toBe("sessions");
+    expect(rpc.sortDir).toBe("desc");
   });
 });

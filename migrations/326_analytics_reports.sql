@@ -186,8 +186,18 @@ BEGIN
     END IF;
   END LOOP;
 
-  v_sort_key := COALESCE(NULLIF(btrim(p_config->>'sortKey'), ''), v_metrics[1]);
-  v_sort_dir := lower(COALESCE(NULLIF(btrim(p_config->>'sortDir'), ''), 'desc'));
+  v_sort_key := NULLIF(btrim(p_config->>'sortKey'), '');
+  v_sort_dir := lower(NULLIF(btrim(p_config->>'sortDir'), ''));
+  IF v_sort_key IS NULL THEN
+    IF v_dim1 = ANY (v_time_dims) THEN
+      v_sort_key := 'd1';
+      v_sort_dir := COALESCE(v_sort_dir, 'asc');
+    ELSE
+      v_sort_key := 'sessions';
+      v_sort_dir := COALESCE(v_sort_dir, 'desc');
+    END IF;
+  END IF;
+  v_sort_dir := COALESCE(v_sort_dir, CASE WHEN v_sort_key = 'd1' OR v_sort_key = v_dim1 THEN 'asc' ELSE 'desc' END);
   IF v_sort_dir NOT IN ('asc', 'desc') THEN
     v_sort_dir := 'desc';
   END IF;
@@ -213,7 +223,18 @@ BEGIN
     SELECT e.profile_id
     FROM admin_metrics_excluded_profiles e
   ),
+  -- Clean sessions for site+period only (no segment filters) — used for unlinked_purchases
+  clean_sessions_base AS (
+    SELECT f.session_id
+    FROM analytics_session_facts f
+    WHERE f.site = v_site
+      AND f.day_sthlm BETWEEN v_from AND v_to
+      AND f.is_clean IS TRUE
+      AND NOT COALESCE(f.is_prerender_suspect, false)
+      AND NOT COALESCE(f.is_geo_bot_suspect, false)
+  ),
   -- Valid purchases in Stockholm date window (V08 slutfört + exclusion)
+  -- order_reservations is PACT-only; Dirty Wine unlinked is always 0.
   purchases AS (
     SELECT
       o.id,
@@ -223,7 +244,8 @@ BEGIN
         o.shipping_revenue_gross_cents
       ) AS purchase_value_sek
     FROM order_reservations o
-    WHERE COALESCE(o.is_test_purchase, false) IS NOT TRUE
+    WHERE v_site = 'pact'
+      AND COALESCE(o.is_test_purchase, false) IS NOT TRUE
       AND (
         o.user_id IS NULL
         OR o.user_id NOT IN (SELECT profile_id FROM excluded_profiles)
@@ -362,68 +384,76 @@ BEGIN
       CASE WHEN g.sessions > 0 THEN g.purchase_sessions::numeric / g.sessions ELSE NULL END AS conversion_rate
     FROM grouped g
   ),
-  ordered AS (
-    SELECT *
+  ranked AS (
+    SELECT
+      wr.*,
+      row_number() OVER (
+        ORDER BY
+          CASE
+            WHEN (v_sort_key = 'd1' OR v_sort_key = v_dim1) AND v_sort_dir = 'asc' THEN wr.d1
+            ELSE NULL
+          END ASC NULLS LAST,
+          CASE
+            WHEN (v_sort_key = 'd1' OR v_sort_key = v_dim1) AND v_sort_dir = 'desc' THEN wr.d1
+            ELSE NULL
+          END DESC NULLS LAST,
+          CASE
+            WHEN v_sort_dir = 'asc' AND v_sort_key NOT IN ('d1') AND v_sort_key IS DISTINCT FROM v_dim1 THEN
+              CASE v_sort_key
+                WHEN 'sessions' THEN wr.sessions
+                WHEN 'visitors' THEN wr.visitors
+                WHEN 'page_views' THEN wr.page_views
+                WHEN 'engaged' THEN wr.engaged
+                WHEN 'engagement_rate' THEN wr.engagement_rate
+                WHEN 'bounce_rate' THEN wr.bounce_rate
+                WHEN 'plp_sessions' THEN wr.plp_sessions
+                WHEN 'pdp_sessions' THEN wr.pdp_sessions
+                WHEN 'cart_sessions' THEN wr.cart_sessions
+                WHEN 'checkout_sessions' THEN wr.checkout_sessions
+                WHEN 'purchase_sessions' THEN wr.purchase_sessions
+                WHEN 'purchases' THEN wr.purchases
+                WHEN 'purchase_value_sek' THEN wr.purchase_value_sek
+                WHEN 'conversion_rate' THEN wr.conversion_rate
+                WHEN 'median_duration_s' THEN wr.median_duration_s
+                ELSE NULL
+              END
+            ELSE NULL
+          END ASC NULLS LAST,
+          CASE
+            WHEN v_sort_dir = 'desc' AND v_sort_key NOT IN ('d1') AND v_sort_key IS DISTINCT FROM v_dim1 THEN
+              CASE v_sort_key
+                WHEN 'sessions' THEN wr.sessions
+                WHEN 'visitors' THEN wr.visitors
+                WHEN 'page_views' THEN wr.page_views
+                WHEN 'engaged' THEN wr.engaged
+                WHEN 'engagement_rate' THEN wr.engagement_rate
+                WHEN 'bounce_rate' THEN wr.bounce_rate
+                WHEN 'plp_sessions' THEN wr.plp_sessions
+                WHEN 'pdp_sessions' THEN wr.pdp_sessions
+                WHEN 'cart_sessions' THEN wr.cart_sessions
+                WHEN 'checkout_sessions' THEN wr.checkout_sessions
+                WHEN 'purchase_sessions' THEN wr.purchase_sessions
+                WHEN 'purchases' THEN wr.purchases
+                WHEN 'purchase_value_sek' THEN wr.purchase_value_sek
+                WHEN 'conversion_rate' THEN wr.conversion_rate
+                WHEN 'median_duration_s' THEN wr.median_duration_s
+                ELSE NULL
+              END
+            ELSE NULL
+          END DESC NULLS LAST,
+          wr.d1 ASC NULLS LAST,
+          wr.d2 ASC NULLS LAST
+      ) AS _ord
     FROM with_rates wr
-    ORDER BY
-      CASE
-        WHEN v_sort_key = 'd1' OR v_sort_key = v_dim1 THEN wr.d1
-        ELSE NULL
-      END ASC NULLS LAST,
-      CASE
-        WHEN v_sort_dir = 'asc' THEN
-          CASE v_sort_key
-            WHEN 'sessions' THEN wr.sessions
-            WHEN 'visitors' THEN wr.visitors
-            WHEN 'page_views' THEN wr.page_views
-            WHEN 'engaged' THEN wr.engaged
-            WHEN 'engagement_rate' THEN wr.engagement_rate
-            WHEN 'bounce_rate' THEN wr.bounce_rate
-            WHEN 'plp_sessions' THEN wr.plp_sessions
-            WHEN 'pdp_sessions' THEN wr.pdp_sessions
-            WHEN 'cart_sessions' THEN wr.cart_sessions
-            WHEN 'checkout_sessions' THEN wr.checkout_sessions
-            WHEN 'purchase_sessions' THEN wr.purchase_sessions
-            WHEN 'purchases' THEN wr.purchases
-            WHEN 'purchase_value_sek' THEN wr.purchase_value_sek
-            WHEN 'conversion_rate' THEN wr.conversion_rate
-            WHEN 'median_duration_s' THEN wr.median_duration_s
-            ELSE NULL
-          END
-        ELSE NULL
-      END ASC NULLS LAST,
-      CASE
-        WHEN v_sort_dir = 'desc' THEN
-          CASE v_sort_key
-            WHEN 'sessions' THEN wr.sessions
-            WHEN 'visitors' THEN wr.visitors
-            WHEN 'page_views' THEN wr.page_views
-            WHEN 'engaged' THEN wr.engaged
-            WHEN 'engagement_rate' THEN wr.engagement_rate
-            WHEN 'bounce_rate' THEN wr.bounce_rate
-            WHEN 'plp_sessions' THEN wr.plp_sessions
-            WHEN 'pdp_sessions' THEN wr.pdp_sessions
-            WHEN 'cart_sessions' THEN wr.cart_sessions
-            WHEN 'checkout_sessions' THEN wr.checkout_sessions
-            WHEN 'purchase_sessions' THEN wr.purchase_sessions
-            WHEN 'purchases' THEN wr.purchases
-            WHEN 'purchase_value_sek' THEN wr.purchase_value_sek
-            WHEN 'conversion_rate' THEN wr.conversion_rate
-            WHEN 'median_duration_s' THEN wr.median_duration_s
-            ELSE NULL
-          END
-        ELSE NULL
-      END DESC NULLS LAST,
-      wr.d1 ASC NULLS LAST,
-      wr.d2 ASC NULLS LAST
   ),
   counted AS (
-    SELECT COUNT(*)::bigint AS total_rows FROM ordered
+    SELECT COUNT(*)::bigint AS total_rows FROM ranked
   ),
+  -- Sort via row_number first, then keep top 500
   limited AS (
-    SELECT o.*
-    FROM ordered o
-    LIMIT 500
+    SELECT r.*
+    FROM ranked r
+    WHERE r._ord <= 500
   ),
   totals_base AS (
     SELECT
@@ -441,14 +471,23 @@ BEGIN
       percentile_cont(0.5) WITHIN GROUP (ORDER BY e.duration_s)::numeric AS median_duration_s
     FROM enriched e
   ),
+  -- Unlinked = null/blank session_id OR session not in clean site+period set.
+  -- Do NOT treat segment-filtered sessions as unlinked. Dirty Wine → 0.
   unlinked AS (
-    SELECT COUNT(*)::bigint AS cnt
-    FROM purchases p
-    WHERE p.session_id IS NULL
-       OR btrim(p.session_id) = ''
-       OR NOT EXISTS (
-         SELECT 1 FROM sessions s WHERE s.session_id = p.session_id
-       )
+    SELECT CASE
+      WHEN v_site <> 'pact' THEN 0::bigint
+      ELSE (
+        SELECT COUNT(*)::bigint
+        FROM purchases p
+        WHERE p.session_id IS NULL
+           OR btrim(p.session_id) = ''
+           OR NOT EXISTS (
+             SELECT 1
+             FROM clean_sessions_base cs
+             WHERE cs.session_id = p.session_id
+           )
+      )
+    END AS cnt
   )
   SELECT
     (SELECT total_rows FROM counted),
@@ -461,6 +500,10 @@ BEGIN
             jsonb_build_object(
               'd1', l.d1,
               'd2', l.d2,
+              -- Internal counts always present (low-n + Övriga rate math)
+              'row_sessions', l.sessions,
+              'row_engaged', l.engaged,
+              'row_purchase_sessions', l.purchase_sessions,
               'sessions', CASE WHEN 'sessions' = ANY (v_metrics) THEN l.sessions ELSE NULL END,
               'visitors', CASE WHEN 'visitors' = ANY (v_metrics) THEN l.visitors ELSE NULL END,
               'page_views', CASE WHEN 'page_views' = ANY (v_metrics) THEN l.page_views ELSE NULL END,
@@ -478,57 +521,7 @@ BEGIN
               'median_duration_s', CASE WHEN 'median_duration_s' = ANY (v_metrics) THEN l.median_duration_s ELSE NULL END
             )
           )
-          ORDER BY
-            CASE
-              WHEN v_sort_key = 'd1' OR v_sort_key = v_dim1 THEN l.d1
-              ELSE NULL
-            END ASC NULLS LAST,
-            CASE
-              WHEN v_sort_dir = 'asc' THEN
-                CASE v_sort_key
-                  WHEN 'sessions' THEN l.sessions
-                  WHEN 'visitors' THEN l.visitors
-                  WHEN 'page_views' THEN l.page_views
-                  WHEN 'engaged' THEN l.engaged
-                  WHEN 'engagement_rate' THEN l.engagement_rate
-                  WHEN 'bounce_rate' THEN l.bounce_rate
-                  WHEN 'plp_sessions' THEN l.plp_sessions
-                  WHEN 'pdp_sessions' THEN l.pdp_sessions
-                  WHEN 'cart_sessions' THEN l.cart_sessions
-                  WHEN 'checkout_sessions' THEN l.checkout_sessions
-                  WHEN 'purchase_sessions' THEN l.purchase_sessions
-                  WHEN 'purchases' THEN l.purchases
-                  WHEN 'purchase_value_sek' THEN l.purchase_value_sek
-                  WHEN 'conversion_rate' THEN l.conversion_rate
-                  WHEN 'median_duration_s' THEN l.median_duration_s
-                  ELSE NULL
-                END
-              ELSE NULL
-            END ASC NULLS LAST,
-            CASE
-              WHEN v_sort_dir = 'desc' THEN
-                CASE v_sort_key
-                  WHEN 'sessions' THEN l.sessions
-                  WHEN 'visitors' THEN l.visitors
-                  WHEN 'page_views' THEN l.page_views
-                  WHEN 'engaged' THEN l.engaged
-                  WHEN 'engagement_rate' THEN l.engagement_rate
-                  WHEN 'bounce_rate' THEN l.bounce_rate
-                  WHEN 'plp_sessions' THEN l.plp_sessions
-                  WHEN 'pdp_sessions' THEN l.pdp_sessions
-                  WHEN 'cart_sessions' THEN l.cart_sessions
-                  WHEN 'checkout_sessions' THEN l.checkout_sessions
-                  WHEN 'purchase_sessions' THEN l.purchase_sessions
-                  WHEN 'purchases' THEN l.purchases
-                  WHEN 'purchase_value_sek' THEN l.purchase_value_sek
-                  WHEN 'conversion_rate' THEN l.conversion_rate
-                  WHEN 'median_duration_s' THEN l.median_duration_s
-                  ELSE NULL
-                END
-              ELSE NULL
-            END DESC NULLS LAST,
-            l.d1 ASC NULLS LAST,
-            l.d2 ASC NULLS LAST
+          ORDER BY l._ord
         )
         FROM limited l
       ),

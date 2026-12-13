@@ -309,7 +309,7 @@ function ConfigFields({
         >
           <option value="line">Linje</option>
           <option value="bar">Stapel</option>
-          <option value="bar_horizontal">Ligande stapel</option>
+          <option value="bar_horizontal">Liggande stapel</option>
         </select>
       </label>
     </div>
