@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { HelpCircle, X } from "lucide-react";
+import { HelpCircle, Info, X } from "lucide-react";
 
 const BULLETS = [
   "Besök = en flik i webbläsaren (inte 30 minuter).",
@@ -45,7 +45,11 @@ export function HowWeCountButton({
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
-        <HelpCircle className={labeled ? "h-3.5 w-3.5" : "h-4 w-4"} aria-hidden />
+        {labeled ? (
+          <Info className="h-3.5 w-3.5" aria-hidden />
+        ) : (
+          <HelpCircle className="h-4 w-4" aria-hidden />
+        )}
         {labeled ? "Hur vi räknar" : null}
       </button>
       {open ? (

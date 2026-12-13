@@ -18,7 +18,7 @@ export type ReportListEntry = {
   id: string;
   name: string;
   description?: string;
-  amberNote?: string;
+  note?: string;
   config: ReportConfig;
   updatedAt?: string;
 };

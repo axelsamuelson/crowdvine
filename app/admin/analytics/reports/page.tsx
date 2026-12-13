@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, BarChart3, MoreHorizontal, Plus, Search } from "lucide-react";
+import { BarChart3, MoreHorizontal, Plus, Search } from "lucide-react";
 import { ReportsShell } from "./reports-shell";
 import { ScrollTable, stickyFirstTd, stickyFirstTh } from "../v2/scroll-table";
 import { Button } from "@/components/ui/button";
@@ -63,7 +63,7 @@ function templateEntries(): ReportListEntry[] {
     id: t.slug,
     name: t.name,
     description: t.description,
-    amberNote: t.amberNote,
+    note: t.note,
     config: t.config,
   }));
 }
@@ -190,7 +190,7 @@ export default function ReportsListPage() {
   const createBtn = (
     <Button asChild size="sm" className={ADMIN_PAGE_PRIMARY_BUTTON_CLASS}>
       <Link href="/admin/analytics/reports/new">
-        <Plus className="h-3.5 w-3.5" aria-hidden />
+        <Plus className="size-3.5" aria-hidden />
         Skapa rapport
       </Link>
     </Button>
@@ -299,7 +299,7 @@ export default function ReportsListPage() {
                   <th className="whitespace-nowrap px-3 py-2 font-medium">
                     Period
                   </th>
-                  <th className="whitespace-nowrap px-3 py-2 font-medium">
+                  <th className="min-w-[11rem] whitespace-nowrap px-3 py-2 font-medium">
                     Senast ändrad
                   </th>
                   <th className="w-24 px-3 py-2 font-medium">
@@ -466,10 +466,9 @@ function ReportRow({
             {entry.description}
           </p>
         ) : null}
-        {entry.amberNote ? (
-          <p className="mt-1 flex items-start gap-1 text-[11px] text-amber-700 dark:text-amber-400">
-            <AlertTriangle className="mt-px h-3 w-3 shrink-0" aria-hidden />
-            <span>{entry.amberNote}</span>
+        {entry.note ? (
+          <p className="mt-1 text-xs text-gray-500 dark:text-zinc-400">
+            {entry.note}
           </p>
         ) : null}
       </td>
@@ -482,7 +481,7 @@ function ReportRow({
       <td className="whitespace-nowrap px-3 py-3 text-sm text-gray-700 dark:text-gray-300">
         {formatDateRangeLabel(entry.config)}
       </td>
-      <td className="whitespace-nowrap px-3 py-3 text-sm tabular-nums text-gray-600 dark:text-gray-400">
+      <td className="min-w-[11rem] whitespace-nowrap px-3 py-3 text-sm tabular-nums text-gray-600 dark:text-gray-400">
         {isTemplate
           ? "Mall"
           : entry.updatedAt

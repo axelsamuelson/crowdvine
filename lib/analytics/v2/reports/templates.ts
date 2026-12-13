@@ -11,15 +11,17 @@ import {
   type ReportMetric,
 } from "@/lib/analytics/v2/reports/config";
 
-export const PURCHASE_VALUE_AMBER_NOTE =
-  "Delmånader märks. Räknar även reservationer som senare annullerats eller återbetalats. Definitionen väntar på Axels beslut.";
+/** Neutral list note: gross now, net in a later PR (Axel 2026-12-13). */
+export const PURCHASE_VALUE_GROSS_NOTE =
+  "Delmånader märks. Visar brutto: även reservationer som senare annullerats eller återbetalats räknas. Netto läggs till snart.";
 
 /**
  * Gross order metrics currently returned by analytics_reports_rpc.
- * Cancelled/refunded reservations are included (open definition — Axel).
+ * Axel decided there will be gross and net; net excludes cancelled/refunded
+ * and is not in the RPC yet.
  *
  * TODO(later PR, needs migration): when the RPC whitelist adds *net*
- * metrics (excluding cancelled/refunded), change this array only — e.g.
+ * metrics, change this array only — e.g.
  *   ["purchases", "purchase_value_sek", "purchases_net"]
  * Do not invent net keys here; unknown metrics 400 from parseReportConfigStrict.
  * RPC still allows max 5 metrics per report.
@@ -33,7 +35,8 @@ export type StandardReportTemplate = {
   slug: string;
   name: string;
   description: string;
-  amberNote?: string;
+  /** Optional second line under the description (plain text, not a warning). */
+  note?: string;
   config: ReportConfig;
 };
 
@@ -141,7 +144,7 @@ export function getStandardReportTemplates(
       slug: "kop-och-ordervarde-per-manad",
       name: "Köp och ordervärde per månad",
       description: "Köp-sessioner, reservationer och köpvärde i kronor.",
-      amberNote: PURCHASE_VALUE_AMBER_NOTE,
+      note: PURCHASE_VALUE_GROSS_NOTE,
       config: buildConfig(
         {
           dimensions: ["month"],

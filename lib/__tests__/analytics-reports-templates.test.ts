@@ -117,8 +117,11 @@ describe("standard report templates", () => {
         chartType: "bar",
       },
     });
-    expect(bySlug["kop-och-ordervarde-per-manad"]?.amberNote).toMatch(
-      /annullerats/,
+    expect(bySlug["kop-och-ordervarde-per-manad"]?.note).toBe(
+      "Delmånader märks. Visar brutto: även reservationer som senare annullerats eller återbetalats räknas. Netto läggs till snart.",
+    );
+    expect(bySlug["kop-och-ordervarde-per-manad"]?.note).not.toMatch(
+      /Axels beslut/,
     );
   });
 
@@ -156,7 +159,7 @@ describe("report list filter Alla / Standard / Mina + search", () => {
       id: t.slug,
       name: t.name,
       description: t.description,
-      amberNote: t.amberNote,
+      note: t.note,
       config: t.config,
     })),
     savedEntry({
