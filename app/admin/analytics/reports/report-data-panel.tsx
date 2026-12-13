@@ -93,7 +93,7 @@ function DescriptionPane({ field }: { field: FieldCatalogEntry | null }) {
         <h3 className="text-base font-semibold text-gray-900 dark:text-white">
           {field.label}
         </h3>
-        <span className="rounded-md bg-gray-200 px-1.5 py-0.5 font-mono text-[11px] text-gray-700 dark:bg-zinc-800 dark:text-zinc-300">
+        <span className="inline-flex rounded-md bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-zinc-800 dark:text-zinc-300">
           {TYPE_LABEL[field.type]}
         </span>
         {field.comingSoon ? (
@@ -111,7 +111,7 @@ function DescriptionPane({ field }: { field: FieldCatalogEntry | null }) {
           <p className="mb-1 text-xs font-medium uppercase tracking-widest text-zinc-500">
             Exempel på värden
           </p>
-          <p className="font-mono text-xs text-gray-700 dark:text-zinc-300">
+          <p className="text-xs text-gray-700 dark:text-zinc-300">
             {field.exampleValues}
           </p>
         </div>
@@ -235,12 +235,14 @@ export function ReportDataPanel({
         return { disabled: true, hint: "Max 2 dimensioner" };
       }
       if (isChecked(entry) && config.dimensions.length <= 1) {
-        return { disabled: true, hint: null };
+        // Config requires ≥1 dimension — last selected dim cannot be cleared.
+        return { disabled: true, hint: "Minst en dimension" };
       }
       return { disabled: false, hint: null };
     }
     if (isChecked(entry) && config.metrics.length <= 1) {
-      return { disabled: true, hint: null };
+      // Config requires ≥1 metric — last selected metric cannot be cleared.
+      return { disabled: true, hint: "Minst ett mått" };
     }
     if (!isChecked(entry) && config.metrics.length >= 5) {
       return { disabled: true, hint: "Max 5 mått" };
@@ -455,14 +457,21 @@ export function ReportDataPanel({
                       const checked = isChecked(entry);
                       const { disabled, hint } = rowDisabled(entry);
                       const active = focused?.key === entry.key;
+                      // Min-required lock: selected last dim/metric — hint only, no grey label.
+                      const minRequiredLock =
+                        checked &&
+                        (hint === "Minst en dimension" ||
+                          hint === "Minst ett mått");
+                      const greyRow =
+                        entry.comingSoon || (disabled && !minRequiredLock);
                       return (
                         <label
                           key={entry.key}
                           className={cn(
                             "flex cursor-pointer items-center gap-3 rounded-md px-2 py-1.5",
                             active && "bg-gray-100 dark:bg-zinc-800",
-                            (disabled || entry.comingSoon) &&
-                              "cursor-not-allowed opacity-50",
+                            disabled && "cursor-not-allowed",
+                            greyRow && "opacity-50",
                           )}
                           onMouseEnter={() => setFocusedKey(entry.key)}
                           onFocus={() => setFocusedKey(entry.key)}
@@ -473,6 +482,14 @@ export function ReportDataPanel({
                             disabled={disabled || !!entry.comingSoon}
                             onCheckedChange={() => onToggleField(entry)}
                             aria-label={entry.label}
+                            className={cn(
+                              // Override shadcn bg-background (glares white in admin dark).
+                              "!border-gray-300 !bg-white dark:!border-zinc-600 dark:!bg-transparent",
+                              "data-[state=checked]:!border-gray-900 data-[state=checked]:!bg-gray-900 data-[state=checked]:!text-white",
+                              "dark:data-[state=checked]:!border-zinc-100 dark:data-[state=checked]:!bg-zinc-100 dark:data-[state=checked]:!text-zinc-900",
+                              // Keep last required selection visually solid while disabled.
+                              minRequiredLock && "disabled:!opacity-100",
+                            )}
                           />
                           <span
                             className={cn(
