@@ -10,6 +10,10 @@ import {
   trackAuthEmailStepShown,
 } from "@/lib/analytics/auth-email-step-events";
 import {
+  buildAuthEmailLinkSentMetadata,
+  buildAuthEmailStepAbandonedMetadata,
+} from "@/lib/analytics/auth-event-metadata";
+import {
   AnalyticsTracker,
   getAnalyticsSessionId,
 } from "@/lib/analytics/event-tracker";
@@ -179,16 +183,11 @@ export function CheckoutEmailAuth({
           eventType: "auth_email_step_abandoned",
           eventCategory: "auth",
           metadata: {
-            last_field: lastFieldRef.current,
+            ...buildAuthEmailStepAbandonedMetadata({
+              lastField: lastFieldRef.current,
+              email: entered,
+            }),
             wall_reason: wallReason,
-            ...(entered
-              ? {
-                  email: entered,
-                  email_domain: entered.includes("@")
-                    ? entered.split("@")[1]?.toLowerCase() ?? null
-                    : null,
-                }
-              : {}),
           },
           keepalive: true,
         });
@@ -230,13 +229,10 @@ export function CheckoutEmailAuth({
       void AnalyticsTracker.trackEvent({
         eventType: "auth_email_link_sent",
         eventCategory: "auth",
-        metadata: {
+        metadata: buildAuthEmailLinkSentMetadata({
           source: "checkout",
           email: trimmed,
-          email_domain: trimmed.includes("@")
-            ? trimmed.split("@")[1]?.toLowerCase() ?? null
-            : null,
-        },
+        }),
       });
     } catch (err) {
       clearAuthFlowCookieClient();

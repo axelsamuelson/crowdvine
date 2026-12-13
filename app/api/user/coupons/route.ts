@@ -18,6 +18,11 @@ type PromoRow = {
  *
  * Active, unused promo_discount_codes bound to the current user
  * (user_id, active, valid_until > now, not exhausted).
+ *
+ * Response shape per coupon:
+ * - type: "percent" | "sek"
+ * - value: raw promo value (20 for RISBERG20, 150 for a 150 kr code)
+ * - value_sek: only for type === "sek" (UI must show "20 %" for percent)
  */
 export async function GET() {
   try {
@@ -88,12 +93,15 @@ export async function GET() {
       }
 
       const valueNum = Number(row.value) || 0;
-      const value_sek = row.type === "sek" ? valueNum : valueNum;
+      const type = row.type === "percent" ? "percent" : "sek";
 
       coupons.push({
         id: row.id,
         code: String(row.code).toUpperCase(),
-        value_sek,
+        type,
+        value: valueNum,
+        // Fixed SEK only — percent codes must not be shown as "N kr".
+        ...(type === "sek" ? { value_sek: valueNum } : {}),
         valid_until: row.valid_until,
         description: row.description,
       });

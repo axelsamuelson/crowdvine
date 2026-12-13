@@ -40,9 +40,11 @@ import {
 import {
   countryMenuLabel,
   displayCurrencyForCountry,
+  shoppingPricesFootnote,
 } from "@/lib/market/shopping-context-label";
 import { alternateLanguagePath } from "@/lib/i18n/localized-paths";
 import { translate } from "@/lib/i18n/messages";
+import { chooseShipToCountry } from "@/lib/market/choose-ship-to-country";
 import {
   readGeoCountryCookie,
   readShipToCookie,
@@ -135,14 +137,6 @@ function SubpageShell({
       </div>
     </div>
   );
-}
-
-function chooseCountry(countryCode: string) {
-  void fetch("/api/ship-to", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ countryCode }),
-  }).then(() => window.location.reload());
 }
 
 export function MobileMenu({
@@ -810,10 +804,8 @@ export function MobileMenu({
           >
             <div className="px-4 pb-10">
               <p className={cn(LABEL, "mt-0")}>{t("shopping.deliverTo")}</p>
-              <p className="mb-3 text-[12px] text-[#737373]">
-                {translate(locale, "shopping.pricesShownForSelectedCountry", {
-                  currency: currencyCode,
-                })}
+              <p className="mb-3 text-[12px] text-foreground/70">
+                {shoppingPricesFootnote(locale, countryCode, "selected")}
               </p>
               {/* Closed grid: left/right/top outer + border-b on cells (incl. bottom). */}
               <div className={cn("grid grid-cols-2 border-l border-r border-t", PACT_RULE)}>
@@ -833,7 +825,9 @@ export function MobileMenu({
                         )}
                         aria-pressed={selected}
                         onClick={() => {
-                          if (cc !== countryCode) chooseCountry(cc);
+                          if (cc !== countryCode) {
+                            void chooseShipToCountry(cc, pathname || "/");
+                          }
                         }}
                       >
                         <span>{countryMenuLabel(cc, locale)}</span>
@@ -858,7 +852,9 @@ export function MobileMenu({
                         )}
                         aria-pressed={selected}
                         onClick={() => {
-                          if (cc !== countryCode) chooseCountry(cc);
+                          if (cc !== countryCode) {
+                            void chooseShipToCountry(cc, pathname || "/");
+                          }
                         }}
                       >
                         <span>{countryMenuLabel(cc, locale)}</span>

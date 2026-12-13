@@ -8,6 +8,7 @@ import {
   countryMenuLabel,
   displayCurrencyForCountry,
 } from "@/lib/market/shopping-context-label";
+import { countryPolicy } from "@/lib/market/country-registry";
 import {
   STYLE_PLP_LINKS,
   PICKER_COUNTRIES_LEFT,
@@ -53,9 +54,14 @@ describe("meny v4 picker labels", () => {
     expect(countryMenuLabel("SE", "sv")).toBe("Sverige");
   });
 
-  it("keeps currency following resolveDisplayCurrencyCode (today SEK)", () => {
+  it("maps picker countries to countryPolicy.displayCurrency (SE→SEK, US→USD, NO→NOK)", () => {
+    expect(displayCurrencyForCountry("SE")).toBe("SEK");
+    expect(displayCurrencyForCountry("US")).toBe("USD");
+    expect(displayCurrencyForCountry("NO")).toBe("NOK");
     for (const cc of [...PICKER_COUNTRIES_LEFT, ...PICKER_COUNTRIES_RIGHT]) {
-      expect(displayCurrencyForCountry(cc)).toBe("SEK");
+      expect(displayCurrencyForCountry(cc)).toBe(
+        countryPolicy(cc).displayCurrency,
+      );
     }
   });
 });
@@ -164,7 +170,7 @@ describe("meny v4 wiring (source)", () => {
     expect(pickerSrc).toMatch(/formatDesktopPickerTrigger/);
     expect(pickerSrc).toMatch(/w-\[460px\]/);
     expect(pickerSrc).toMatch(/shopping\.deliverTo/);
-    expect(pickerSrc).toMatch(/shopping\.pricesShownForCountry/);
+    expect(pickerSrc).toMatch(/shoppingPricesFootnote/);
     expect(pickerSrc).toMatch(/data-testid="shopping-context-footer"/);
     expect(pickerSrc).toMatch(/✓/);
     expect(pickerSrc).toMatch(/fixed z-50 w-\[460px\]/);
@@ -181,6 +187,7 @@ describe("meny v4 wiring (source)", () => {
     expect(menuSrc).toMatch(/nav\.style/);
     expect(menuSrc).toMatch(/nav\.producers/);
     expect(menuSrc).toMatch(/shopping\.landAndLanguage/);
+    expect(menuSrc).toMatch(/shoppingPricesFootnote/);
     expect(menuSrc).toMatch(/MobileShoppingContextRow/);
     expect(menuSrc).toMatch(/>\s*→\s*</);
     expect(menuSrc).toMatch(/>\s*›\s*</);
