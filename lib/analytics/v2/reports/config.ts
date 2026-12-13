@@ -90,6 +90,22 @@ export const METRIC_LABELS_SV: Record<ReportMetric, string> = {
   median_duration_s: "Median sessionstid",
 };
 
+/**
+ * Short labels for reports list metric chips only.
+ * Full METRIC_LABELS_SV stays for table headers, data panel, CSV, etc.
+ */
+export const METRIC_CHIP_LABELS_SV: Partial<Record<ReportMetric, string>> = {
+  purchases: "Reservationer brutto",
+  purchases_net: "Reservationer netto",
+  purchase_value_sek: "Köpvärde brutto",
+  purchase_value_net_sek: "Köpvärde netto",
+};
+
+export function metricChipLabel(metric: string): string {
+  const key = metric as ReportMetric;
+  return METRIC_CHIP_LABELS_SV[key] ?? METRIC_LABELS_SV[key] ?? metric;
+}
+
 /** Field descriptions for the metric catalog (Lägg till data / tooltips). */
 export const METRIC_DESCRIPTIONS_SV: Record<ReportMetric, string> = {
   sessions: "Antal rena besök (sessioner) efter botfilter.",

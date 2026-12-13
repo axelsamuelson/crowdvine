@@ -291,4 +291,32 @@ describe("report list filter Alla / Standard / Mina + search", () => {
       extra: 2,
     });
   });
+
+  it("list chips use short labels for order metrics; full labels elsewhere", () => {
+    expect(
+      metricChipLabels(
+        [
+          "purchase_sessions",
+          "purchases",
+          "purchases_net",
+          "purchase_value_sek",
+          "purchase_value_net_sek",
+        ],
+        3,
+      ),
+    ).toEqual({
+      shown: [
+        "Köp-sessioner",
+        "Reservationer brutto",
+        "Reservationer netto",
+      ],
+      extra: 2,
+    });
+    expect(METRIC_LABELS_SV.purchases).toBe(
+      "Slutförda reservationer (brutto)",
+    );
+    expect(METRIC_LABELS_SV.purchase_value_net_sek).toBe(
+      "Köpvärde netto (SEK)",
+    );
+  });
 });
