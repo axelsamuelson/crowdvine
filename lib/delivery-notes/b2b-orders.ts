@@ -5,10 +5,9 @@ import {
   B2B_NAME_DASH,
   draftB2bOrderId,
   formatB2bBillToName,
-  formatB2bLineDescription,
 } from "@/lib/invoices/b2b-format";
-import { getInvoice, updateInvoiceDraft, type SavedInvoice } from "@/lib/invoices/drafts";
-import { savedInvoiceToInvoiceData } from "@/lib/invoices/present";
+import { buildB2bOrderInvoiceData } from "@/lib/invoices/b2b-order-invoice-data";
+import { getInvoice, updateInvoiceDraft } from "@/lib/invoices/drafts";
 import { loadInvoiceSenderDefaults } from "@/lib/invoices/sender";
 import { zodMessage } from "@/lib/invoices/schemas";
 import type { InvoiceData } from "@/types/invoice";
@@ -105,68 +104,6 @@ const updateB2bOrderSchema = z
     "Inga fält att uppdatera",
   );
 
-async function orderInvoiceData(
-  sb: SupabaseClient,
-  invoice: SavedInvoice,
-  sender: Awaited<ReturnType<typeof loadInvoiceSenderDefaults>> | null,
-): Promise<InvoiceData> {
-  const invoiceData = savedInvoiceToInvoiceData(invoice, sender);
-  const wineIds = [...new Set(invoice.lines.flatMap((line) => (line.wine_id ? [line.wine_id] : [])))];
-  if (wineIds.length === 0) return invoiceData;
-
-  const { data, error } = await sb
-    .from("wines")
-    .select("id, wine_name, vintage, producer_id")
-    .in("id", wineIds);
-  assertNoError(error);
-  const wines = new Map<string, { wine_name: string; vintage: string | null; producer_id: string | null }>();
-  for (const row of Array.isArray(data) ? data : []) {
-    const record = asRecord(row);
-    if (!record) continue;
-    const id = readString(record, "id");
-    if (!id) continue;
-    const vintage = record.vintage;
-    wines.set(id, {
-      wine_name: readString(record, "wine_name"),
-      vintage: typeof vintage === "string" ? vintage : null,
-      producer_id: typeof record.producer_id === "string" ? record.producer_id : null,
-    });
-  }
-  const producerIds = [...new Set([...wines.values()].flatMap((wine) => (wine.producer_id ? [wine.producer_id] : [])))];
-  const producers = new Map<string, string>();
-  if (producerIds.length > 0) {
-    const { data: producerRows, error: producerError } = await sb
-      .from("producers")
-      .select("id, name")
-      .in("id", producerIds);
-    assertNoError(producerError);
-    for (const row of Array.isArray(producerRows) ? producerRows : []) {
-      const record = asRecord(row);
-      if (!record) continue;
-      const id = readString(record, "id");
-      const name = readString(record, "name");
-      if (id && name) producers.set(id, name);
-    }
-  }
-
-  invoiceData.items = invoiceData.items.map((item, index) => {
-    const line = invoice.lines[index];
-    if (!line?.wine_id) return item;
-    const wine = wines.get(line.wine_id);
-    if (!wine) return item;
-    const vintage = line.vintage || wine.vintage;
-    return {
-      ...item,
-      description: formatB2bLineDescription(
-        wine.wine_name,
-        vintage,
-        wine.producer_id ? producers.get(wine.producer_id) : null,
-      ),
-    };
-  });
-  return invoiceData;
-}
-
 /**
  * Stores an invoice as an offline Dirty Wine order, the same list as Admin → Bookings → Dirty Wine → Ordrar.
  * A second call with the same invoice number returns the existing row.
@@ -210,7 +147,7 @@ export async function createB2bOrderFromInvoice(
   if (existing) return summaryOf(existing, true);
 
   const sender = invoice.sender_snapshot ? null : await loadInvoiceSenderDefaults(sb);
-  const invoiceData = await orderInvoiceData(sb, invoice, sender);
+  const invoiceData = await buildB2bOrderInvoiceData(sb, invoice, sender);
   invoiceData.invoiceNumber = orderKey;
   const totalCents = Math.max(0, Math.round(invoice.total_ore));
 
@@ -337,14 +274,32 @@ export async function updateB2bOrder(sb: SupabaseClient, input: unknown): Promis
     throw new Error("Kopplad faktura är utfärdad och de här fälten kan inte ändras");
   }
 
-  const invoiceData: InvoiceData = current.invoice_data
-    ? { ...current.invoice_data, items: [...(current.invoice_data.items ?? [])] }
+  // Push lines onto the draft first. That rebuilds items, amounts and total
+  // from the invoice; fields set on the order itself are applied afterwards.
+  const syncedFromInvoice = Boolean(!locked && current.invoice_id && body.lines);
+  if (syncedFromInvoice && current.invoice_id) {
+    await updateInvoiceDraft(sb, {
+      invoice_id: current.invoice_id,
+      lines: body.lines!.map((line) => ({
+        wine_id: line.wine_id,
+        description: line.description,
+        quantity: line.quantity,
+        unit_price_sek: line.unit_price_sek,
+      })),
+    });
+  }
+
+  const base = syncedFromInvoice ? await getB2bOrder(sb, current.id) : current;
+  if (!base) throw new Error("Ordern hittades inte efter uppdatering");
+
+  const invoiceData: InvoiceData = base.invoice_data
+    ? { ...base.invoice_data, items: [...(base.invoice_data.items ?? [])] }
     : ({
-        invoiceNumber: current.order_id,
-        date: current.order_date,
-        dueDate: current.order_date,
-        toName: current.customer_name,
-        toEmail: current.customer_email,
+        invoiceNumber: base.order_id,
+        date: base.order_date,
+        dueDate: base.order_date,
+        toName: base.customer_name,
+        toEmail: base.customer_email,
         items: [],
         footer: "",
         shipToSameAsBillTo: false,
@@ -353,7 +308,7 @@ export async function updateB2bOrder(sb: SupabaseClient, input: unknown): Promis
       } as unknown as InvoiceData);
 
   if (body.customer_name !== undefined || body.contact_name !== undefined) {
-    const rawCompany = body.customer_name ?? current.customer_name;
+    const rawCompany = body.customer_name ?? base.customer_name;
     const company = body.contact_name !== undefined ? rawCompany.split(B2B_NAME_DASH)[0] : rawCompany;
     invoiceData.toName =
       body.contact_name !== undefined
@@ -366,7 +321,7 @@ export async function updateB2bOrder(sb: SupabaseClient, input: unknown): Promis
   if (body.due_date !== undefined) invoiceData.dueDate = body.due_date ?? "";
   if (body.reference !== undefined) invoiceData.reference = body.reference;
   if (body.footer !== undefined) invoiceData.footer = body.footer;
-  if (body.lines) {
+  if (body.lines && !syncedFromInvoice) {
     invoiceData.items = body.lines.map((line, index) => ({
       id: invoiceData.items[index]?.id ?? `${current.id}-${index + 1}`,
       description:
@@ -382,31 +337,21 @@ export async function updateB2bOrder(sb: SupabaseClient, input: unknown): Promis
     }));
   }
 
-  const totalCents = Math.max(0, Math.round(computeInvoiceGrandTotal(invoiceData) * 100));
+  const totalCents = syncedFromInvoice
+    ? base.total_cents
+    : Math.max(0, Math.round(computeInvoiceGrandTotal(invoiceData) * 100));
   const { error } = await sb
     .from("dirty_wine_orders")
     .update({
       customer_name: invoiceData.toName.trim(),
       customer_email: (invoiceData.toEmail ?? "").trim(),
-      order_date: invoiceData.date || current.order_date,
-      status: body.status ?? current.status,
+      order_date: invoiceData.date || base.order_date,
+      status: body.status ?? base.status,
       total_cents: totalCents,
       invoice_data: invoiceData,
     })
     .eq("id", current.id);
   assertNoError(error);
-
-  if (!locked && current.invoice_id && body.lines) {
-    await updateInvoiceDraft(sb, {
-      invoice_id: current.invoice_id,
-      lines: body.lines.map((line) => ({
-        wine_id: line.wine_id,
-        description: line.description,
-        quantity: line.quantity,
-        unit_price_sek: line.unit_price_sek,
-      })),
-    });
-  }
 
   const updated = await getB2bOrder(sb, current.id);
   if (!updated) throw new Error("Ordern hittades inte efter uppdatering");

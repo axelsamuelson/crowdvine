@@ -247,7 +247,7 @@ export function registerInvoiceTools(server: McpServer, sb: SupabaseClient) {
     "update_invoice_draft",
     {
       description:
-        "Ändra ett fakturautkast (rader eller fält). Avvisas om fakturan inte längre är utkast. Utfärdar inte fakturan.",
+        "Ändra ett fakturautkast (rader eller fält). Avvisas om fakturan inte längre är utkast. En kopplad order byggs om från fakturan. Utfärdar inte fakturan.",
       inputSchema: updateInvoiceDraftSchema.shape,
     },
     async (args) => {
@@ -263,7 +263,7 @@ export function registerInvoiceTools(server: McpServer, sb: SupabaseClient) {
     "issue_invoice",
     {
       description:
-        "Utfärda ett utkast. Tilldelar nästa löpnummer (YYYY-NNN) som aldrig återanvänds, räknar ner B2B-lager (äldsta levererade pallen först) och sätter samma nummer på en kopplad order. Utfärdas inte om lagret inte räcker. Skickar inget mejl. Makulering görs i admin och återför lagret.",
+        "Utfärda ett utkast. Tilldelar nästa löpnummer (YYYY-NNN) som aldrig återanvänds, räknar ner B2B-lager (äldsta levererade pallen först), bygger om en kopplad order från den utfärdade fakturan och sätter sedan samma nummer som order_id. Utfärdas inte om lagret inte räcker. Skickar inget mejl. Makulering görs i admin och återför lagret.",
       inputSchema: invoiceIdSchema.shape,
     },
     async (args) => {

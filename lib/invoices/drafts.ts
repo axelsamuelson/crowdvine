@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadFifoVintages } from "@/lib/b2b/line-vintage";
 import { formatB2bLineDescription } from "@/lib/invoices/b2b-format";
 import { invoiceLockedMessage } from "@/lib/invoices/messages";
+import { syncLinkedB2bOrderFromInvoice } from "@/lib/invoices/sync-linked-b2b-order";
 import { lineTotalOre, sekToOre, sumOre, vatOre } from "@/lib/invoices/money";
 import { getInvoiceRecipient } from "@/lib/invoices/recipients";
 import {
@@ -475,6 +476,7 @@ export async function updateInvoiceDraft(
   assertNoError(error);
   const saved = await getInvoice(sb, body.invoice_id);
   if (!saved) throw new Error("Kunde inte läsa fakturan efter uppdatering");
+  await syncLinkedB2bOrderFromInvoice(sb, saved);
   return saved;
 }
 
@@ -507,6 +509,7 @@ export async function issueInvoice(
   assertNoError(error);
   const saved = await getInvoice(sb, invoiceId);
   if (!saved) throw new Error("Kunde inte läsa fakturan efter utfärdande");
+  await syncLinkedB2bOrderFromInvoice(sb, saved, { assignIssuedOrderId: true });
 
   try {
     const {
