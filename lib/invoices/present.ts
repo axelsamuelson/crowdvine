@@ -1,3 +1,9 @@
+import {
+  DEFAULT_SHIP_TO_SAME_AS_BILL_TO,
+  displayInvoiceLineDescription,
+  formatB2bBillToName,
+  INVOICE_FOOTER_FALLBACK,
+} from "@/lib/invoices/b2b-format";
 import type { InvoiceData, LineItem } from "@/types/invoice";
 import {
   resolveCompanyExciseNumber,
@@ -82,9 +88,10 @@ export function savedInvoiceToInvoiceData(
   const dueDate =
     invoice.due_date ?? addDays(invoiceDate, invoice.payment_terms_days);
 
+  const companyName = bill ? text(bill, "company_name") : live?.company_name ?? "";
   const items: LineItem[] = invoice.lines.map((line) => ({
     id: line.id,
-    description: line.vintage ? `${line.description} ${line.vintage}` : line.description,
+    description: displayInvoiceLineDescription(line.description, line.vintage),
     quantity: line.quantity,
     price: line.unit_price_ore / 100,
     currency: invoice.currency || "SEK",
@@ -118,14 +125,14 @@ export function savedInvoiceToInvoiceData(
     fromPostalCode: textOf(senderSource, "from_postal_code"),
     fromCity: textOf(senderSource, "from_city"),
     fromCountry: textOf(senderSource, "from_country"),
-    toName: bill ? text(bill, "company_name") : live?.company_name ?? "",
+    toName: formatB2bBillToName(companyName, contact?.name),
     toEmail: bill ? text(bill, "email") : live?.email ?? "",
     toAddress: bill ? text(bill, "address") : live?.address ?? "",
     toPostalCode: bill ? text(bill, "postal_code") : live?.postal_code ?? "",
     toCity: bill ? text(bill, "city") : live?.city ?? "",
     toCountry: "",
     toContactName: contact?.name ?? "",
-    shipToSameAsBillTo: false,
+    shipToSameAsBillTo: DEFAULT_SHIP_TO_SAME_AS_BILL_TO,
     shipToName: ship ? text(ship, "name") : "",
     shipToAddress: ship ? text(ship, "address") : "",
     shipToPostalCode: ship ? text(ship, "postal_code") : "",
@@ -143,7 +150,7 @@ export function savedInvoiceToInvoiceData(
     notes: invoice.notes ?? "",
     taxRate,
     currency: invoice.currency || "SEK",
-    footer: textOf(senderSource, "default_footer") || "Thank you for your business!",
+    footer: textOf(senderSource, "default_footer") || INVOICE_FOOTER_FALLBACK,
     discountType: "percentage",
     discountValue: 0,
     applyInvoiceDiscountToDiscountedItems: true,

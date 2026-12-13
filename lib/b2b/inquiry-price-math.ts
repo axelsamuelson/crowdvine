@@ -1,4 +1,4 @@
-import { calculateRoundedB2BPriceExclVat } from "@/lib/price-breakdown";
+import { resolveB2bPriceExclVatSek } from "@/lib/b2b/wine-price";
 
 /** Whole-SEK B2B unit price → öre for `b2b_inquiry_lines.unit_price_cents`. */
 export function b2bExclVatSekToUnitPriceCents(priceExclVatSek: number): number {
@@ -26,7 +26,7 @@ export function computeInquiryB2bUnitPriceExclVatSek(opts: {
   ) {
     return null;
   }
-  return calculateRoundedB2BPriceExclVat(
+  return resolveB2bPriceExclVatSek(
     opts.costAmount,
     opts.exchangeRate,
     opts.alcoholTaxCents ?? 0,

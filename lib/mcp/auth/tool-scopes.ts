@@ -59,6 +59,8 @@ const WRITE_TOOLS = new Set<string>([
   "issue_invoice",
   "create_delivery_note",
   "create_b2b_order",
+  "update_b2b_order",
+  "delete_b2b_order",
 ]);
 
 /** @returns true if the tool mutates data and needs mcp:write */

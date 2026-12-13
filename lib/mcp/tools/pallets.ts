@@ -30,6 +30,7 @@ const B2B_PALLET_MCP_SELECT = `
     *,
     wines(
       wine_name,
+      vintage,
       color,
       cost_amount,
       cost_currency,
@@ -40,6 +41,7 @@ const B2B_PALLET_MCP_SELECT = `
 
 type WineEmbedRow = {
   wine_name?: string | null;
+  vintage?: string | null;
   color?: string | null;
   cost_amount?: number | null;
   cost_currency?: string | null;
@@ -68,8 +70,12 @@ function enrichB2bShipment(row: Record<string, unknown>) {
   const rawItems = (row.b2b_pallet_shipment_items as B2bItemRow[] | null) ?? [];
   const items = rawItems.map((item) => {
     const { wines, ...rest } = item;
+    const storedVintage = typeof rest.vintage === "string" ? rest.vintage.trim() : "";
+    const wineVintage = typeof wines?.vintage === "string" ? wines.vintage.trim() : "";
     return {
       ...rest,
+      vintage: storedVintage || null,
+      effective_vintage: storedVintage || wineVintage || null,
       wine: mapWineEmbed(wines),
     };
   });
@@ -260,6 +266,11 @@ export function registerPalletTools(server: McpServer, sb: SupabaseClient) {
           .nullable()
           .optional()
           .describe("Total kostnad per flaska i öre, inklusive alkoholskatt"),
+        vintage: z
+          .string()
+          .nullable()
+          .optional()
+          .describe("Årgång på pallraden. Null använder vinets årgång."),
       },
     },
     async (args) => {

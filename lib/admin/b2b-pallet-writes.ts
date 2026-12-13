@@ -26,6 +26,7 @@ export type B2bPalletItemInput = {
   quantity: number;
   quantity_sold?: number;
   cost_cents_override?: number | null;
+  vintage?: string | null;
 };
 
 export type CreateB2bPalletShipmentInput = {
@@ -54,6 +55,7 @@ export type UpdateB2bPalletShipmentItemPatch = {
   quantity?: number;
   quantity_sold?: number;
   cost_cents_override?: number | null;
+  vintage?: string | null;
 };
 
 function wineHandlesFromShipment(full: unknown): string[] {
@@ -134,6 +136,7 @@ export async function createB2bPalletShipment(
             : 0,
         cost_cents_override:
           i.cost_cents_override != null ? i.cost_cents_override : null,
+        vintage: i.vintage?.trim() ? i.vintage.trim() : null,
       }));
 
     if (itemRows.length > 0) {
@@ -252,6 +255,7 @@ export async function updateB2bPalletShipment(
             : (soldByWineId.get(i.wine_id) ?? 0),
         cost_cents_override:
           i.cost_cents_override != null ? i.cost_cents_override : null,
+        vintage: i.vintage?.trim() ? i.vintage.trim() : null,
       }));
 
       const { error: itemsError } = await sb
@@ -323,6 +327,9 @@ export async function updateB2bPalletShipmentItem(
   if (patch.cost_cents_override !== undefined) {
     updateData.cost_cents_override = patch.cost_cents_override;
   }
+  if (patch.vintage !== undefined) {
+    updateData.vintage = patch.vintage?.trim() ? patch.vintage.trim() : null;
+  }
 
   if (Object.keys(updateData).length === 0) {
     throw new B2bPalletValidationError("No fields to update");
@@ -349,6 +356,7 @@ export async function addWineToB2bPalletShipment(
     wine_id: string;
     quantity: number;
     cost_cents_override?: number | null;
+    vintage?: string | null;
   },
 ) {
   const { data: shipment } = await sb
@@ -386,6 +394,7 @@ export async function addWineToB2bPalletShipment(
       quantity_sold: 0,
       cost_cents_override:
         input.cost_cents_override != null ? input.cost_cents_override : null,
+      vintage: input.vintage?.trim() ? input.vintage.trim() : null,
     })
     .select()
     .single();

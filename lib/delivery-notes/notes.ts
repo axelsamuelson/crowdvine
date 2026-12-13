@@ -1,4 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { loadFifoVintages } from "@/lib/b2b/line-vintage";
+import { formatB2bLineDescription } from "@/lib/invoices/b2b-format";
 import { getInvoice } from "@/lib/invoices/drafts";
 import { getInvoiceRecipient } from "@/lib/invoices/recipients";
 import type { InvoiceSenderDefaults } from "@/lib/invoices/sender";
@@ -184,17 +186,19 @@ async function resolveLines(
       if (id && name) producerName.set(id, name);
     }
   }
+  const fifoVintage = await loadFifoVintages(sb, wineIds);
   return lines.map((line) => {
     if (line.wine_id) {
       const wine = wineById.get(line.wine_id);
       if (!wine) throw new Error(`Vin ${line.wine_id} hittades inte`);
       const producer = wine.producer_id ? producerName.get(wine.producer_id) : undefined;
-      const description = [producer, wine.wine_name].filter((part) => part && part.trim()).join(", ");
+      const vintage = fifoVintage.get(line.wine_id) ?? wine.vintage;
+      const description = formatB2bLineDescription(wine.wine_name, vintage, producer);
       if (!description) throw new Error(`Vin ${line.wine_id} saknar namn`);
       return {
         wine_id: line.wine_id,
         description,
-        vintage: wine.vintage,
+        vintage,
         quantity: line.quantity,
       };
     }

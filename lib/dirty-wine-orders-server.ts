@@ -7,7 +7,6 @@ import {
 } from "@/lib/invoice-sender-constants";
 
 export function validateInvoiceForOrder(invoice: InvoiceData): string | null {
-  if (!invoice.invoiceNumber?.trim()) return "Fakturanummer saknas.";
   if (!invoice.items?.length) return "Lägg till minst en rad.";
   for (const item of invoice.items) {
     if (!item.quantity || item.quantity < 1) return "Ogiltig kvantitet på en rad.";

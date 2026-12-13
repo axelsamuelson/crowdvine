@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentAdmin } from "@/lib/admin-auth-server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import { draftB2bOrderId } from "@/lib/invoices/b2b-format";
 import { computeInvoiceGrandTotal } from "@/lib/invoice-total";
 import type { InvoiceData } from "@/types/invoice";
 import type { DirtyWineOrderRow } from "@/lib/types/dirty-wine-order";
@@ -68,20 +69,49 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Missing invoice" }, { status: 400 });
     }
 
+    const invoiceId = (body as { invoice_id?: unknown }).invoice_id;
+    if (typeof invoiceId !== "string" || !invoiceId.trim()) {
+      return NextResponse.json(
+        { error: "Spara fakturautkastet först. Fakturanummer tilldelas när fakturan utfärdas." },
+        { status: 400 },
+      );
+    }
+
     const err = validateInvoiceForOrder(invoice);
     if (err) {
       return NextResponse.json({ error: err }, { status: 400 });
     }
 
+    const sb = getSupabaseAdmin();
+    const { data: savedInvoice, error: invoiceError } = await sb
+      .from("invoices")
+      .select("id, invoice_number, status")
+      .eq("id", invoiceId)
+      .maybeSingle();
+    if (invoiceError) {
+      return NextResponse.json({ error: invoiceError.message }, { status: 500 });
+    }
+    if (!savedInvoice) {
+      return NextResponse.json({ error: "Fakturan hittades inte" }, { status: 404 });
+    }
+    if (savedInvoice.status === "void") {
+      return NextResponse.json({ error: "Fakturan är makulerad och kan inte bli en order" }, { status: 400 });
+    }
+
+    const orderId =
+      (typeof savedInvoice.invoice_number === "string" && savedInvoice.invoice_number.trim()) ||
+      draftB2bOrderId(invoiceId);
+    invoice.invoiceNumber = orderId;
+
     const totalSek = computeInvoiceGrandTotal(invoice);
     const totalCents = Math.max(0, Math.round(totalSek * 100));
 
-    const sb = getSupabaseAdmin();
     const { data: inserted, error } = await sb
       .from("dirty_wine_orders")
       .insert({
         order_type: "offline",
-        order_id: invoice.invoiceNumber.trim(),
+        order_id: orderId,
+        invoice_id: invoiceId,
         order_date: invoice.date || new Date().toISOString().slice(0, 10),
         customer_name: (invoice.toName ?? "").trim(),
         customer_email: (invoice.toEmail ?? "").trim(),

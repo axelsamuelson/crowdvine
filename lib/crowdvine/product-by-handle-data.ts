@@ -3,7 +3,7 @@ import { wineDisplayTitle } from "@/lib/wine-display-title";
 import { getAppUrl, getInternalFetchHeaders } from "@/lib/app-url";
 import { DEFAULT_WINE_IMAGE_PATH } from "@/lib/constants";
 import { b2cWholeKronorFromOre } from "@/lib/cart/b2c-line-pricing";
-import { calculateRoundedB2BPriceExclVat } from "@/lib/price-breakdown";
+import { resolveB2bPriceExclVatSek } from "@/lib/b2b/wine-price";
 import { resolveWineAlcoholTaxCents } from "@/lib/wine-alcohol-tax";
 import { isB2BHost } from "@/lib/b2b-site";
 import { resolveWineAbv } from "@/lib/product/wine-enrichment";
@@ -895,7 +895,7 @@ export async function getCrowdvineProductByHandle(options: {
         i.b2b_margin_percentage != null &&
         i.b2b_margin_percentage >= 0 &&
         i.b2b_margin_percentage < 100
-          ? calculateRoundedB2BPriceExclVat(
+          ? resolveB2bPriceExclVatSek(
               i.cost_amount || 0,
               exchangeRate,
               resolveWineAlcoholTaxCents(i.alcohol_tax_cents),

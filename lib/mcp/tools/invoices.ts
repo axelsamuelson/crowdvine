@@ -263,7 +263,7 @@ export function registerInvoiceTools(server: McpServer, sb: SupabaseClient) {
     "issue_invoice",
     {
       description:
-        "Utfärda ett utkast. Tilldelar nästa löpnummer (YYYY-NNN) som aldrig återanvänds. Anropa när fakturan ska bifogas ett mejlutkast, och hämta sedan PDF:en med get_invoice_pdf. Skickar inget mejl. Makulering görs i admin.",
+        "Utfärda ett utkast. Tilldelar nästa löpnummer (YYYY-NNN) som aldrig återanvänds, räknar ner B2B-lager (äldsta levererade pallen först) och sätter samma nummer på en kopplad order. Utfärdas inte om lagret inte räcker. Skickar inget mejl. Makulering görs i admin och återför lagret.",
       inputSchema: invoiceIdSchema.shape,
     },
     async (args) => {

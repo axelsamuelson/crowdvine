@@ -1,4 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { loadFifoVintages } from "@/lib/b2b/line-vintage";
+import { formatB2bLineDescription } from "@/lib/invoices/b2b-format";
 import { invoiceLockedMessage } from "@/lib/invoices/messages";
 import { lineTotalOre, sekToOre, sumOre, vatOre } from "@/lib/invoices/money";
 import { getInvoiceRecipient } from "@/lib/invoices/recipients";
@@ -308,6 +310,8 @@ async function resolveLines(
     }
   }
 
+  const fifoVintage = await loadFifoVintages(sb, wineIds);
+
   return lines.map((line) => {
     const unitPriceOre = sekToOre(line.unit_price_sek);
     const total = lineTotalOre(line.quantity, unitPriceOre);
@@ -316,12 +320,13 @@ async function resolveLines(
       const wine = wineById.get(line.wine_id);
       if (!wine) throw new Error(`Vin ${line.wine_id} hittades inte`);
       const producer = wine.producer_id ? producerName.get(wine.producer_id) : undefined;
-      const description = [producer, wine.wine_name].filter((part) => part && part.trim()).join(", ");
+      const vintage = fifoVintage.get(line.wine_id) ?? wine.vintage;
+      const description = formatB2bLineDescription(wine.wine_name, vintage, producer);
       if (!description) throw new Error(`Vin ${line.wine_id} saknar namn`);
       return {
         wine_id: line.wine_id,
         description,
-        vintage: wine.vintage,
+        vintage,
         quantity: line.quantity,
         unit_price_ore: unitPriceOre,
         vat_rate: rate,
@@ -520,6 +525,17 @@ export async function issueInvoice(
     console.error("b2b_quote_sent:", e);
   }
 
+  return saved;
+}
+
+export async function voidInvoice(
+  sb: SupabaseClient,
+  invoiceId: string,
+): Promise<SavedInvoice> {
+  const { error } = await sb.rpc("void_invoice", { p_invoice_id: invoiceId });
+  assertNoError(error);
+  const saved = await getInvoice(sb, invoiceId);
+  if (!saved) throw new Error("Kunde inte läsa fakturan efter makulering");
   return saved;
 }
 

@@ -47,10 +47,8 @@ import {
   getGrapeVarieties,
   createGrapeVariety,
 } from "@/lib/actions/grape-varieties";
-import {
-  calculateB2BPriceExclVat,
-  roundB2BPriceExclVatSek,
-} from "@/lib/price-breakdown";
+import { resolveB2bPriceExclVatSek } from "@/lib/b2b/wine-price";
+import { roundB2BPriceExclVatSek } from "@/lib/price-breakdown";
 import { resolveWineAlcoholTaxCents } from "@/lib/wine-alcohol-tax";
 import { WineB2BPalletStockTable } from "@/components/admin/wine-b2b-pallet-stock-table";
 import {
@@ -503,14 +501,12 @@ export default function WineForm({
         formData.b2b_margin_percentage < 100 &&
         (formData.cost_amount ?? 0) > 0;
       const b2b_price_cents = hasB2B
-        ? roundB2BPriceExclVatSek(
-            calculateB2BPriceExclVat(
-              formData.cost_amount ?? 0,
-              exchangeRate,
-              resolveWineAlcoholTaxCents(formData.alcohol_tax_cents),
-              formData.b2b_margin_percentage!,
-              shippingPerBottleSek,
-            ),
+        ? resolveB2bPriceExclVatSek(
+            formData.cost_amount ?? 0,
+            exchangeRate,
+            resolveWineAlcoholTaxCents(formData.alcohol_tax_cents),
+            formData.b2b_margin_percentage!,
+            shippingPerBottleSek,
           ) * 100
         : null;
       const b2b_cost_sek =
@@ -1387,22 +1383,20 @@ export default function WineForm({
                       <div className="space-y-0.5 text-xs text-zinc-400">
                         <div className="text-xs font-medium text-zinc-200">
                           B2B-pris:{" "}
-                          {roundB2BPriceExclVatSek(
-                            calculateB2BPriceExclVat(
-                              formData.cost_amount ?? 0,
-                              exchangeRate,
-                              resolveWineAlcoholTaxCents(
-                                formData.alcohol_tax_cents,
-                              ),
-                              formData.b2b_margin_percentage,
-                              shippingPerBottleSek,
+                          {resolveB2bPriceExclVatSek(
+                            formData.cost_amount ?? 0,
+                            exchangeRate,
+                            resolveWineAlcoholTaxCents(
+                              formData.alcohol_tax_cents,
                             ),
+                            formData.b2b_margin_percentage,
+                            shippingPerBottleSek,
                           )}{" "}
                           SEK exkl. moms
                         </div>
                         <div className="text-xs font-medium text-zinc-200">
                           {roundB2BPriceExclVatSek(
-                            calculateB2BPriceExclVat(
+                            resolveB2bPriceExclVatSek(
                               formData.cost_amount ?? 0,
                               exchangeRate,
                               resolveWineAlcoholTaxCents(
