@@ -24,6 +24,7 @@ import {
   type ReportDimension,
   type ReportMetric,
 } from "@/lib/analytics/v2/reports/config";
+import { decideDualAxis } from "@/lib/analytics/v2/reports/dual-axis";
 
 export type ReportRpcRow = {
   d1: string | null;
@@ -452,14 +453,13 @@ export function buildChart(
       chartRows = collapseHighCardinality(rows, config, 20);
     }
 
-    const hasRate = metrics.some(isRateMetric);
-    const hasNonRate = metrics.some((m) => !isRateMetric(m));
-    const dualAxis = hasRate && hasNonRate;
+    const dual = decideDualAxis(metrics);
+    const dualAxis = dual.dualAxis;
 
     const series: ReportChartSeries[] = metrics.map((m) => {
       const format = metricFormat(m);
       const yAxisId: "left" | "right" | undefined = dualAxis
-        ? isRateMetric(m)
+        ? dual.rightAxis.has(m)
           ? "right"
           : "left"
         : undefined;
@@ -482,18 +482,13 @@ export function buildChart(
       return point;
     });
 
-    const primary = metrics.find((m) => !isRateMetric(m)) ?? metrics[0]!;
-    const secondary = dualAxis
-      ? metrics.find((m) => isRateMetric(m))
-      : undefined;
-
     return {
       type,
       xKey: "x",
       series,
       points,
-      yFormat: metricFormat(primary),
-      yFormatRight: secondary ? metricFormat(secondary) : undefined,
+      yFormat: dual.leftFormat,
+      yFormatRight: dual.rightFormat,
       dualAxis,
     };
   }

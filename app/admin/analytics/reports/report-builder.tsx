@@ -1,17 +1,21 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { MoreHorizontal } from "lucide-react";
-import { ReportsShell } from "./reports-shell";
+import { ArrowLeft, Download, MoreHorizontal, PanelRight } from "lucide-react";
 import { ReportConfigBar } from "./report-config-bar";
 import { ReportChartView } from "./report-chart";
-import { ReportTable } from "./report-table";
+import { ReportTable, ReportTruncationBanner } from "./report-table";
+import { ReportSidePanel } from "./report-side-panel";
+import {
+  ReportEmptyState,
+  ReportQueryError,
+  ReportRemovedSelectionsBanner,
+} from "./report-states";
 import { LowNBanner } from "../v2/low-n-banner";
-import { HowWeCountButton } from "../v2/how-we-count-panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import {
   ADMIN_PAGE_PRIMARY_BUTTON_CLASS,
   ADMIN_REPORTS_OUTLINE_BUTTON_CLASS,
@@ -32,6 +36,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { formatStockholmDateTimeClock } from "@/lib/analytics/stockholm-time";
 import { formatSvNumber } from "@/lib/analytics/v2/labels";
 import { LOW_N_THRESHOLD } from "@/lib/analytics/v2/wilson";
@@ -52,6 +62,12 @@ import {
   type ReportRpcStatus,
 } from "@/lib/analytics/v2/reports/query";
 import type { ReportMetric } from "@/lib/analytics/v2/reports/config";
+import { areReportDatesReady } from "@/lib/analytics/v2/reports/date-validation";
+import {
+  ADMIN_REPORT_PANEL_HIDDEN_KEY,
+  readLocalStorageFlag,
+  writeLocalStorageFlag,
+} from "@/lib/admin/panel-visibility";
 
 type QueryResult = {
   columns: ReportColumn[];
@@ -62,17 +78,23 @@ type QueryResult = {
   warnings: string[];
 };
 
+const PANEL_TOGGLE_CLASS =
+  "inline-flex h-7 w-7 items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-zinc-800 dark:hover:text-white";
+
 export function ReportBuilder({
   reportId,
   initialName,
   initialConfig,
+  initialWarnings = [],
 }: {
   reportId?: string;
   initialName?: string;
   initialConfig?: ReportConfig;
+  initialWarnings?: string[];
 }) {
   const router = useRouter();
   const [name, setName] = useState(initialName ?? "Ny rapport");
+  const [editingName, setEditingName] = useState(false);
   const [config, setConfig] = useState<ReportConfig>(
     () => initialConfig ?? createDefaultReportConfig(),
   );
@@ -85,11 +107,27 @@ export function ReportBuilder({
   const [result, setResult] = useState<QueryResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [warnings, setWarnings] = useState<string[]>([]);
+  const [loadWarnings, setLoadWarnings] = useState<string[]>(initialWarnings);
+  const [warningsDismissed, setWarningsDismissed] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [dataPanelOpen, setDataPanelOpen] = useState(false);
+  const [datesReady, setDatesReady] = useState(true);
+  const [panelHidden, setPanelHidden] = useState(false);
+  const [panelReady, setPanelReady] = useState(false);
+  const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reqId = useRef(0);
+
+  useEffect(() => {
+    setPanelHidden(readLocalStorageFlag(ADMIN_REPORT_PANEL_HIDDEN_KEY));
+    setPanelReady(true);
+  }, []);
+
+  function setPanelHiddenPersist(hidden: boolean) {
+    setPanelHidden(hidden);
+    writeLocalStorageFlag(ADMIN_REPORT_PANEL_HIDDEN_KEY, hidden);
+  }
 
   const dirty = useMemo(
     () => JSON.stringify({ name, config }) !== savedSnapshot,
@@ -97,6 +135,7 @@ export function ReportBuilder({
   );
 
   const runQuery = useCallback(async (cfg: ReportConfig) => {
+    if (!areReportDatesReady(cfg.from, cfg.to)) return;
     const id = ++reqId.current;
     setLoading(true);
     setError(null);
@@ -117,16 +156,17 @@ export function ReportBuilder({
         status: json.status,
         warnings: json.warnings ?? [],
       });
-      setWarnings(json.warnings ?? []);
     } catch (e) {
       if (id !== reqId.current) return;
       setError(e instanceof Error ? e.message : "Fel");
+      setResult(null);
     } finally {
       if (id === reqId.current) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
+    if (!datesReady) return;
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
       void runQuery(config);
@@ -134,7 +174,7 @@ export function ReportBuilder({
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [config, runQuery]);
+  }, [config, runQuery, datesReady]);
 
   function onConfigChange(next: ReportConfig) {
     setConfig(next);
@@ -146,7 +186,14 @@ export function ReportBuilder({
       return {
         ...prev,
         sortKey: key,
-        sortDir: same && prev.sortDir === "desc" ? "asc" : same && prev.sortDir === "asc" ? "desc" : (key === prev.dimensions[0] ? "asc" : "desc"),
+        sortDir:
+          same && prev.sortDir === "desc"
+            ? "asc"
+            : same && prev.sortDir === "asc"
+              ? "desc"
+              : key === prev.dimensions[0]
+                ? "asc"
+                : "desc",
       };
     });
   }
@@ -164,7 +211,8 @@ export function ReportBuilder({
         const json = await res.json();
         if (!res.ok) throw new Error(json.error || "Kunde inte spara");
         setSavedSnapshot(JSON.stringify({ name, config }));
-        setWarnings(json.warnings ?? []);
+        setLoadWarnings(json.warnings ?? []);
+        setWarningsDismissed(true);
       } else {
         const res = await fetch("/api/admin/analytics/v2/reports", {
           method: "POST",
@@ -174,6 +222,7 @@ export function ReportBuilder({
         const json = await res.json();
         if (!res.ok) throw new Error(json.error || "Kunde inte spara");
         setSavedSnapshot(JSON.stringify({ name, config }));
+        setWarningsDismissed(true);
         router.replace(`/admin/analytics/reports/${json.report.id}`);
       }
     } catch (e) {
@@ -232,156 +281,292 @@ export function ReportBuilder({
   );
 
   const status = result?.status;
+  const showLoadWarnings =
+    loadWarnings.length > 0 && !warningsDismissed;
+  const twoDims = config.dimensions.length > 1;
+  // Spec: note when not all selected metrics are drawn (e.g. future chart limits).
+  const showExtraNote =
+    !twoDims &&
+    !!result &&
+    config.metrics.length > result.chart.series.length;
+
+  const headerActions = (
+    <div className="flex shrink-0 flex-wrap items-center gap-2">
+      {dirty ? (
+        <span className="inline-flex rounded-md bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
+          Osparade ändringar
+        </span>
+      ) : null}
+      <Button
+        variant="outline"
+        size="sm"
+        className={ADMIN_REPORTS_OUTLINE_BUTTON_CLASS}
+        onClick={exportCsv}
+        disabled={!result}
+      >
+        <Download className="size-3.5" strokeWidth={2} aria-hidden />
+        Exportera CSV
+      </Button>
+      <Button
+        variant="outline"
+        size="sm"
+        className={ADMIN_REPORTS_OUTLINE_BUTTON_CLASS}
+        onClick={() => void save(true)}
+        disabled={saving}
+      >
+        Spara som ny
+      </Button>
+      <Button
+        size="sm"
+        className={ADMIN_PAGE_PRIMARY_BUTTON_CLASS}
+        onClick={() => void save(false)}
+        disabled={saving || (!dirty && !!reportId)}
+      >
+        Spara
+      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="outline"
+            size="sm"
+            className={`${ADMIN_REPORTS_OUTLINE_BUTTON_CLASS} !w-8 !px-0`}
+            aria-label="Fler åtgärder"
+          >
+            <MoreHorizontal className="h-4 w-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem
+            disabled={!reportId || saving}
+            onClick={() => void duplicate()}
+          >
+            Duplicera
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={!reportId}
+            className="text-red-700 focus:text-red-700 dark:text-red-400"
+            onClick={() => setDeleteOpen(true)}
+          >
+            Ta bort
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {panelReady && panelHidden ? (
+        <button
+          type="button"
+          className={`${PANEL_TOGGLE_CLASS} hidden lg:inline-flex`}
+          aria-label="Visa inställningar"
+          title="Visa inställningar"
+          onClick={() => setPanelHiddenPersist(false)}
+        >
+          <PanelRight className="h-4 w-4" aria-hidden />
+        </button>
+      ) : null}
+      <button
+        type="button"
+        className={`${PANEL_TOGGLE_CLASS} lg:hidden`}
+        aria-label="Visa inställningar"
+        title="Visa inställningar"
+        onClick={() => setMobilePanelOpen(true)}
+      >
+        <PanelRight className="h-4 w-4" aria-hidden />
+      </button>
+    </div>
+  );
+
+  const mainContent = (
+    <div className="min-w-0 flex-1 space-y-5 px-6 py-6">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <Link
+            href="/admin/analytics/reports"
+            className="mb-1 inline-flex items-center gap-1 text-xs text-gray-500 hover:text-gray-900 dark:text-zinc-400 dark:hover:text-white"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
+            Rapporter
+          </Link>
+          {editingName ? (
+            <Input
+              autoFocus
+              value={name}
+              onChange={(e) => setName(e.target.value.slice(0, 120))}
+              onBlur={() => setEditingName(false)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") setEditingName(false);
+              }}
+              className="admin-form-fields max-w-xl text-2xl font-bold"
+              aria-label="Rapportnamn"
+            />
+          ) : (
+            <h1
+              className="cursor-text text-2xl font-bold text-gray-900 dark:text-white"
+              onClick={() => setEditingName(true)}
+              title="Klicka för att redigera namnet"
+            >
+              {name}
+            </h1>
+          )}
+          <Input
+            value={config.description ?? ""}
+            onChange={(e) =>
+              onConfigChange({
+                ...config,
+                description: e.target.value.slice(0, 500) || undefined,
+              })
+            }
+            placeholder="Beskrivning (valfritt)"
+            className="mt-1 max-w-xl border-0 bg-transparent px-0 text-sm text-gray-500 shadow-none focus-visible:ring-0 dark:text-zinc-400"
+            aria-label="Rapportbeskrivning"
+          />
+        </div>
+        {headerActions}
+      </div>
+
+      <ReportConfigBar
+        config={config}
+        onChange={onConfigChange}
+        onDatesReadyChange={setDatesReady}
+        dataPanelOpen={dataPanelOpen}
+        onDataPanelOpenChange={setDataPanelOpen}
+      />
+
+      {showLoadWarnings ? (
+        <ReportRemovedSelectionsBanner
+          warnings={loadWarnings}
+          saving={saving}
+          onSave={() => void save(false)}
+          onDismiss={() => setWarningsDismissed(true)}
+        />
+      ) : null}
+
+      {error ? (
+        <ReportQueryError
+          message={error}
+          onRetry={() => void runQuery(config)}
+        />
+      ) : null}
+
+      {!error && loading && !result ? (
+        <div className="admin-skel h-80 w-full rounded-xl" aria-hidden />
+      ) : null}
+
+      {!error && result && result.rows.length === 0 ? (
+        <ReportEmptyState />
+      ) : null}
+
+      {!error && result && result.rows.length > 0 ? (
+        <>
+          <div className="relative">
+            {loading ? (
+              <div className="absolute inset-0 z-10 rounded-xl bg-white/40 dark:bg-black/20" />
+            ) : null}
+            <ReportChartView
+              chart={result.chart}
+              captionMode={twoDims ? "first" : "all"}
+              extraMetricsInTable={showExtraNote}
+              chartType={
+                result.chart.type === "bar_horizontal"
+                  ? "bar_horizontal"
+                  : config.chartType === "bar"
+                    ? "bar"
+                    : "line"
+              }
+              showLineBarToggle={result.chart.type !== "bar_horizontal"}
+              onChartTypeChange={(t) =>
+                onConfigChange({ ...config, chartType: t })
+              }
+              truncationBanner={
+                <ReportTruncationBanner
+                  truncated={status?.truncated}
+                  totalRows={status?.total_rows}
+                />
+              }
+            />
+          </div>
+
+          <LowNBanner show={lowN} entity="rad" />
+
+          <ReportTable
+            columns={result.columns}
+            rows={result.rows}
+            totals={result.totals}
+            dimensions={config.dimensions}
+            from={config.from}
+            to={config.to}
+            sortKey={config.sortKey}
+            sortDir={config.sortDir}
+            onSort={onSort}
+            truncated={status?.truncated}
+            totalRows={status?.total_rows}
+          />
+
+          <div className="space-y-1 rounded-md bg-gray-100 px-3 py-2 text-xs text-gray-600 dark:bg-zinc-900 dark:text-gray-400">
+            <p>
+              Bottfilter på ·{" "}
+              {formatSvNumber(status?.clean_after_filters ?? 0)} rena besök
+              efter filter
+              {status &&
+              status.clean_before_filters !== status.clean_after_filters
+                ? ` av ${formatSvNumber(status.clean_before_filters)} före filter`
+                : ""}
+              {(status?.unlinked_purchases ?? 0) > 0
+                ? ` · ${formatSvNumber(status!.unlinked_purchases)} köp ej kopplade`
+                : ""}
+              {status?.refreshed_at
+                ? ` · Uppdaterad ${formatStockholmDateTimeClock(status.refreshed_at)}`
+                : " · Ej uppdaterad ännu"}
+            </p>
+            <p>
+              Rena besök = efter bot-/förhandsladdningsfilter. Köp = slutförd
+              reservation (inte testköp), kopplad via session.
+            </p>
+          </div>
+        </>
+      ) : null}
+    </div>
+  );
 
   return (
-    <ReportsShell hideHeader>
-      <div className="space-y-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0 flex-1 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <Input
-                value={name}
-                onChange={(e) => setName(e.target.value.slice(0, 120))}
-                className="max-w-md text-lg font-semibold"
-                aria-label="Rapportnamn"
-              />
-              {dirty ? (
-                <Badge
-                  variant="outline"
-                  className="border-amber-300 text-amber-700 dark:border-amber-800 dark:text-amber-400"
-                >
-                  Osparade ändringar
-                </Badge>
-              ) : null}
-              <HowWeCountButton />
-            </div>
-            <Input
-              value={config.description ?? ""}
-              onChange={(e) =>
-                onConfigChange({
-                  ...config,
-                  description: e.target.value.slice(0, 500) || undefined,
-                })
-              }
-              placeholder="Beskrivning (valfritt)"
-              className="max-w-xl border-0 bg-transparent px-0 text-sm text-gray-500 shadow-none focus-visible:ring-0 dark:text-zinc-400"
-              aria-label="Rapportbeskrivning"
+    <>
+      <div className="flex min-h-[calc(100dvh-4rem)] items-stretch">
+        {mainContent}
+        {panelReady && !panelHidden ? (
+          <div className="hidden lg:flex">
+            <ReportSidePanel
+              config={config}
+              onChange={onConfigChange}
+              onOpenDataPanel={() => setDataPanelOpen(true)}
+              onHide={() => setPanelHiddenPersist(true)}
+              name={name}
+              onNameChange={setName}
             />
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              size="sm"
-              className={ADMIN_PAGE_PRIMARY_BUTTON_CLASS}
-              onClick={() => void save(false)}
-              disabled={saving || (!dirty && !!reportId)}
-            >
-              Spara
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className={ADMIN_REPORTS_OUTLINE_BUTTON_CLASS}
-              onClick={() => void save(true)}
-              disabled={saving}
-            >
-              Spara som ny
-            </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8 text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white"
-                  aria-label="Fler åtgärder"
-                >
-                  <MoreHorizontal className="h-4 w-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem
-                  disabled={!reportId || saving}
-                  onClick={() => void duplicate()}
-                >
-                  Duplicera
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  disabled={!reportId}
-                  className="text-red-700 focus:text-red-700 dark:text-red-400"
-                  onClick={() => setDeleteOpen(true)}
-                >
-                  Ta bort
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <Button
-              variant="outline"
-              size="sm"
-              className={ADMIN_REPORTS_OUTLINE_BUTTON_CLASS}
-              onClick={exportCsv}
-              disabled={!result}
-            >
-              Exportera CSV
-            </Button>
-          </div>
-        </div>
-
-        <ReportConfigBar config={config} onChange={onConfigChange} />
-
-        {warnings.length > 0 ? (
-          <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-            {warnings.join(" · ")}
-          </p>
-        ) : null}
-        {error ? (
-          <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">
-            {error}
-          </p>
-        ) : null}
-
-        {loading && !result ? (
-          <div className="admin-skel h-80 w-full rounded-xl" aria-hidden />
-        ) : result ? (
-          <>
-            <div className="relative">
-              {loading ? (
-                <div className="absolute inset-0 z-10 rounded-xl bg-white/40 dark:bg-black/20" />
-              ) : null}
-              <ReportChartView chart={result.chart} />
-            </div>
-
-            <LowNBanner show={lowN} entity="rad" />
-
-            <ReportTable
-              columns={result.columns}
-              rows={result.rows}
-              totals={result.totals}
-              dimensions={config.dimensions}
-              sortKey={config.sortKey}
-              sortDir={config.sortDir}
-              onSort={onSort}
-              truncated={status?.truncated}
-              totalRows={status?.total_rows}
-            />
-
-            <div className="space-y-1 rounded-md bg-gray-100 px-3 py-2 text-xs text-gray-600 dark:bg-zinc-900 dark:text-gray-400">
-              <p>
-                Bottfilter på · {formatSvNumber(status?.clean_after_filters ?? 0)}{" "}
-                rena besök av {formatSvNumber(status?.clean_before_filters ?? 0)}
-                {(status?.unlinked_purchases ?? 0) > 0
-                  ? ` · ${formatSvNumber(status!.unlinked_purchases)} köp ej kopplade`
-                  : ""}
-                {status?.refreshed_at
-                  ? ` · Uppdaterad ${formatStockholmDateTimeClock(status.refreshed_at)}`
-                  : " · Ej uppdaterad ännu"}
-              </p>
-              <p>
-                Rena besök = efter bot-/förhandsladdningsfilter. Köp = slutförd
-                reservation (inte testköp), kopplad via session.
-              </p>
-            </div>
-          </>
         ) : null}
       </div>
+
+      <Sheet open={mobilePanelOpen} onOpenChange={setMobilePanelOpen}>
+        <SheetContent
+          side="bottom"
+          className="max-h-[85vh] overflow-y-auto bg-white p-0 dark:bg-[#0F0F12]"
+        >
+          <SheetHeader className="sr-only">
+            <SheetTitle>Rapportinställningar</SheetTitle>
+          </SheetHeader>
+          <div className="mx-auto w-full max-w-lg">
+            <ReportSidePanel
+              config={config}
+              onChange={onConfigChange}
+              onOpenDataPanel={() => {
+                setMobilePanelOpen(false);
+                setDataPanelOpen(true);
+              }}
+              onHide={() => setMobilePanelOpen(false)}
+              name={name}
+              onNameChange={setName}
+            />
+          </div>
+        </SheetContent>
+      </Sheet>
 
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent className="rounded-xl border-gray-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
@@ -406,6 +591,6 @@ export function ReportBuilder({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </ReportsShell>
+    </>
   );
 }

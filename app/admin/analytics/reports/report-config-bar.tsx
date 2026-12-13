@@ -1,289 +1,149 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Filter } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Filter, X } from "lucide-react";
 import {
   Sheet,
   SheetContent,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { Label } from "@/components/ui/label";
 import { CHANNEL_LABELS, DEVICE_LABELS } from "@/lib/analytics/v2/labels";
 import {
-  DIMENSION_LABELS_SV,
-  METRIC_LABELS_SV,
-  defaultChartType,
   resolveDateRange,
-  type ReportChartType,
   type ReportConfig,
 } from "@/lib/analytics/v2/reports/config";
+import {
+  areReportDatesReady,
+  reportDateFieldError,
+} from "@/lib/analytics/v2/reports/date-validation";
 import { ReportDataCard } from "./report-data-card";
 import { ReportDataPanel } from "./report-data-panel";
+import { ADMIN_REPORTS_OUTLINE_BUTTON_CLASS } from "@/lib/admin-form-styles";
+import { Button } from "@/components/ui/button";
 
 const selectClass =
   "h-9 rounded-md border border-gray-200 bg-white px-2 text-sm text-gray-900 dark:border-[#1F1F23] dark:bg-[#0F0F12] dark:text-white";
 
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-
 type Props = {
   config: ReportConfig;
   onChange: (next: ReportConfig) => void;
+  /** When false, drafts with invalid dates do not propagate to parent (no query). */
+  onDatesReadyChange?: (ready: boolean) => void;
+  dataPanelOpen: boolean;
+  onDataPanelOpenChange: (open: boolean) => void;
 };
 
-function ControlFields({
+type Chip = { key: string; label: string; clear: () => void };
+
+export function ReportConfigBar({
   config,
   onChange,
-  compact,
-}: Props & { compact?: boolean }) {
-  const dim1 = config.dimensions[0]!;
+  onDatesReadyChange,
+  dataPanelOpen,
+  onDataPanelOpenChange,
+}: Props) {
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [fromDraft, setFromDraft] = useState(config.from);
+  const [toDraft, setToDraft] = useState(config.to);
+  const [fromError, setFromError] = useState<string | null>(null);
+  const [toError, setToError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setFromDraft(config.from);
+    setToDraft(config.to);
+    setFromError(null);
+    setToError(null);
+  }, [config.from, config.to]);
+
+  useEffect(() => {
+    onDatesReadyChange?.(areReportDatesReady(fromDraft, toDraft));
+  }, [fromDraft, toDraft, onDatesReadyChange]);
 
   function applyPreset(preset: "last_28" | "last_30" | "since_earliest") {
     const range = resolveDateRange(preset);
     onChange({ ...config, ...range });
   }
 
-  function commitDate(field: "from" | "to", draft: string) {
-    if (!ISO_DATE.test(draft)) return;
-    const range = resolveDateRange(
-      "custom",
-      field === "from" ? draft : config.from,
-      field === "to" ? draft : config.to,
-    );
+  function commitFrom() {
+    const err = reportDateFieldError(fromDraft);
+    setFromError(err);
+    if (err) return;
+    const range = resolveDateRange("custom", fromDraft, config.to);
     onChange({ ...config, ...range });
   }
 
-  return (
-    <div
-      className={
-        compact ? "space-y-3" : "flex flex-wrap items-end gap-3"
-      }
-    >
-      <label className="flex flex-col gap-1 text-xs text-gray-500">
-        Sajt
-        <select
-          className={selectClass}
-          value={config.site}
-          onChange={(e) =>
-            onChange({
-              ...config,
-              site: e.target.value as "pact" | "dirtywine",
-            })
-          }
-        >
-          <option value="pact">PACT</option>
-          <option value="dirtywine">Dirty Wine</option>
-        </select>
-      </label>
+  function commitTo() {
+    const err = reportDateFieldError(toDraft);
+    setToError(err);
+    if (err) return;
+    const range = resolveDateRange("custom", config.from, toDraft);
+    onChange({ ...config, ...range });
+  }
 
-      <label className="flex flex-col gap-1 text-xs text-gray-500">
-        Från
-        <input
-          className={`${selectClass} font-mono tabular-nums`}
-          value={config.from}
-          onChange={(e) =>
-            onChange({
-              ...config,
-              from: e.target.value,
-              datePreset: "custom",
-            })
-          }
-          onBlur={(e) => commitDate("from", e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              commitDate("from", (e.target as HTMLInputElement).value);
-            }
-          }}
-          placeholder="ÅÅÅÅ-MM-DD"
-        />
-      </label>
-      <label className="flex flex-col gap-1 text-xs text-gray-500">
-        Till
-        <input
-          className={`${selectClass} font-mono tabular-nums`}
-          value={config.to}
-          onChange={(e) =>
-            onChange({
-              ...config,
-              to: e.target.value,
-              datePreset: "custom",
-            })
-          }
-          onBlur={(e) => commitDate("to", e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              commitDate("to", (e.target as HTMLInputElement).value);
-            }
-          }}
-          placeholder="ÅÅÅÅ-MM-DD"
-        />
-      </label>
+  const chips: Chip[] = useMemo(() => {
+    const out: Chip[] = [];
+    if (config.market === "SE") {
+      out.push({
+        key: "market",
+        label: "Marknad: Sverige",
+        clear: () => onChange({ ...config, market: "all" }),
+      });
+    } else if (config.market === "other") {
+      out.push({
+        key: "market",
+        label: "Marknad: Övriga",
+        clear: () => onChange({ ...config, market: "all" }),
+      });
+    } else if (config.market === "unknown") {
+      out.push({
+        key: "market",
+        label: "Marknad: Okänt land",
+        clear: () => onChange({ ...config, market: "all" }),
+      });
+    }
+    if (config.channel) {
+      out.push({
+        key: "channel",
+        label: `Kanal: ${CHANNEL_LABELS[config.channel] ?? config.channel}`,
+        clear: () => onChange({ ...config, channel: null }),
+      });
+    }
+    if (config.device) {
+      out.push({
+        key: "device",
+        label: `Enhet: ${DEVICE_LABELS[config.device] ?? config.device}`,
+        clear: () => onChange({ ...config, device: null }),
+      });
+    }
+    if (config.invited === "exclude") {
+      out.push({
+        key: "invited",
+        label: "Inbjudna: Exkludera",
+        clear: () => onChange({ ...config, invited: "include" }),
+      });
+    } else if (config.invited === "only") {
+      out.push({
+        key: "invited",
+        label: "Inbjudna: Bara inbjudna",
+        clear: () => onChange({ ...config, invited: "include" }),
+      });
+    }
+    return out;
+  }, [config, onChange]);
 
-      <div className="flex flex-wrap gap-1 self-end pb-0.5">
-        <button
-          type="button"
-          className="text-xs text-gray-600 underline dark:text-gray-400"
-          onClick={() => applyPreset("last_28")}
-        >
-          Senaste 28 dagarna
-        </button>
-        <button
-          type="button"
-          className="text-xs text-gray-600 underline dark:text-gray-400"
-          onClick={() => applyPreset("last_30")}
-        >
-          Senaste 30 dagarna
-        </button>
-        <button
-          type="button"
-          className="text-xs text-gray-600 underline dark:text-gray-400"
-          onClick={() => applyPreset("since_earliest")}
-        >
-          Sedan 2026-08-07
-        </button>
-      </div>
+  const filterCount = chips.length;
 
-      <label className="flex flex-col gap-1 text-xs text-gray-500">
-        Marknad
-        <select
-          className={selectClass}
-          value={config.market}
-          onChange={(e) => onChange({ ...config, market: e.target.value })}
-        >
-          <option value="all">Alla</option>
-          <option value="SE">Sverige</option>
-          <option value="other">Övriga</option>
-          <option value="unknown">Okänt land</option>
-        </select>
-      </label>
-
-      <label className="flex flex-col gap-1 text-xs text-gray-500">
-        Kanal
-        <select
-          className={selectClass}
-          value={config.channel ?? "all"}
-          onChange={(e) =>
-            onChange({
-              ...config,
-              channel: e.target.value === "all" ? null : e.target.value,
-            })
-          }
-        >
-          <option value="all">Alla</option>
-          {Object.entries(CHANNEL_LABELS).map(([k, v]) => (
-            <option key={k} value={k}>
-              {v}
-            </option>
-          ))}
-        </select>
-      </label>
-
-      <label className="flex flex-col gap-1 text-xs text-gray-500">
-        Enhet
-        <select
-          className={selectClass}
-          value={config.device ?? "all"}
-          onChange={(e) =>
-            onChange({
-              ...config,
-              device:
-                e.target.value === "all"
-                  ? null
-                  : (e.target.value as "mobile" | "desktop" | "tablet"),
-            })
-          }
-        >
-          <option value="all">Alla</option>
-          {Object.entries(DEVICE_LABELS).map(([k, v]) => (
-            <option key={k} value={k}>
-              {v}
-            </option>
-          ))}
-        </select>
-      </label>
-
-      <label className="flex flex-col gap-1 text-xs text-gray-500">
-        Inbjudna vänner
-        <select
-          className={selectClass}
-          value={config.invited}
-          onChange={(e) =>
-            onChange({
-              ...config,
-              invited: e.target.value as "include" | "exclude" | "only",
-            })
-          }
-        >
-          <option value="include">Inkludera</option>
-          <option value="exclude">Exkludera</option>
-          <option value="only">Bara inbjudna</option>
-        </select>
-      </label>
-
-      <label className="flex flex-col gap-1 text-xs text-gray-500">
-        Sortering
-        <select
-          className={selectClass}
-          value={config.sortKey ?? dim1}
-          onChange={(e) => onChange({ ...config, sortKey: e.target.value })}
-        >
-          <option value={dim1}>{DIMENSION_LABELS_SV[dim1]}</option>
-          {config.metrics.map((m) => (
-            <option key={m} value={m}>
-              {METRIC_LABELS_SV[m]}
-            </option>
-          ))}
-        </select>
-      </label>
-
-      <label className="flex flex-col gap-1 text-xs text-gray-500">
-        Riktning
-        <select
-          className={selectClass}
-          value={config.sortDir ?? "desc"}
-          onChange={(e) =>
-            onChange({
-              ...config,
-              sortDir: e.target.value as "asc" | "desc",
-            })
-          }
-        >
-          <option value="asc">Stigande</option>
-          <option value="desc">Fallande</option>
-        </select>
-      </label>
-
-      <label className="flex flex-col gap-1 text-xs text-gray-500">
-        Graftyp
-        <select
-          className={selectClass}
-          value={config.chartType ?? defaultChartType(dim1)}
-          onChange={(e) =>
-            onChange({
-              ...config,
-              chartType: e.target.value as ReportChartType,
-            })
-          }
-        >
-          <option value="line">Linje</option>
-          <option value="bar">Stapel</option>
-          <option value="bar_horizontal">Liggande stapel</option>
-        </select>
-      </label>
-    </div>
-  );
-}
-
-export function ReportConfigBar({ config, onChange }: Props) {
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [dataPanelOpen, setDataPanelOpen] = useState(false);
-  const filterCount = useMemo(() => {
-    let n = 0;
-    if (config.market !== "all") n += 1;
-    if (config.channel) n += 1;
-    if (config.device) n += 1;
-    if (config.invited !== "include") n += 1;
-    return n;
-  }, [config]);
+  function clearAllFilters() {
+    onChange({
+      ...config,
+      market: "all",
+      channel: null,
+      device: null,
+      invited: "include",
+    });
+  }
 
   return (
     <>
@@ -291,38 +151,237 @@ export function ReportConfigBar({ config, onChange }: Props) {
         <ReportDataCard
           config={config}
           onChange={onChange}
-          onOpenPanel={() => setDataPanelOpen(true)}
+          onOpenPanel={() => onDataPanelOpenChange(true)}
         />
 
-        <div className="hidden rounded-xl border border-gray-200 bg-white p-3 dark:border-[#1F1F23] dark:bg-[#0F0F12] lg:block">
-          <ControlFields config={config} onChange={onChange} />
-        </div>
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="flex flex-col gap-1">
+            <Label
+              htmlFor="report-date-from"
+              className="text-xs text-gray-500 dark:text-zinc-400"
+            >
+              Från
+            </Label>
+            <input
+              id="report-date-from"
+              className={`${selectClass} font-mono tabular-nums ${
+                fromError ? "border-red-300 ring-1 ring-red-200" : ""
+              }`}
+              value={fromDraft}
+              onChange={(e) => {
+                setFromDraft(e.target.value);
+                setFromError(null);
+              }}
+              onBlur={commitFrom}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") commitFrom();
+              }}
+              placeholder="ÅÅÅÅ-MM-DD"
+              aria-invalid={!!fromError}
+            />
+            {fromError ? (
+              <span className="max-w-[200px] text-xs text-red-700 dark:text-red-400">
+                {fromError}
+              </span>
+            ) : null}
+          </div>
 
-        <div className="lg:hidden">
+          <div className="flex flex-col gap-1">
+            <Label
+              htmlFor="report-date-to"
+              className="text-xs text-gray-500 dark:text-zinc-400"
+            >
+              Till
+            </Label>
+            <input
+              id="report-date-to"
+              className={`${selectClass} font-mono tabular-nums ${
+                toError ? "border-red-300 ring-1 ring-red-200" : ""
+              }`}
+              value={toDraft}
+              onChange={(e) => {
+                setToDraft(e.target.value);
+                setToError(null);
+              }}
+              onBlur={commitTo}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") commitTo();
+              }}
+              placeholder="ÅÅÅÅ-MM-DD"
+              aria-invalid={!!toError}
+            />
+            {toError ? (
+              <span className="max-w-[200px] text-xs text-red-700 dark:text-red-400">
+                {toError}
+              </span>
+            ) : null}
+          </div>
+
+          <label className="flex flex-col gap-1 text-xs text-gray-500">
+            Snabbval
+            <select
+              className={selectClass}
+              value={config.datePreset}
+              onChange={(e) => {
+                const v = e.target.value as
+                  | "last_28"
+                  | "last_30"
+                  | "since_earliest"
+                  | "custom";
+                if (v === "custom") return;
+                applyPreset(v);
+              }}
+            >
+              <option value="last_28">Senaste 28 dagarna</option>
+              <option value="last_30">Senaste 30 dagarna</option>
+              <option value="since_earliest">Sedan 2026-08-07</option>
+              <option value="custom">Eget intervall</option>
+            </select>
+          </label>
+
           <button
             type="button"
-            className="inline-flex h-9 items-center gap-2 rounded-md border border-gray-200 bg-white px-3 text-sm dark:border-[#1F1F23] dark:bg-[#0F0F12]"
-            onClick={() => setMobileOpen(true)}
+            disabled
+            className="inline-flex h-9 items-center gap-2 rounded-md border border-gray-200 bg-white px-3 text-sm text-gray-400 dark:border-[#1F1F23] dark:bg-[#0F0F12]"
+            title="Jämförelse kommer i fas 2"
           >
-            <Filter className="h-4 w-4" />
-            Konfiguration{filterCount > 0 ? ` (${filterCount})` : ""}
+            Jämför: ingen
+            <span className="inline-flex rounded-md bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium text-gray-500 dark:bg-zinc-800 dark:text-zinc-400">
+              Fas 2
+            </span>
           </button>
-          <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-            <SheetContent side="bottom" className="max-h-[85vh] overflow-y-auto">
-              <SheetHeader>
-                <SheetTitle>Rapportkonfiguration</SheetTitle>
-              </SheetHeader>
-              <div className="mt-4">
-                <ControlFields config={config} onChange={onChange} compact />
-              </div>
-            </SheetContent>
-          </Sheet>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className={`${ADMIN_REPORTS_OUTLINE_BUTTON_CLASS} h-9`}
+            onClick={() => setFilterOpen(true)}
+          >
+            <Filter className="size-3.5" strokeWidth={2} aria-hidden />
+            Filter{filterCount > 0 ? ` (${filterCount})` : ""}
+          </Button>
+
+          {chips.map((chip) => (
+            <span
+              key={chip.key}
+              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-gray-200 bg-gray-50 px-3 text-sm dark:border-[#1F1F23] dark:bg-zinc-900/70"
+            >
+              {chip.label}
+              <button
+                type="button"
+                className="text-gray-500 hover:text-gray-900 dark:hover:text-white"
+                aria-label={`Ta bort ${chip.label}`}
+                onClick={chip.clear}
+              >
+                <X className="h-3.5 w-3.5" aria-hidden />
+              </button>
+            </span>
+          ))}
+
+          {chips.length > 0 ? (
+            <button
+              type="button"
+              className="h-9 text-xs text-gray-600 underline dark:text-zinc-400"
+              onClick={clearAllFilters}
+            >
+              Rensa alla
+            </button>
+          ) : null}
         </div>
       </div>
 
+      <Sheet open={filterOpen} onOpenChange={setFilterOpen}>
+        <SheetContent
+          side="right"
+          className="bg-white dark:bg-[#0F0F12] sm:max-w-md"
+        >
+          <SheetHeader>
+            <SheetTitle>Filter</SheetTitle>
+          </SheetHeader>
+          <div className="mt-4 space-y-3">
+            <label className="flex flex-col gap-1 text-xs text-gray-500">
+              Marknad
+              <select
+                className={selectClass}
+                value={config.market}
+                onChange={(e) =>
+                  onChange({ ...config, market: e.target.value })
+                }
+              >
+                <option value="all">Alla</option>
+                <option value="SE">Sverige</option>
+                <option value="other">Övriga</option>
+                <option value="unknown">Okänt land</option>
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-xs text-gray-500">
+              Kanal
+              <select
+                className={selectClass}
+                value={config.channel ?? "all"}
+                onChange={(e) =>
+                  onChange({
+                    ...config,
+                    channel: e.target.value === "all" ? null : e.target.value,
+                  })
+                }
+              >
+                <option value="all">Alla</option>
+                {Object.entries(CHANNEL_LABELS).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-xs text-gray-500">
+              Enhet
+              <select
+                className={selectClass}
+                value={config.device ?? "all"}
+                onChange={(e) =>
+                  onChange({
+                    ...config,
+                    device:
+                      e.target.value === "all"
+                        ? null
+                        : (e.target.value as "mobile" | "desktop" | "tablet"),
+                  })
+                }
+              >
+                <option value="all">Alla</option>
+                {Object.entries(DEVICE_LABELS).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-xs text-gray-500">
+              Inbjudna vänner
+              <select
+                className={selectClass}
+                value={config.invited}
+                onChange={(e) =>
+                  onChange({
+                    ...config,
+                    invited: e.target.value as "include" | "exclude" | "only",
+                  })
+                }
+              >
+                <option value="include">Inkludera</option>
+                <option value="exclude">Exkludera</option>
+                <option value="only">Bara inbjudna</option>
+              </select>
+            </label>
+          </div>
+        </SheetContent>
+      </Sheet>
+
       <ReportDataPanel
         open={dataPanelOpen}
-        onOpenChange={setDataPanelOpen}
+        onOpenChange={onDataPanelOpenChange}
         config={config}
         onChange={onChange}
       />

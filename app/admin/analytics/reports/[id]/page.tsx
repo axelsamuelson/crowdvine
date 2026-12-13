@@ -16,6 +16,7 @@ export default function SavedReportPage() {
     id: string;
     name: string;
     config: ReportConfig;
+    warnings: string[];
   } | null>(null);
 
   useEffect(() => {
@@ -33,6 +34,7 @@ export default function SavedReportPage() {
           id: json.report.id,
           name: json.report.name,
           config: json.report.config,
+          warnings: json.warnings ?? [],
         });
       } catch (e) {
         if (!cancelled) {
@@ -76,6 +78,7 @@ export default function SavedReportPage() {
       reportId={report.id}
       initialName={report.name}
       initialConfig={report.config}
+      initialWarnings={report.warnings}
     />
   );
 }

@@ -18,7 +18,7 @@ export function ReportsShell({
   hideHeader?: boolean;
 }) {
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="space-y-6">
       {!hideHeader ? (
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">

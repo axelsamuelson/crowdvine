@@ -7,6 +7,7 @@ import {
   ANALYTICS_V2_EARLIEST,
   defaultDateRange,
 } from "@/lib/analytics/v2/filters";
+import { defaultTimeDimensionForRange } from "@/lib/analytics/v2/reports/default-grouping";
 
 export const REPORT_DIMENSIONS = [
   "day",
@@ -337,7 +338,8 @@ export function createDefaultReportConfig(
   now: Date | number = Date.now(),
 ): ReportConfig {
   const range = resolveDateRange("last_30", undefined, undefined, now);
-  const dimensions: ReportDimension[] = ["day"];
+  const timeDim = defaultTimeDimensionForRange(range.from, range.to);
+  const dimensions: ReportDimension[] = [timeDim];
   const metrics: ReportMetric[] = ["sessions"];
   return reportConfigSchema.parse({
     site: "pact",
@@ -348,7 +350,7 @@ export function createDefaultReportConfig(
     metrics,
     market: "all",
     invited: "include",
-    sortKey: "day",
+    sortKey: timeDim,
     sortDir: "asc",
     chartType: "line",
   });
