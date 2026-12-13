@@ -8,18 +8,20 @@
  * - kopplade: purchase with matching reservation_completed
  * - saknar_event: counted purchase without matching event
  * - event_utan_kop: counted event without matching counted purchase
+ *   (deduped per reservation_id when non-null)
  * - utan_session: counted purchase with missing session_id
  *
- * Exclusion (Lucka 7): both sides drop test / excluded / internal rows so
- * `is_test_purchase` and `admin_metrics_excluded_profiles` cannot create a
- * false "event utan köp". Mirrors `analytics_is_clean_session` /
- * `analytics_sessions_clean` conventions:
- * - COALESCE(is_test_purchase, false) IS NOT TRUE
- * - user_id not in admin_metrics_excluded_profiles
- * - event_metadata.internal !== 'true'
- * - visitor_id not in analytics_internal_visitor_ids (when provided)
+ * Exclusion (Lucka 7, Saga review):
+ * - Drop the event if its linked reservation is test/excluded.
+ * - If it belongs to a counted purchase, keep it (ignore the event's own
+ *   internal / excluded-user / internal-visitor flags).
+ * - Apply the event's own flags only when it is NOT linked to a counted
+ *   purchase.
+ * - Look up linked reservations without the analysis time window (so a
+ *   test/excluded purchase just before p_from still suppresses an in-window
+ *   event). Keep p_from..p_to on counted purchases and on events.
  *
- * Analytics floor: 2026-08-07 (callers pass the window).
+ * Analytics floor: 2026-08-07 Europe/Stockholm (callers pass the window).
  */
 
 export type V08PurchaseRow = {
@@ -50,9 +52,9 @@ export type V08ExclusionContext = {
   /** visitor_id values from analytics_internal_visitor_ids */
   internalVisitorIds?: ReadonlySet<string> | ReadonlyArray<string>;
   /**
-   * All reservations in scope (including test/excluded) so events can be
-   * classified via their linked reservation's is_test_purchase / user_id.
-   * Defaults to `purchases` when omitted.
+   * Reservation lookup pool WITHOUT the analysis time window (including
+   * test/excluded and just-before-window rows) so events can be classified
+   * via their linked reservation. Defaults to `purchases` when omitted.
    */
   allReservations?: ReadonlyArray<V08PurchaseRow>;
 };
@@ -103,25 +105,38 @@ export function isExcludedPurchase(
   return false;
 }
 
+/**
+ * Whether a reservation_completed event should be dropped from V08 counting.
+ *
+ * Order:
+ * 1. Drop if linked reservation is test/excluded.
+ * 2. Keep if linked to a counted purchase (ignore event-own flags).
+ * 3. Otherwise apply event-own flags (internal / excluded user / internal visitor).
+ */
 export function isExcludedReservationCompletedEvent(
   event: V08EventRow,
   opts: {
     excludedProfileIds: ReadonlySet<string>;
     internalVisitorIds: ReadonlySet<string>;
     reservationById: ReadonlyMap<string, V08PurchaseRow>;
+    countedPurchaseIds: ReadonlySet<string>;
   },
 ): boolean {
-  if (isInternalEventMetadata(event.event_metadata)) return true;
-  if (event.user_id && opts.excludedProfileIds.has(event.user_id)) return true;
-  if (event.visitor_id && opts.internalVisitorIds.has(event.visitor_id)) {
-    return true;
-  }
   const rid = reservationIdFromEventMetadata(event.event_metadata);
   if (rid) {
     const linked = opts.reservationById.get(rid);
     if (linked && isExcludedPurchase(linked, opts.excludedProfileIds)) {
       return true;
     }
+    if (opts.countedPurchaseIds.has(rid)) {
+      return false;
+    }
+  }
+
+  if (isInternalEventMetadata(event.event_metadata)) return true;
+  if (event.user_id && opts.excludedProfileIds.has(event.user_id)) return true;
+  if (event.visitor_id && opts.internalVisitorIds.has(event.visitor_id)) {
+    return true;
   }
   return false;
 }
@@ -132,7 +147,8 @@ function hasSessionId(sessionId: string | null | undefined): boolean {
 
 /**
  * Pure aggregate V08. Pass every reservation that events might reference in
- * `allReservations` (or reuse `purchases` if the list already includes tests).
+ * `allReservations` without the analysis time window (or reuse `purchases`
+ * if the list already includes out-of-window / test rows).
  */
 export function computeV08PurchaseEventCheck(
   purchases: ReadonlyArray<V08PurchaseRow>,
@@ -157,6 +173,7 @@ export function computeV08PurchaseEventCheck(
         excludedProfileIds,
         internalVisitorIds,
         reservationById,
+        countedPurchaseIds,
       }),
   );
 
@@ -174,13 +191,17 @@ export function computeV08PurchaseEventCheck(
     else saknar_event += 1;
   }
 
-  let event_utan_kop = 0;
+  // Dedupe event_utan_kop per reservation_id when non-null; null-id events
+  // each count once.
+  const orphanReservationIds = new Set<string>();
+  let orphanNullRid = 0;
   for (const e of countedEvents) {
     const rid = reservationIdFromEventMetadata(e.event_metadata);
-    if (!rid || !countedPurchaseIds.has(rid)) {
-      event_utan_kop += 1;
-    }
+    if (rid && countedPurchaseIds.has(rid)) continue;
+    if (!rid) orphanNullRid += 1;
+    else orphanReservationIds.add(rid);
   }
+  const event_utan_kop = orphanReservationIds.size + orphanNullRid;
 
   return { kopplade, saknar_event, event_utan_kop, utan_session };
 }

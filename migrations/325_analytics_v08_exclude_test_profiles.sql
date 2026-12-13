@@ -1,13 +1,21 @@
 -- Analytics V08 / Datakvalitet K12: Köp mot reservation_completed.
--- Lucka 7: exclude test purchases, excluded profiles, internal-tagged events,
--- and internal visitors from BOTH sides so they never inflate event_utan_kop.
+-- Lucka 7: exclude test/excluded purchases from inflating event_utan_kop,
+-- without creating false saknar_event when a counted purchase's event carries
+-- internal/excluded flags.
+--
+-- Rules (Saga review):
+-- 1. Drop event if linked reservation is test/excluded.
+-- 2. If event belongs to a counted purchase, keep it (ignore event-own flags).
+-- 3. Apply event-own flags only when NOT linked to a counted purchase.
+-- 4. Look up linked reservations WITHOUT the p_from..p_to window; keep the
+--    window on counted purchases and on events.
 --
 -- Additive only. No UPDATE of historical order_reservations rows.
 -- Prefix 325_: reserve 324_ for PR #378 (landing_path /).
 -- Apply in TEST first. Do NOT run against prod without Axel's OK.
 
 CREATE OR REPLACE FUNCTION public.analytics_v08_purchase_event_check(
-  p_from timestamptz DEFAULT TIMESTAMPTZ '2026-08-07 00:00:00+00',
+  p_from timestamptz DEFAULT ('2026-08-07 00:00:00 Europe/Stockholm'::timestamptz),
   p_to timestamptz DEFAULT now()
 )
 RETURNS TABLE (
@@ -25,22 +33,27 @@ AS $$
     SELECT e.profile_id
     FROM admin_metrics_excluded_profiles e
   ),
-  -- Full reservation pool in window (incl. test/excluded) for event classification.
-  reservations_all AS (
+  -- Lookup pool: NO time window (classification of in-window events).
+  reservations_lookup AS (
     SELECT
       o.id,
       o.session_id,
       o.user_id,
+      o.created_at,
       COALESCE(o.is_test_purchase, false) AS is_test_purchase
     FROM order_reservations o
-    WHERE o.created_at >= p_from
-      AND o.created_at < p_to
   ),
-  -- §6.3 "slutfört köp": drop test + excluded profiles.
+  -- §6.3 "slutfört köp": time window + drop test + excluded profiles.
   purchases AS (
-    SELECT r.*
-    FROM reservations_all r
-    WHERE r.is_test_purchase IS NOT TRUE
+    SELECT
+      r.id,
+      r.session_id,
+      r.user_id,
+      r.is_test_purchase
+    FROM reservations_lookup r
+    WHERE r.created_at >= p_from
+      AND r.created_at < p_to
+      AND r.is_test_purchase IS NOT TRUE
       AND (
         r.user_id IS NULL
         OR r.user_id NOT IN (SELECT profile_id FROM excluded_profiles)
@@ -62,30 +75,44 @@ AS $$
       AND ue.created_at >= p_from
       AND ue.created_at < p_to
   ),
-  -- Symmetric event filter (Lucka 7): never count excluded/test/internal as
-  -- "event utan köp" when the matching purchase was already dropped.
   events AS (
     SELECT er.*
     FROM events_raw er
-    LEFT JOIN reservations_all r
+    LEFT JOIN reservations_lookup r
       ON r.id::text = er.reservation_id
-    WHERE COALESCE(er.event_metadata->>'internal', '') IS DISTINCT FROM 'true'
-      AND (
-        er.user_id IS NULL
-        OR er.user_id NOT IN (SELECT profile_id FROM excluded_profiles)
-      )
-      AND (
-        er.visitor_id IS NULL
-        OR NOT EXISTS (
-          SELECT 1
-          FROM analytics_internal_visitor_ids iv
-          WHERE iv.visitor_id = er.visitor_id
+    WHERE
+      -- (1) Drop if linked reservation is test/excluded (any created_at).
+      NOT (
+        r.id IS NOT NULL
+        AND (
+          r.is_test_purchase IS TRUE
+          OR (
+            r.user_id IS NOT NULL
+            AND r.user_id IN (SELECT profile_id FROM excluded_profiles)
+          )
         )
       )
-      AND COALESCE(r.is_test_purchase, false) IS NOT TRUE
       AND (
-        r.user_id IS NULL
-        OR r.user_id NOT IN (SELECT profile_id FROM excluded_profiles)
+        -- (2) Keep if linked to a counted purchase (ignore event-own flags).
+        EXISTS (
+          SELECT 1 FROM purchases p WHERE p.id::text = er.reservation_id
+        )
+        OR (
+          -- (3) Else apply event-own flags only.
+          lower(COALESCE(er.event_metadata->>'internal', '')) <> 'true'
+          AND (
+            er.user_id IS NULL
+            OR er.user_id NOT IN (SELECT profile_id FROM excluded_profiles)
+          )
+          AND (
+            er.visitor_id IS NULL
+            OR NOT EXISTS (
+              SELECT 1
+              FROM analytics_internal_visitor_ids iv
+              WHERE iv.visitor_id = er.visitor_id
+            )
+          )
+        )
       )
   ),
   linked_purchases AS (
@@ -101,10 +128,18 @@ AS $$
       WHERE p.id NOT IN (SELECT id FROM linked_purchases)
     ) AS saknar_event,
     (
-      SELECT COUNT(*)::bigint
-      FROM events e
-      WHERE e.reservation_id IS NULL
-         OR e.reservation_id NOT IN (SELECT id::text FROM purchases)
+      (
+        SELECT COUNT(DISTINCT e.reservation_id)::bigint
+        FROM events e
+        WHERE e.reservation_id IS NOT NULL
+          AND e.reservation_id NOT IN (SELECT id::text FROM purchases)
+      )
+      +
+      (
+        SELECT COUNT(*)::bigint
+        FROM events e
+        WHERE e.reservation_id IS NULL
+      )
     ) AS event_utan_kop,
     (
       SELECT COUNT(*)::bigint
@@ -114,7 +149,7 @@ AS $$
 $$;
 
 COMMENT ON FUNCTION public.analytics_v08_purchase_event_check(timestamptz, timestamptz) IS
-  'V08/K12: kopplade/saknar_event/event_utan_kop/utan_session. Excludes is_test_purchase, admin_metrics_excluded_profiles, event_metadata.internal, and analytics_internal_visitor_ids on both purchase and reservation_completed sides (Lucka 7).';
+  'V08/K12: kopplade/saknar_event/event_utan_kop/utan_session. Drops test/excluded linked reservations; keeps events for counted purchases even with event-own internal/excluded flags; applies event-own flags only for unlinked orphans; looks up reservations without the time window (Lucka 7).';
 
 REVOKE ALL ON FUNCTION public.analytics_v08_purchase_event_check(timestamptz, timestamptz)
   FROM PUBLIC, anon, authenticated;
