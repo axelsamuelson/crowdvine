@@ -91,7 +91,7 @@ export const METRIC_LABELS_SV: Record<ReportMetric, string> = {
 };
 
 /**
- * Short labels for reports list metric chips only.
+ * Short labels for metric chips (list + data card).
  * Full METRIC_LABELS_SV stays for table headers, data panel, CSV, etc.
  */
 export const METRIC_CHIP_LABELS_SV: Partial<Record<ReportMetric, string>> = {
@@ -185,6 +185,8 @@ export const reportConfigSchema = z
     sortKey: z.string().optional(),
     sortDir: z.enum(["asc", "desc"]).optional(),
     chartType: z.enum(["line", "bar", "bar_horizontal"]).optional(),
+    /** Optional report blurb shown under the title in the builder (no DB column). */
+    description: z.string().max(500).optional(),
   })
   .superRefine((val, ctx) => {
     if (!uniqueStrings(val.dimensions)) {
