@@ -8,6 +8,7 @@ import {
 } from "@/lib/invoices/b2b-format";
 import { buildB2bOrderInvoiceData } from "@/lib/invoices/b2b-order-invoice-data";
 import { getInvoice, updateInvoiceDraft } from "@/lib/invoices/drafts";
+import { invoiceOrderStatusLabel, stockholmToday } from "@/lib/invoices/status";
 import { loadInvoiceSenderDefaults } from "@/lib/invoices/sender";
 import { zodMessage } from "@/lib/invoices/schemas";
 import type { InvoiceData } from "@/types/invoice";
@@ -161,7 +162,7 @@ export async function createB2bOrderFromInvoice(
       customer_name: invoiceData.toName.trim(),
       customer_email: invoiceData.toEmail.trim(),
       total_cents: totalCents,
-      status: "Manuell faktura",
+      status: invoiceOrderStatusLabel(invoice.status, invoice.due_date, stockholmToday()),
       invoice_data: invoiceData,
       created_by: createdBy,
     })

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadFifoVintages } from "@/lib/b2b/line-vintage";
+import { stockholmToday, type InvoiceSendStatus } from "@/lib/invoices/status";
 import { formatB2bLineDescription } from "@/lib/invoices/b2b-format";
 import { invoiceLockedMessage } from "@/lib/invoices/messages";
 import { syncLinkedB2bOrderFromInvoice } from "@/lib/invoices/sync-linked-b2b-order";
@@ -26,6 +27,18 @@ const quantityField = (value: unknown): number => {
   const n = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
   if (!Number.isFinite(n)) throw new Error("Ogiltigt antal");
   return n;
+};
+
+export type SavedInvoiceSend = {
+  id: string;
+  invoice_id: string;
+  sent_at: string;
+  sent_to: string[];
+  method: "email_pact" | "manual";
+  email_send_id: string | null;
+  message_id: string | null;
+  status: InvoiceSendStatus;
+  error: string | null;
 };
 
 export type SavedInvoiceLine = {
@@ -62,6 +75,11 @@ export type SavedInvoice = {
   created_at: string;
   updated_at: string;
   issued_at: string | null;
+  paid_at: string | null;
+  paid_amount_ore: number | null;
+  payment_reference: string | null;
+  payment_note: string | null;
+  sends: SavedInvoiceSend[];
   lines: SavedInvoiceLine[];
   recipient: {
     company_name: string;
@@ -100,6 +118,21 @@ const INVOICE_SELECT = `
   created_at,
   updated_at,
   issued_at,
+  paid_at,
+  paid_amount_ore,
+  payment_reference,
+  payment_note,
+  invoice_sends (
+    id,
+    invoice_id,
+    sent_at,
+    sent_to,
+    method,
+    email_send_id,
+    message_id,
+    status,
+    error
+  ),
   invoice_lines (
     id,
     invoice_id,
@@ -179,6 +212,33 @@ function parseLine(value: unknown): SavedInvoiceLine {
   };
 }
 
+function parseSend(value: unknown): SavedInvoiceSend | null {
+  const row = asRecord(value);
+  if (!row) return null;
+  const id = readString(row, "id");
+  const invoiceId = readString(row, "invoice_id");
+  const sentAt = readString(row, "sent_at");
+  const method = row.method === "manual" ? "manual" : row.method === "email_pact" ? "email_pact" : null;
+  const status = row.status === "sent" || row.status === "failed" || row.status === "bounced"
+    ? row.status
+    : null;
+  const sentTo = Array.isArray(row.sent_to)
+    ? row.sent_to.filter((item): item is string => typeof item === "string" && item.length > 0)
+    : [];
+  if (!id || !invoiceId || !sentAt || !method || !status || sentTo.length === 0) return null;
+  return {
+    id,
+    invoice_id: invoiceId,
+    sent_at: sentAt,
+    sent_to: sentTo,
+    method,
+    email_send_id: readNullableString(row, "email_send_id"),
+    message_id: readNullableString(row, "message_id"),
+    status,
+    error: readNullableString(row, "error"),
+  };
+}
+
 function parseStatus(value: unknown): SavedInvoice["status"] {
   if (value === "draft" || value === "issued" || value === "paid" || value === "void") {
     return value;
@@ -247,6 +307,13 @@ export function parseSavedInvoice(value: unknown): SavedInvoice {
     created_at: readString(row, "created_at"),
     updated_at: readString(row, "updated_at"),
     issued_at: readNullableString(row, "issued_at"),
+    paid_at: readNullableString(row, "paid_at"),
+    paid_amount_ore: row.paid_amount_ore == null ? null : oreField(row.paid_amount_ore),
+    payment_reference: readNullableString(row, "payment_reference"),
+    payment_note: readNullableString(row, "payment_note"),
+    sends: (Array.isArray(row.invoice_sends) ? row.invoice_sends : [])
+      .map((send) => parseSend(send))
+      .filter((send): send is SavedInvoiceSend => send !== null),
     lines,
     recipient,
   };
@@ -378,17 +445,32 @@ export async function getInvoice(
   return parseSavedInvoice(data);
 }
 
+async function refreshLinkedOrderStatuses(sb: SupabaseClient): Promise<void> {
+  if (typeof sb.rpc !== "function") return;
+  const { error } = await sb.rpc("refresh_invoice_order_statuses");
+  if (error) console.error("refresh_invoice_order_statuses:", error.message);
+}
+
 export async function listInvoices(
   sb: SupabaseClient,
   filters: {
     status?: SavedInvoice["status"];
+    overdue?: boolean;
     recipient_id?: string;
     from?: string;
     to?: string;
+    today?: string;
   },
 ): Promise<SavedInvoice[]> {
+  await refreshLinkedOrderStatuses(sb);
+  const today = filters.today ?? stockholmToday();
+  if (filters.overdue && filters.status && filters.status !== "issued") return [];
   let query = sb.from("invoices").select(INVOICE_SELECT).order("created_at", { ascending: false });
-  if (filters.status) query = query.eq("status", filters.status);
+  if (filters.overdue) {
+    query = query.eq("status", "issued").lt("due_date", today);
+  } else if (filters.status) {
+    query = query.eq("status", filters.status);
+  }
   if (filters.recipient_id) query = query.eq("recipient_id", filters.recipient_id);
   if (filters.from) query = query.gte("created_at", `${filters.from}T00:00:00.000Z`);
   if (filters.to) query = query.lte("created_at", `${filters.to}T23:59:59.999Z`);

@@ -8,6 +8,8 @@ import {
   listInvoices,
   updateInvoiceDraft,
 } from "@/lib/invoices/drafts";
+import { markInvoicePaidFromSek, unmarkInvoicePaid } from "@/lib/invoices/payment";
+import { markInvoiceSent, sendInvoice } from "@/lib/invoices/send";
 import { invoiceEmailAttachment, renderInvoicePdf } from "@/lib/invoices/pdf";
 import { loadInvoiceSenderDefaults } from "@/lib/invoices/sender";
 import {
@@ -23,17 +25,31 @@ import {
   createInvoiceDraftSchema,
   createRecipientToolSchema,
   listInvoicesSchema,
+  markInvoicePaidSchema,
+  markInvoiceSentSchema,
+  sendInvoiceSchema,
   updateContactToolSchema,
   updateInvoiceDraftSchema,
   zodMessage,
 } from "@/lib/invoices/schemas";
+import {
+  invoiceDisplayStatus,
+  invoiceSendIsLate,
+  invoiceWasSent,
+  isInvoiceOverdue,
+  isPartialPayment,
+  latestInvoiceSend,
+  stockholmToday,
+} from "@/lib/invoices/status";
 import { getMcpActorProfileId } from "../utils/actor";
 import { mcpDocumentResult, mcpErrorResult, mcpJsonResult } from "../utils/tool-result";
 import { mcpWriteTool } from "../utils/write-tool";
 
 /**
- * issue_invoice tilldelar löpnumret. get_invoice_pdf lämnar filen till mejlutkastet.
- * Inget verktyg makulerar, markerar betald eller skickar mejl.
+ * issue_invoice tilldelar löpnumret.
+ * mark_invoice_paid / unmark_invoice_paid bokför betalning.
+ * send_invoice skickar PDF:en. mark_invoice_sent bokför ett utskick utanför PACT.
+ * Makulering görs i admin.
  */
 
 const recipientIdSchema = z.object({
@@ -120,30 +136,51 @@ export function registerInvoiceTools(server: McpServer, sb: SupabaseClient) {
   server.registerTool(
     "list_invoices",
     {
-      description: "Lista fakturor. Filter: status, recipient_id och datumintervall (created_at, inklusive).",
+      description:
+        "Lista fakturor. Filter: status (draft, issued, paid, void), overdue=true (utfärdad och förfallen, inklusive delbetalda), recipient_id och datumintervall (created_at, inklusive).",
       inputSchema: listInvoicesSchema.shape,
     },
     async (args) => {
       const parsed = listInvoicesSchema.safeParse(args);
       if (!parsed.success) return mcpErrorResult(zodMessage(parsed.error), "list_invoices");
       try {
+        const today = stockholmToday();
         const rows = await listInvoices(sb, parsed.data);
-        const data = rows.map((row) => ({
-          id: row.id,
-          invoice_number: row.invoice_number,
-          status: row.status,
-          recipient_id: row.recipient_id,
-          invoice_date: row.invoice_date,
-          delivery_date: row.delivery_date,
-          due_date: row.due_date,
-          currency: row.currency,
-          subtotal_ore: row.subtotal_ore,
-          vat_ore: row.vat_ore,
-          total_ore: row.total_ore,
-          created_via: row.created_via,
-          created_at: row.created_at,
-          company_name: row.recipient?.company_name ?? null,
-        }));
+        const data = rows.map((row) => {
+          const latest = latestInvoiceSend(row.sends);
+          return {
+            id: row.id,
+            invoice_number: row.invoice_number,
+            status: row.status,
+            display_status: invoiceDisplayStatus(row, today),
+            overdue: isInvoiceOverdue(row, today),
+            partial: isPartialPayment(row),
+            recipient_id: row.recipient_id,
+            invoice_date: row.invoice_date,
+            delivery_date: row.delivery_date,
+            due_date: row.due_date,
+            currency: row.currency,
+            subtotal_ore: row.subtotal_ore,
+            vat_ore: row.vat_ore,
+            total_ore: row.total_ore,
+            paid_at: row.paid_at,
+            paid_amount_ore: row.paid_amount_ore,
+            payment_reference: row.payment_reference,
+            created_via: row.created_via,
+            created_at: row.created_at,
+            company_name: row.recipient?.company_name ?? null,
+            sent: invoiceWasSent(row.sends),
+            send_late: invoiceSendIsLate(row, row.sends, today),
+            latest_send: latest
+              ? {
+                  sent_at: latest.sent_at,
+                  sent_to: latest.sent_to,
+                  method: latest.method,
+                  status: latest.status,
+                }
+              : null,
+          };
+        });
         return mcpJsonResult(data, { tool: "list_invoices", rowCount: data.length });
       } catch (error) {
         return fail("list_invoices", error);
@@ -263,7 +300,7 @@ export function registerInvoiceTools(server: McpServer, sb: SupabaseClient) {
     "issue_invoice",
     {
       description:
-        "Utfärda ett utkast. Bygger om en kopplad order från fakturan, tilldelar nästa löpnummer (YYYY-NNN) och sätter det som order_id, räknar sedan ner B2B-lager (äldsta levererade pallen först) och sätter status utfärdad. Utfärdas inte om lagret inte räcker, och då förbrukas inget nummer. Skickar inget mejl. Makulering görs i admin och återför lagret.",
+        "Utfärda ett utkast. Bygger om en kopplad order från fakturan, tilldelar nästa löpnummer (YYYY-NNN) och sätter det som order_id, räknar sedan ner B2B-lager (äldsta levererade pallen först) och sätter status utfärdad. Utfärdas inte om lagret inte räcker, och då förbrukas inget nummer. Skickar inget mejl. Använd send_invoice efteråt. Makulering görs i admin och återför lagret.",
       inputSchema: invoiceIdSchema.shape,
     },
     async (args) => {
@@ -279,7 +316,7 @@ export function registerInvoiceTools(server: McpServer, sb: SupabaseClient) {
     "get_invoice_pdf",
     {
       description:
-        "Hämta fakturan som PDF att bifoga i ett mejlutkast. Textsvaret innehåller to_email, filnamn, belopp och pdf_base64. PDF:en följer också som fil. Skickar inget mejl. Ett utkast saknar fakturanummer: anropa issue_invoice först.",
+        "Hämta fakturan som PDF. Textsvaret innehåller to_email, filnamn, belopp och pdf_base64. PDF:en följer också som fil. Skickar inget mejl; använd send_invoice för att skicka den. Ett utkast saknar fakturanummer: anropa issue_invoice först.",
       inputSchema: invoiceIdSchema.shape,
     },
     async (args) => {
@@ -299,6 +336,116 @@ export function registerInvoiceTools(server: McpServer, sb: SupabaseClient) {
       } catch (error) {
         return fail("get_invoice_pdf", error);
       }
+    },
+  );
+
+  server.registerTool(
+    "mark_invoice_paid",
+    {
+      description:
+        "Bokför betalning på en utfärdad faktura. paid_at är YYYY-MM-DD. amount_sek är inkl. moms och valfritt (utelämnas = total). Om beloppet är lägre än totalen behålls status issued (delvis betald). Annars sätts status paid. reference är valfri.",
+      inputSchema: markInvoicePaidSchema.shape,
+    },
+    async (args) => {
+      const parsed = markInvoicePaidSchema.safeParse(args);
+      if (!parsed.success) return mcpErrorResult(zodMessage(parsed.error), "mark_invoice_paid");
+      return mcpWriteTool(sb, "mark_invoice_paid", paramsOf(parsed.data), async () => {
+        const saved = await markInvoicePaidFromSek(sb, {
+          invoiceId: parsed.data.id,
+          paidAt: parsed.data.paid_at,
+          amountSek: parsed.data.amount_sek,
+          reference: parsed.data.reference,
+        });
+        return {
+          id: saved.id,
+          invoice_number: saved.invoice_number,
+          status: saved.status,
+          display_status: invoiceDisplayStatus(saved, stockholmToday()),
+          paid_at: saved.paid_at,
+          paid_amount_ore: saved.paid_amount_ore,
+          payment_reference: saved.payment_reference,
+          total_ore: saved.total_ore,
+        };
+      });
+    },
+  );
+
+  server.registerTool(
+    "unmark_invoice_paid",
+    {
+      description:
+        "Ångrar en bokförd betalning, inklusive delbetalning. Status blir issued och betalningsfälten töms.",
+      inputSchema: invoiceIdSchema.shape,
+    },
+    async (args) => {
+      const parsed = invoiceIdSchema.safeParse(args);
+      if (!parsed.success) return mcpErrorResult(zodMessage(parsed.error), "unmark_invoice_paid");
+      return mcpWriteTool(sb, "unmark_invoice_paid", paramsOf(parsed.data), async () => {
+        const saved = await unmarkInvoicePaid(sb, parsed.data.id);
+        return {
+          id: saved.id,
+          invoice_number: saved.invoice_number,
+          status: saved.status,
+          display_status: invoiceDisplayStatus(saved, stockholmToday()),
+          paid_at: saved.paid_at,
+          paid_amount_ore: saved.paid_amount_ore,
+          total_ore: saved.total_ore,
+        };
+      });
+    },
+  );
+
+  server.registerTool(
+    "send_invoice",
+    {
+      description:
+        "Skickar fakturans PDF via mejl från den verifierade Dirty Wine-avsändaren (svar till axel@dirtywine.se). Kräver att fakturan är utfärdad. to och cc är valfria; to utelämnas = primär kontakt, annars fakturamejl. message ersätter standardtexten.",
+      inputSchema: sendInvoiceSchema.shape,
+    },
+    async (args) => {
+      const parsed = sendInvoiceSchema.safeParse(args);
+      if (!parsed.success) return mcpErrorResult(zodMessage(parsed.error), "send_invoice");
+      return mcpWriteTool(sb, "send_invoice", paramsOf(parsed.data), async () => {
+        const saved = await sendInvoice(sb, {
+          invoiceId: parsed.data.id,
+          to: parsed.data.to,
+          cc: parsed.data.cc,
+          message: parsed.data.message,
+        });
+        const latest = latestInvoiceSend(saved.sends);
+        return {
+          id: saved.id,
+          invoice_number: saved.invoice_number,
+          status: saved.status,
+          latest_send: latest,
+        };
+      });
+    },
+  );
+
+  server.registerTool(
+    "mark_invoice_sent",
+    {
+      description:
+        "Bokför att fakturan skickats utanför PACT (method manual). Skickar inget mejl. sent_at är YYYY-MM-DD, utelämnas = idag. sent_to är en eller flera e-postadresser. Kräver att fakturan är utfärdad.",
+      inputSchema: markInvoiceSentSchema.shape,
+    },
+    async (args) => {
+      const parsed = markInvoiceSentSchema.safeParse(args);
+      if (!parsed.success) return mcpErrorResult(zodMessage(parsed.error), "mark_invoice_sent");
+      return mcpWriteTool(sb, "mark_invoice_sent", paramsOf(parsed.data), async () => {
+        const saved = await markInvoiceSent(sb, {
+          invoiceId: parsed.data.id,
+          sentAt: parsed.data.sent_at,
+          sentTo: parsed.data.sent_to,
+        });
+        return {
+          id: saved.id,
+          invoice_number: saved.invoice_number,
+          status: saved.status,
+          latest_send: latestInvoiceSend(saved.sends),
+        };
+      });
     },
   );
 }

@@ -139,11 +139,43 @@ export const updateInvoiceDraftSchema = z.object({
   lines: z.array(invoiceLineInputSchema).min(1, "Fakturan behöver minst en rad").optional(),
 });
 
+const emailListSchema = z
+  .union([z.string().trim().min(1), z.array(z.string().trim().min(1)).min(1)])
+  .optional();
+
 export const listInvoicesSchema = z.object({
   status: z.enum(["draft", "issued", "paid", "void"]).optional(),
+  overdue: z
+    .boolean()
+    .optional()
+    .describe("true = utfärdad och due_date före idag (Europe/Stockholm), även delbetalda"),
   recipient_id: z.string().uuid().optional(),
   from: dateSchema.optional(),
   to: dateSchema.optional(),
+});
+
+export const markInvoicePaidSchema = z.object({
+  id: z.string().uuid("Ogiltigt faktura-id"),
+  paid_at: dateSchema.describe("Betalningsdatum YYYY-MM-DD"),
+  amount_sek: z
+    .number()
+    .nonnegative("Beloppet kan inte vara negativt")
+    .optional()
+    .describe("Inkl. moms. Utelämnas beloppet används fakturans total."),
+  reference: z.string().trim().max(200).optional().describe("Valfri betalningsreferens"),
+});
+
+export const sendInvoiceSchema = z.object({
+  id: z.string().uuid("Ogiltigt faktura-id"),
+  to: emailListSchema.describe("Mottagare. Utelämnas = primär kontakt, annars fakturamejl."),
+  cc: emailListSchema.describe("Kopia"),
+  message: z.string().trim().max(5000).optional().describe("Meddelandetext. Utelämnas = standardtext."),
+});
+
+export const markInvoiceSentSchema = z.object({
+  id: z.string().uuid("Ogiltigt faktura-id"),
+  sent_at: dateSchema.optional().describe("Datum YYYY-MM-DD. Utelämnas = idag."),
+  sent_to: z.union([z.string().trim().min(1), z.array(z.string().trim().min(1)).min(1)]),
 });
 
 export const createRecipientToolSchema = z

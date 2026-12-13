@@ -10,6 +10,7 @@ import {
   mapDbRowToDirtyWineOrder,
   type DirtyWineOrderDbRow,
 } from "@/lib/dirty-wine-orders-server";
+import { invoiceOrderStatusLabel, stockholmToday } from "@/lib/invoices/status";
 
 /**
  * GET /api/admin/bookings/dirty-wine-orders
@@ -23,6 +24,8 @@ export async function GET() {
     }
 
     const sb = getSupabaseAdmin();
+    const { error: refreshError } = await sb.rpc("refresh_invoice_order_statuses");
+    if (refreshError) console.error("refresh_invoice_order_statuses:", refreshError.message);
     const { data: rows, error } = await sb
       .from("dirty_wine_orders")
       .select(
@@ -85,7 +88,7 @@ export async function POST(request: NextRequest) {
     const sb = getSupabaseAdmin();
     const { data: savedInvoice, error: invoiceError } = await sb
       .from("invoices")
-      .select("id, invoice_number, status")
+      .select("id, invoice_number, status, due_date")
       .eq("id", invoiceId)
       .maybeSingle();
     if (invoiceError) {
@@ -116,7 +119,16 @@ export async function POST(request: NextRequest) {
         customer_name: (invoice.toName ?? "").trim(),
         customer_email: (invoice.toEmail ?? "").trim(),
         total_cents: totalCents,
-        status: "Manuell faktura",
+        status: invoiceOrderStatusLabel(
+          savedInvoice.status === "draft" ||
+            savedInvoice.status === "issued" ||
+            savedInvoice.status === "paid" ||
+            savedInvoice.status === "void"
+            ? savedInvoice.status
+            : "issued",
+          typeof savedInvoice.due_date === "string" ? savedInvoice.due_date : null,
+          stockholmToday(),
+        ),
         invoice_data: invoice as unknown as Record<string, unknown>,
         created_by: admin.id,
       })

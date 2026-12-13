@@ -3,6 +3,7 @@ import { formatCurrency } from "@/lib/invoice-utils";
 import type { SavedInvoice } from "@/lib/invoices/drafts";
 import { savedInvoiceToInvoiceData } from "@/lib/invoices/present";
 import type { InvoiceSenderDefaults } from "@/lib/invoices/sender";
+import { invoicePaymentReferenceLine } from "@/lib/invoices/status";
 
 const PAGE_W = 210;
 const PAGE_H = 297;
@@ -36,7 +37,7 @@ export type InvoiceEmailAttachment = {
 
 function mailInstruction(status: SavedInvoice["status"]): string {
   if (status === "issued" || status === "paid") {
-    return "Bifoga pdf_base64 som PDF i mejlutkastet till to_email. Skicka inte mejlet.";
+    return "PDF:en kan bifogas ett mejl. send_invoice skickar den från PACT. get_invoice_pdf skickar inget mejl.";
   }
   if (status === "void") {
     return "Fakturan är makulerad och ska inte bifogas ett kundmejl.";
@@ -242,10 +243,12 @@ export function renderInvoicePdf(
     y = block(leftX, y, "LEVERANSADRESS", shipLines) + 4;
   }
 
+  const paymentReference = invoicePaymentReferenceLine(data.invoiceNumber);
   const payment = [
     data.clearingNumber?.trim() ? `Clearingnummer: ${data.clearingNumber}` : "",
     data.accountNumber?.trim() ? `Kontonummer: ${data.accountNumber}` : "",
     data.paymentTerms?.trim() ? `Betalningsvillkor: ${data.paymentTerms}` : "",
+    paymentReference ?? "",
   ].filter(Boolean);
   if (payment.length > 0) {
     ensure(8 + payment.length * 5);

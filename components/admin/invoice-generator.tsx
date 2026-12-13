@@ -19,6 +19,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { InvoiceForm } from "@/components/admin/invoice-form";
+import { InvoiceLifecycleActions } from "@/components/admin/invoice-lifecycle-actions";
 import { InvoicePreview } from "@/components/admin/invoice-preview";
 import type { InvoiceData } from "@/types/invoice";
 import {
@@ -66,10 +67,23 @@ interface InvoiceGeneratorProps {
   offlineOrderId?: string;
   /** Called after a successful PATCH to an existing offline order. */
   onOrderUpdated?: () => void;
+  /** Open a saved invoice from the Fakturor list. */
+  initialSavedInvoiceId?: string | null;
+  /** Bumps when the same id is opened again. */
+  openNonce?: number;
+  onInvoiceCleared?: () => void;
 }
 
 export default function InvoiceGenerator(props?: InvoiceGeneratorProps) {
-  const { onOfflineOrderCreated, initialInvoice, offlineOrderId, onOrderUpdated } = props ?? {};
+  const {
+    onOfflineOrderCreated,
+    initialInvoice,
+    offlineOrderId,
+    onOrderUpdated,
+    initialSavedInvoiceId,
+    openNonce,
+    onInvoiceCleared,
+  } = props ?? {};
   const [activeTab, setActiveTab] = useState("edit");
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [creatingDeliveryNote, setCreatingDeliveryNote] = useState(false);
@@ -120,6 +134,7 @@ export default function InvoiceGenerator(props?: InvoiceGeneratorProps) {
   const [savedInvoices, setSavedInvoices] = useState<SavedInvoice[]>([]);
   const [savedInvoiceId, setSavedInvoiceId] = useState<string | null>(null);
   const [savedStatus, setSavedStatus] = useState<SavedInvoice["status"] | null>(null);
+  const [loadedInvoice, setLoadedInvoice] = useState<SavedInvoice | null>(null);
   const [deliveryDate, setDeliveryDate] = useState("");
   const [paymentTermsDays, setPaymentTermsDays] = useState(30);
   const [issuing, setIssuing] = useState(false);
@@ -156,6 +171,7 @@ export default function InvoiceGenerator(props?: InvoiceGeneratorProps) {
     setInvoiceData(initialInvoice);
     setSavedInvoiceId(null);
     setSavedStatus(null);
+    setLoadedInvoice(null);
     setSelectedRecipientId(null);
     setActiveTab("edit");
   }, [initialInvoice]);
@@ -201,12 +217,32 @@ export default function InvoiceGenerator(props?: InvoiceGeneratorProps) {
       setInvoiceData(savedInvoiceToInvoiceData(invoice, senderDefaults));
       setSavedInvoiceId(invoice.id);
       setSavedStatus(invoice.status);
+      setLoadedInvoice(invoice);
       setSelectedRecipientId(invoice.recipient_id);
       setDeliveryDate(invoice.delivery_date ?? "");
       setPaymentTermsDays(invoice.payment_terms_days);
     },
     [senderDefaults],
   );
+
+  const applySavedRef = useRef(applySavedInvoice);
+  applySavedRef.current = applySavedInvoice;
+
+  useEffect(() => {
+    if (!initialSavedInvoiceId) return;
+    let cancelled = false;
+    getSavedInvoiceAction(initialSavedInvoiceId).then((result) => {
+      if (cancelled) return;
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      applySavedRef.current(result.data);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [initialSavedInvoiceId, openNonce]);
 
   const handleSaveDraft = async (): Promise<string | null> => {
     if (savedStatus && savedStatus !== "draft") {
@@ -410,6 +446,8 @@ export default function InvoiceGenerator(props?: InvoiceGeneratorProps) {
     });
     setSavedInvoiceId(null);
     setSavedStatus(null);
+    setLoadedInvoice(null);
+    onInvoiceCleared?.();
     setDeliveryDate("");
     setPaymentTermsDays(30);
     setSelectedRecipientId(null);
@@ -857,6 +895,16 @@ export default function InvoiceGenerator(props?: InvoiceGeneratorProps) {
           Ny faktura
         </Button>
       </div>
+
+      {loadedInvoice && loadedInvoice.status !== "draft" ? (
+        <InvoiceLifecycleActions
+          invoice={loadedInvoice}
+          onUpdated={(invoice) => {
+            applySavedInvoice(invoice);
+            refreshSavedInvoices();
+          }}
+        />
+      ) : null}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 max-w-xl">
         <label className="text-xs text-muted-foreground dark:text-zinc-400">

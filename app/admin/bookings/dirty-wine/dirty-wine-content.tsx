@@ -14,6 +14,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { Package, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 import InvoiceGenerator from "@/components/admin/invoice-generator";
+import { InvoiceList } from "@/components/admin/invoice-list";
 import type { DirtyWineOrderRow } from "@/lib/types/dirty-wine-order";
 
 export type { DirtyWineOrderType as OrderType } from "@/lib/types/dirty-wine-order";
@@ -27,6 +28,8 @@ export function DirtyWineContent() {
   const [typeFilter, setTypeFilter] = useState<"all" | DirtyWineOrderRow["type"]>("all");
   const [searchTerm, setSearchTerm] = useState("");
   const [editingOrder, setEditingOrder] = useState<DirtyWineOrderRow | null>(null);
+  const [openInvoiceId, setOpenInvoiceId] = useState<string | null>(null);
+  const [openNonce, setOpenNonce] = useState(0);
 
   const handleOfflineRowClick = useCallback(async (order: DirtyWineOrderRow) => {
     if (order.type !== "offline") return;
@@ -88,12 +91,18 @@ export function DirtyWineContent() {
 
   return (
     <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-      <TabsList className="grid w-full max-w-md grid-cols-2 rounded-xl border border-border bg-muted p-1 text-muted-foreground dark:border-zinc-700 dark:bg-zinc-900">
+      <TabsList className="grid w-full max-w-xl grid-cols-3 rounded-xl border border-border bg-muted p-1 text-muted-foreground dark:border-zinc-700 dark:bg-zinc-900">
         <TabsTrigger
           value="orders"
           className="rounded-lg text-xs font-medium text-muted-foreground data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm dark:text-zinc-400 dark:data-[state=active]:bg-zinc-800 dark:data-[state=active]:text-zinc-100"
         >
           Ordrar
+        </TabsTrigger>
+        <TabsTrigger
+          value="invoices"
+          className="rounded-lg text-xs font-medium text-muted-foreground data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm dark:text-zinc-400 dark:data-[state=active]:bg-zinc-800 dark:data-[state=active]:text-zinc-100"
+        >
+          Fakturor
         </TabsTrigger>
         <TabsTrigger
           value="invoice"
@@ -298,6 +307,9 @@ export function DirtyWineContent() {
         <InvoiceGenerator
           key={editingOrder ? `order-${editingOrder.id}` : "new-invoice"}
           initialInvoice={editingOrder?.invoiceData}
+          initialSavedInvoiceId={editingOrder ? null : openInvoiceId}
+          openNonce={openNonce}
+          onInvoiceCleared={() => setOpenInvoiceId(null)}
           offlineOrderId={editingOrder?.id}
           onOrderUpdated={() => {
             setEditingOrder(null);
@@ -307,6 +319,17 @@ export function DirtyWineContent() {
           onOfflineOrderCreated={() => {
             setOrdersRefresh((n) => n + 1);
             setActiveTab("orders");
+          }}
+        />
+      </TabsContent>
+
+      <TabsContent value="invoices" className="mt-6">
+        <InvoiceList
+          onOpen={(invoiceId) => {
+            setEditingOrder(null);
+            setOpenInvoiceId(invoiceId);
+            setOpenNonce((n) => n + 1);
+            setActiveTab("invoice");
           }}
         />
       </TabsContent>

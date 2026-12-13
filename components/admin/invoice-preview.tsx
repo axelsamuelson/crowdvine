@@ -1,5 +1,6 @@
 import type { InvoiceData } from "@/types/invoice";
 import { formatCurrency, formatDate } from "@/lib/invoice-utils";
+import { invoicePaymentReferenceLine } from "@/lib/invoices/status";
 
 interface InvoicePreviewProps {
   invoiceData: InvoiceData;
@@ -165,7 +166,8 @@ export function InvoicePreview({
       {(invoiceData.clearingNumber?.trim() ||
         invoiceData.accountNumber?.trim() ||
         invoiceData.reference?.trim() ||
-        invoiceData.paymentTerms?.trim()) && (
+        invoiceData.paymentTerms?.trim() ||
+        invoiceData.invoiceNumber?.trim()) && (
         <div className="mb-8 p-4 bg-gray-50 rounded-lg border border-gray-200">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-black/70 mb-3">Betalningsinformation</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2 text-sm text-black/90">
@@ -187,6 +189,11 @@ export function InvoicePreview({
             {invoiceData.paymentTerms?.trim() && (
               <div>
                 <span className="font-medium text-black/70">Betalningsvillkor:</span> {invoiceData.paymentTerms}
+              </div>
+            )}
+            {invoicePaymentReferenceLine(invoiceData.invoiceNumber) && (
+              <div className="sm:col-span-2">
+                {invoicePaymentReferenceLine(invoiceData.invoiceNumber)}
               </div>
             )}
           </div>

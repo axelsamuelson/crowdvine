@@ -25,7 +25,7 @@ Companion to [`AGENTS.md`](../../AGENTS.md). Describes AI-facing surfaces and sc
 | GSC | `gsc.ts` | Search Console performance / compare |
 | Systembolaget | `systembolaget.ts` | curated guides, product search, curated wine CRUD / ranking |
 | Top 100 | `top-100.ts` | top-100 producers/wines and overlap checks |
-| Invoices | `invoices.ts` | recipients, drafts, issue, PDF (void/paid/email stay outside MCP) |
+| Invoices | `invoices.ts` | recipients, drafts, issue, PDF, mark/unmark paid, send or mark sent (void stays in admin) |
 | Delivery notes | `delivery-notes.ts` | delivery notes + B2B orders |
 
 ## Menu-extraction pipeline

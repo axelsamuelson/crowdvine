@@ -15,6 +15,9 @@ vi.mock("@/lib/analytics/b2b-events", () => ({
 }));
 
 import { issueInvoice, updateInvoiceDraft } from "@/lib/invoices/drafts";
+import { markInvoicePaid, unmarkInvoicePaid } from "@/lib/invoices/payment";
+import { markInvoiceSent } from "@/lib/invoices/send";
+import { invoiceOrderStatusLabel, stockholmToday } from "@/lib/invoices/status";
 
 const INVOICE_ID = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 const WINE_ID = "bbbbbbbb-cccc-4ddd-8eee-ffffffffffff";
@@ -420,5 +423,216 @@ describe("linked B2B order sync", () => {
       }),
     ).rejects.toThrow(/utfärdad/);
     expect(updates).toEqual([]);
+  });
+
+  it("keeps order lines through draft, issue, sent, paid and undo paid", async () => {
+    let invoice = invoiceRow();
+    let order: Record<string, unknown> = {
+      ...staleOrder(),
+      status: "Utkast",
+      total_cents: 94500,
+      customer_name: "Gammal Kund AB – Gammal",
+      customer_email: "old@example.com",
+    };
+    const sends: unknown[] = [];
+    let contentWrites = 0;
+
+    const sb = {
+      from(table: string) {
+        let op: "select" | "update" | "insert" = "select";
+        let payload: unknown;
+        const query: Record<string, unknown> = {};
+        const chain = () => query;
+        const resolve = () => {
+          if (table === "invoices") {
+            return { data: invoice, error: null };
+          }
+          if (table === "wines") {
+            return {
+              data: [
+                {
+                  id: WINE_ID,
+                  wine_name: "Gemme",
+                  vintage: "2024",
+                  producer_id: PRODUCER_ID,
+                },
+              ],
+              error: null,
+            };
+          }
+          if (table === "producers") {
+            return { data: [{ id: PRODUCER_ID, name: "Peira Levada" }], error: null };
+          }
+          if (table === "b2b_pallet_shipment_items") {
+            return { data: [], error: null };
+          }
+          if (table === "dirty_wine_orders") {
+            if (op === "update") {
+              const update = payload as Record<string, unknown>;
+              expect(update).not.toHaveProperty("order_id");
+              expect(update).not.toHaveProperty("status");
+              order = { ...order, ...update };
+              contentWrites += 1;
+            }
+            return { data: order, error: null };
+          }
+          if (table === "invoice_sends") {
+            if (op === "insert") sends.push(payload);
+            return { data: null, error: null };
+          }
+          throw new Error(`unexpected ${op} ${table}`);
+        };
+        Object.assign(query, {
+          select: chain,
+          insert: (value: unknown) => {
+            op = "insert";
+            payload = value;
+            return query;
+          },
+          update: (value: unknown) => {
+            op = "update";
+            payload = value;
+            return query;
+          },
+          eq: chain,
+          in: chain,
+          order: chain,
+          limit: chain,
+          maybeSingle: async () => resolve(),
+          single: async () => resolve(),
+          then: (
+            onFulfilled: (value: { data: unknown; error: null }) => unknown,
+            onRejected?: (reason: unknown) => unknown,
+          ) => Promise.resolve(resolve()).then(onFulfilled, onRejected),
+        });
+        return query;
+      },
+      rpc: async (fn: string, args: unknown) => {
+        const params = (args ?? {}) as Record<string, unknown>;
+        if (fn === "replace_invoice_draft_lines") {
+          invoice = updatedInvoice();
+        }
+        if (fn === "issue_invoice") {
+          const serial = `${stockholmToday().slice(0, 4)}-001`;
+          invoice = {
+            ...invoice,
+            status: "issued",
+            invoice_number: serial,
+            invoice_date: stockholmToday(),
+            due_date: "2099-01-01",
+          };
+          order = {
+            ...order,
+            order_id: serial,
+            status: invoiceOrderStatusLabel("issued", "2099-01-01", stockholmToday()),
+          };
+        }
+        if (fn === "mark_invoice_paid") {
+          const amount = Number(params.p_amount_ore);
+          invoice = {
+            ...invoice,
+            status: amount >= Number(invoice.total_ore) ? "paid" : "issued",
+            paid_at: params.p_paid_at,
+            paid_amount_ore: amount,
+          };
+          order = {
+            ...order,
+            status: invoiceOrderStatusLabel(
+              invoice.status as "paid" | "issued",
+              String(invoice.due_date),
+              stockholmToday(),
+            ),
+          };
+        }
+        if (fn === "unmark_invoice_paid") {
+          invoice = {
+            ...invoice,
+            status: "issued",
+            paid_at: null,
+            paid_amount_ore: null,
+          };
+          order = {
+            ...order,
+            status: invoiceOrderStatusLabel("issued", String(invoice.due_date), stockholmToday()),
+          };
+        }
+        return { data: null, error: null };
+      },
+    } as unknown as SupabaseClient;
+
+    function snapshot() {
+      const data = order.invoice_data as {
+        invoiceNumber: string;
+        items: Array<{ description: string; quantity: number; price: number }>;
+        amountsOre: { subtotal: number; vat: number; total: number };
+      };
+      return {
+        order_id: order.order_id,
+        status: order.status,
+        total_cents: order.total_cents,
+        invoiceNumber: data.invoiceNumber,
+        items: data.items.map((item) => ({
+          description: item.description,
+          quantity: item.quantity,
+          price: item.price,
+        })),
+        amountsOre: data.amountsOre,
+      };
+    }
+
+    const lines = {
+      items: [
+        {
+          description: NEW_DESCRIPTION,
+          quantity: 6,
+          price: 121,
+        },
+      ],
+      amountsOre: NEW_TOTALS,
+      total_cents: NEW_TOTALS.total,
+    };
+
+    await updateInvoiceDraft(sb, {
+      invoice_id: INVOICE_ID,
+      lines: [{ wine_id: WINE_ID, quantity: 6, unit_price_sek: 121 }],
+    });
+    expect(snapshot()).toMatchObject({
+      order_id: "utkast-aaaaaaaa",
+      status: "Utkast",
+      ...lines,
+      invoiceNumber: "utkast-aaaaaaaa",
+    });
+
+    await issueInvoice(sb, INVOICE_ID);
+    const serial = `${stockholmToday().slice(0, 4)}-001`;
+    expect(snapshot()).toMatchObject({
+      order_id: serial,
+      status: "Utfärdad",
+      ...lines,
+      invoiceNumber: serial,
+    });
+    const issued = snapshot();
+    const writesAfterIssue = contentWrites;
+
+    await markInvoiceSent(sb, {
+      invoiceId: INVOICE_ID,
+      sentAt: stockholmToday(),
+      sentTo: "bar@example.com",
+    });
+    expect(sends).toHaveLength(1);
+    expect(snapshot()).toEqual(issued);
+    expect(contentWrites).toBe(writesAfterIssue);
+
+    await markInvoicePaid(sb, {
+      invoiceId: INVOICE_ID,
+      paidAt: stockholmToday(),
+      amountOre: NEW_TOTALS.total,
+    });
+    expect(snapshot()).toEqual({ ...issued, status: "Betald" });
+    expect(contentWrites).toBe(writesAfterIssue);
+
+    await unmarkInvoicePaid(sb, INVOICE_ID);
+    expect(snapshot()).toEqual(issued);
+    expect(contentWrites).toBe(writesAfterIssue);
   });
 });
