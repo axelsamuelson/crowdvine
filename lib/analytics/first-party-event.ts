@@ -1,6 +1,12 @@
 import type { EventCategory, EventType } from "@/lib/analytics/event-tracker";
 import { TRACKED_USER_EVENTS_CATALOG } from "@/lib/analytics/tracked-events-catalog";
 import type { AnalyticsEventSite } from "@/lib/analytics/request-site";
+import {
+  scrubSensitiveUrlParams,
+  URL_LIKE_METADATA_KEYS,
+} from "@/lib/analytics/scrub-sensitive-url";
+
+export { scrubSensitiveUrlParams } from "@/lib/analytics/scrub-sensitive-url";
 
 export const FIRST_PARTY_EVENT_MAX_BYTES = 16 * 1024;
 export const FIRST_PARTY_METADATA_MAX_BYTES = 8 * 1024;
@@ -51,14 +57,17 @@ const STRIPPED_TOP_LEVEL = new Set(["user_id", "host", "site"]);
 /**
  * Metadata keys that must never be stored (PII / contact / free-text identity).
  * Values are stripped; we do not expand or accept them.
+ * Full postcodes (`postal_digits` / `postal_code` / `postcode`) are blocked —
+ * use `postal_prefix` (first 3 digits) instead.
  */
-const BLOCKED_METADATA_KEYS = new Set([
+export const BLOCKED_METADATA_KEYS = new Set([
   "email",
   "e-mail",
   "mail",
   "name",
-  "full_name",
   "fullname",
+  "full_name",
+  "firstname",
   "lastname",
   "first_name",
   "last_name",
@@ -73,6 +82,7 @@ const BLOCKED_METADATA_KEYS = new Set([
   "line2",
   "city",
   "postal_code",
+  "postal_digits",
   "postcode",
   "zip",
   "date_of_birth",
@@ -120,7 +130,17 @@ function truncate(s: string, max: number): string {
   return s.length <= max ? s : s.slice(0, max);
 }
 
+function looksLikeUrlString(value: string): boolean {
+  return (
+    value.includes("?") ||
+    value.includes("#") ||
+    /^https?:\/\//i.test(value) ||
+    (value.startsWith("/") && (value.includes("=") || value.includes("%40")))
+  );
+}
+
 function sanitizeMetadataValue(
+  key: string,
   value: unknown,
   depth: number,
 ): unknown {
@@ -131,10 +151,21 @@ function sanitizeMetadataValue(
     return value;
   }
   if (typeof value === "string") {
+    const keyLower = key.toLowerCase();
+    if (
+      URL_LIKE_METADATA_KEYS.has(keyLower) ||
+      looksLikeUrlString(value)
+    ) {
+      const scrubbed = scrubSensitiveUrlParams(value);
+      if (scrubbed == null) return null;
+      return truncate(scrubbed, 500) || null;
+    }
     return truncate(value, 500);
   }
   if (Array.isArray(value)) {
-    return value.slice(0, 40).map((item) => sanitizeMetadataValue(item, depth + 1));
+    return value
+      .slice(0, 40)
+      .map((item) => sanitizeMetadataValue(key, item, depth + 1));
   }
   if (isPlainObject(value)) {
     return sanitizeMetadataObject(value, depth + 1);
@@ -152,12 +183,33 @@ function sanitizeMetadataObject(
     if (keys >= FIRST_PARTY_METADATA_MAX_KEYS) break;
     const k = key.trim().slice(0, 64);
     if (!k) continue;
-    if (BLOCKED_METADATA_KEYS.has(k.toLowerCase())) continue;
-    // Nested objects may still contain blocked keys.
-    out[k] = sanitizeMetadataValue(value, depth);
+    const keyLower = k.toLowerCase();
+    if (BLOCKED_METADATA_KEYS.has(keyLower)) continue;
+
+    // postal_prefix must be exactly 3 digits — otherwise drop the field.
+    if (keyLower === "postal_prefix") {
+      if (typeof value !== "string") continue;
+      const prefix = value.trim();
+      if (!/^\d{3}$/.test(prefix)) continue;
+      out[k] = prefix;
+      keys += 1;
+      continue;
+    }
+
+    const sanitized = sanitizeMetadataValue(k, value, depth);
+    if (sanitized === undefined) continue;
+    out[k] = sanitized;
     keys += 1;
   }
   return out;
+}
+
+/** Strip blocked PII keys from analytics metadata (client ingest + server inserts). */
+export function scrubAnalyticsMetadata(
+  raw: Record<string, unknown> | null | undefined,
+): Record<string, unknown> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  return sanitizeMetadataObject(raw);
 }
 
 /**
@@ -235,11 +287,17 @@ export function validateFirstPartyEventPayload(
 
   const page_url =
     typeof cleaned.page_url === "string"
-      ? truncate(cleaned.page_url.trim(), FIRST_PARTY_PAGE_URL_MAX) || null
+      ? truncate(
+          scrubSensitiveUrlParams(cleaned.page_url) ?? "",
+          FIRST_PARTY_PAGE_URL_MAX,
+        ) || null
       : null;
   const referrer =
     typeof cleaned.referrer === "string"
-      ? truncate(cleaned.referrer.trim(), FIRST_PARTY_REFERRER_MAX) || null
+      ? truncate(
+          scrubSensitiveUrlParams(cleaned.referrer) ?? "",
+          FIRST_PARTY_REFERRER_MAX,
+        ) || null
       : null;
   const user_agent =
     typeof cleaned.user_agent === "string"
