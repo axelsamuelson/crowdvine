@@ -6,10 +6,16 @@
 import { createRequire } from "module";
 
 const store = new Map();
+const sessionStore = new Map();
 globalThis.localStorage = {
   getItem: (k) => (store.has(k) ? store.get(k) : null),
   setItem: (k, v) => store.set(k, String(v)),
   removeItem: (k) => store.delete(k),
+};
+globalThis.sessionStorage = {
+  getItem: (k) => (sessionStore.has(k) ? sessionStore.get(k) : null),
+  setItem: (k, v) => sessionStore.set(k, String(v)),
+  removeItem: (k) => sessionStore.delete(k),
 };
 
 let cookieJar = "";
@@ -82,4 +88,35 @@ if (again.visitorId !== id1) {
   process.exit(1);
 }
 console.log("OK survives reload (localStorage)");
+
+sessionStore.set(
+  "analytics_session_id",
+  "session_1730000000000_firstsess",
+);
+sessionStore.delete("pact_session_is_returning");
+store.delete("pact_first_session_id");
+store.delete("pact_first_touch");
+store.delete("pact_visitor_id");
+cookieJar = "";
+const fresh = ensureVisitorIdentity();
+if (fresh.isReturningVisitor !== false) {
+  console.error("FAIL first session should not be returning", fresh);
+  process.exit(1);
+}
+const stillFirst = ensureVisitorIdentity();
+if (stillFirst.isReturningVisitor !== false) {
+  console.error("FAIL first session flipped mid-session", stillFirst);
+  process.exit(1);
+}
+sessionStore.set(
+  "analytics_session_id",
+  "session_1730000001000_secondse",
+);
+sessionStore.delete("pact_session_is_returning");
+const next = ensureVisitorIdentity();
+if (next.isReturningVisitor !== true) {
+  console.error("FAIL second session should be returning", next);
+  process.exit(1);
+}
+console.log("OK is_returning_visitor stable across sessions");
 console.log("All visitor-identity checks passed.");

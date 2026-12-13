@@ -1,3 +1,7 @@
+import {
+  ANALYTICS_SESSION_ID_KEY,
+  getAnalyticsSessionId,
+} from "@/lib/analytics/analytics-session-id";
 import { emitOnce } from "@/lib/analytics/emit-once";
 import { isInternalDevice } from "@/lib/analytics/internal-device";
 import { scrubSensitiveUrlParams } from "@/lib/analytics/scrub-sensitive-url";
@@ -7,6 +11,8 @@ import {
   readGeoCountryCode,
 } from "@/lib/analytics/visitor-identity";
 import { isAuthNetworkError } from "@/lib/auth/session-errors";
+
+export { ANALYTICS_SESSION_ID_KEY, getAnalyticsSessionId };
 
 /** First-party analytics ingest (replaces direct Supabase REST from the browser). */
 export const FIRST_PARTY_ANALYTICS_PATH = "/api/e";
@@ -171,24 +177,6 @@ interface TrackEventParams {
    * (visibility hidden / pagehide / unmount).
    */
   keepalive?: boolean;
-}
-
-/** sessionStorage key for the browser analytics session (E1 / M9). */
-export const ANALYTICS_SESSION_ID_KEY = "analytics_session_id";
-
-/** Read or create the analytics session id (client only). */
-export function getAnalyticsSessionId(): string {
-  if (typeof window === "undefined") return "";
-  try {
-    let sessionId = sessionStorage.getItem(ANALYTICS_SESSION_ID_KEY);
-    if (!sessionId) {
-      sessionId = `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-      sessionStorage.setItem(ANALYTICS_SESSION_ID_KEY, sessionId);
-    }
-    return sessionId;
-  } catch {
-    return "";
-  }
 }
 
 export class AnalyticsTracker {

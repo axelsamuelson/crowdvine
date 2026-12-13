@@ -68,10 +68,12 @@ export const KNOWN_GAPS: KnownGap[] = [
     code: "D2",
     title:
       "is_returning_visitor opålitlig (ensureVisitorIdentity anropas två gånger)",
-    status: "fixing",
+    status: "done",
     task_id: null,
     from: null,
-    to: null,
+    to: "2026-12-13",
+    description:
+      "Fixed: is_returning_visitor is sticky per analytics session_id (pact_first_session_id). First session stays false for all events; later sessions for the same visitor stay true. Not a SQL column on analytics_session_facts.",
   }),
   gap({
     id: "D3",

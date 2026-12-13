@@ -2,11 +2,25 @@ import {
   analyticsChannel,
   type AnalyticsChannel,
 } from "@/lib/analytics/analytics-channel";
+import { getAnalyticsSessionId } from "@/lib/analytics/analytics-session-id";
 
 /** Stable browser visitor id (localStorage). Never rotated. */
 export const VISITOR_ID_KEY = "pact_visitor_id";
 /** First-touch attribution blob (localStorage). Written once, never overwritten. */
 export const FIRST_TOUCH_KEY = "pact_first_touch";
+/**
+ * Analytics session_id of the visitor's first session (localStorage + cookie).
+ * Compared to the current sessionStorage session_id to decide returning.
+ * Legacy visitors (first_touch without this key) use {@link PRIOR_VISIT_SESSION_MARKER}.
+ */
+export const FIRST_SESSION_ID_KEY = "pact_first_session_id";
+/**
+ * Sticky returning flag for the current tab session (sessionStorage).
+ * Ensures is_returning_visitor does not flip mid-session.
+ */
+export const SESSION_RETURNING_KEY = "pact_session_is_returning";
+/** Stored as first_session_id when first_touch predates this field (pre-fix visitors). */
+export const PRIOR_VISIT_SESSION_MARKER = "__prior_visit__";
 /**
  * ISO 3166-1 alpha-2 country from Vercel geo header (set by middleware).
  * Session-scoped cookie — browser cannot read x-vercel-ip-country directly.
@@ -196,9 +210,108 @@ export function getOrCreateFirstTouch(): FirstTouch | null {
   }
 }
 
+function readFirstSessionId(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const fromLs = localStorage.getItem(FIRST_SESSION_ID_KEY)?.trim() || "";
+    if (fromLs) return fromLs;
+  } catch {
+    // fall through to cookie
+  }
+  return readCookie(FIRST_SESSION_ID_KEY)?.trim() || null;
+}
+
+function writeFirstSessionId(sessionId: string): void {
+  if (typeof window === "undefined" || !sessionId) return;
+  try {
+    localStorage.setItem(FIRST_SESSION_ID_KEY, sessionId);
+  } catch {
+    // ignore
+  }
+  writeCookie(FIRST_SESSION_ID_KEY, sessionId);
+}
+
+function readSessionReturningSticky(): boolean | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = sessionStorage.getItem(SESSION_RETURNING_KEY);
+    if (raw === "1") return true;
+    if (raw === "0") return false;
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+function writeSessionReturningSticky(isReturning: boolean): void {
+  if (typeof window === "undefined") return;
+  try {
+    sessionStorage.setItem(SESSION_RETURNING_KEY, isReturning ? "1" : "0");
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * Stable new/returning for the current analytics session.
+ *
+ * - First session for a visitor: `is_returning_visitor = false` for every event
+ *   in that session (does not flip after first_touch is written).
+ * - Later session (different `session_id`) with existing first_touch /
+ *   first_session_id: `true` for the whole session.
+ * - Sticky in sessionStorage so parallel trackEvent calls cannot disagree.
+ */
+export function resolveIsReturningVisitor(opts?: {
+  hadFirstTouchBeforeEnsure?: boolean;
+  currentSessionId?: string | null;
+}): boolean {
+  if (typeof window === "undefined") return false;
+
+  const sticky = readSessionReturningSticky();
+  if (sticky != null) return sticky;
+
+  let hadFirstTouch = opts?.hadFirstTouchBeforeEnsure;
+  if (hadFirstTouch == null) {
+    try {
+      hadFirstTouch = Boolean(
+        parseFirstTouch(localStorage.getItem(FIRST_TOUCH_KEY)) ||
+          parseFirstTouch(readCookie(FIRST_TOUCH_KEY)),
+      );
+    } catch {
+      hadFirstTouch = Boolean(parseFirstTouch(readCookie(FIRST_TOUCH_KEY)));
+    }
+  }
+
+  const currentSessionId = (
+    opts?.currentSessionId ??
+    getAnalyticsSessionId()
+  ).trim();
+
+  let firstSessionId = readFirstSessionId();
+  if (!firstSessionId) {
+    if (hadFirstTouch) {
+      // Pre-fix visitor: first_touch already existed → treat as returning.
+      firstSessionId = PRIOR_VISIT_SESSION_MARKER;
+      writeFirstSessionId(firstSessionId);
+    } else if (currentSessionId) {
+      firstSessionId = currentSessionId;
+      writeFirstSessionId(firstSessionId);
+    }
+  }
+
+  const isReturning =
+    Boolean(firstSessionId) &&
+    Boolean(currentSessionId) &&
+    firstSessionId !== currentSessionId;
+
+  writeSessionReturningSticky(isReturning);
+  return isReturning;
+}
+
 /**
  * Ensure visitor id + first touch exist (call on first page view).
- * `isReturningVisitor` is true when first-touch was already persisted before this call.
+ * `isReturningVisitor` is stable for the whole analytics session (see
+ * {@link resolveIsReturningVisitor}).
  */
 export function ensureVisitorIdentity(): {
   visitorId: string;
@@ -219,11 +332,14 @@ export function ensureVisitorIdentity(): {
   }
   const visitorId = getVisitorId();
   const firstTouch = getOrCreateFirstTouch();
-  const isNewVisitor = !hadFirstTouch && firstTouch != null;
+  const isReturningVisitor = resolveIsReturningVisitor({
+    hadFirstTouchBeforeEnsure: hadFirstTouch,
+  });
+  const isNewVisitor = !isReturningVisitor;
   return {
     visitorId,
     firstTouch,
-    isReturningVisitor: hadFirstTouch,
+    isReturningVisitor,
     isNewVisitor,
   };
 }

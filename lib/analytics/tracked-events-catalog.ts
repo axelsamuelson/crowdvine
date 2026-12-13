@@ -136,7 +136,8 @@ export const TRACKED_USER_EVENTS_CATALOG: TrackedEventCatalogEntry[] = [
   {
     eventType: "page_view",
     category: "navigation",
-    description: "Generic page view via trackPageView().",
+    description:
+      "Generic page view via trackPageView(). Client metadata includes is_returning_visitor / is_new_visitor / visitor_status — sticky for the whole analytics session_id (false on the visitor's first session; true on later sessions). Not derived from analytics_session_facts.",
     sources: ["client"],
   },
   {
