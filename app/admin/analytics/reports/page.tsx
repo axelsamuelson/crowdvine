@@ -427,6 +427,34 @@ export default function ReportsListPage() {
   );
 }
 
+/** Custom ranges wrap only at the en-dash; each date stays on one line. */
+function PeriodLabel({
+  config,
+}: {
+  config: ReportListEntry["config"];
+}) {
+  const preset = config.datePreset;
+  if (
+    preset === "last_28" ||
+    preset === "last_30" ||
+    preset === "since_earliest"
+  ) {
+    return (
+      <span className="whitespace-nowrap">
+        {formatDateRangeLabel(config)}
+      </span>
+    );
+  }
+  return (
+    <>
+      <span className="whitespace-nowrap">
+        {config.from} –
+      </span>{" "}
+      <span className="whitespace-nowrap">{config.to}</span>
+    </>
+  );
+}
+
 function ReportRow({
   entry,
   busy,
@@ -479,10 +507,7 @@ function ReportRow({
         <MetricChips metrics={entry.config.metrics ?? []} />
       </td>
       <td className="px-3 py-3 align-top text-sm text-gray-700 dark:text-gray-300">
-        {/* Allow wrap at en-dash so custom ranges never collide with Senast. */}
-        <span className="inline-block max-w-full [overflow-wrap:anywhere]">
-          {formatDateRangeLabel(entry.config)}
-        </span>
+        <PeriodLabel config={entry.config} />
       </td>
       <td className="whitespace-nowrap px-3 py-3 align-top text-sm tabular-nums text-gray-700 dark:text-gray-300">
         <span className="text-gray-700 dark:text-gray-300">
