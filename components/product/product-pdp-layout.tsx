@@ -26,7 +26,6 @@ import { DesktopGalleryWrapper } from "@/app/product/[handle]/components/desktop
 import { ProductHeroPrice } from "@/app/product/[handle]/components/product-hero-price";
 import { ProducerBand } from "@/components/product/producer-band";
 import { WineProducerMap } from "@/components/product/wine-producer-map";
-import { CasePurchaseHelpTrigger } from "@/components/cart/case-purchase-help-trigger";
 import { PdpBuyColumn } from "@/components/product/pdp-buy-column";
 import { loadSixPackSourceCatalog } from "@/lib/pdp/load-six-pack-source-catalog";
 import { resolvePdpSixPackSource } from "@/lib/pdp/six-pack-source";
@@ -206,14 +205,7 @@ export async function ProductPdpLayout({
                           className="w-full"
                           previewDisabled={addToCartPreviewDisabled}
                           segmentsFirst
-                          segmentsAside={
-                            product.producerId ? (
-                              <CasePurchaseHelpTrigger
-                                variant="plain"
-                                productId={product.id}
-                              />
-                            ) : null
-                          }
+                          showHelpTrigger={false}
                         />
                       }
                     />

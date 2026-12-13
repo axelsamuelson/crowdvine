@@ -2,6 +2,7 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import type { ReactNode, Ref } from "react";
+import { CasePurchaseHelpTrigger } from "@/components/cart/case-purchase-help-trigger";
 import { Button } from "@/components/ui/button";
 import { Loader } from "@/components/ui/loader";
 import { trackPdpDeliveryInfoClick } from "@/lib/analytics/pdp-click-events";
@@ -21,8 +22,13 @@ export interface CaseModeSelectorProps {
   pending?: boolean;
   /** Optional control rendered beside the primary CTA (e.g. B2B link on PDP). */
   ctaAside?: ReactNode;
-  /** Optional control beside the ×6 segments (e.g. case-help ⓘ on D5c PDP). */
+  /** Optional control beside the ×6 segments (overrides the default (?) help). */
   segmentsAside?: ReactNode;
+  /**
+   * Show the (?) case-help trigger beside ×6 segments.
+   * PDP hides this (`false`) so help lives in the mix accordion; other callers keep the default.
+   */
+  showHelpTrigger?: boolean;
   /**
    * D5c buy column: segments then CTA. Shop/default keeps CTA then segments.
    */
@@ -46,6 +52,7 @@ export function CaseModeSelector({
   pending = false,
   ctaAside,
   segmentsAside,
+  showHelpTrigger = true,
   segmentsFirst = false,
   className,
   ctaRef,
@@ -96,10 +103,21 @@ export function CaseModeSelector({
     </div>
   );
 
+  const resolvedSegmentsAside = showHelpTrigger
+    ? (segmentsAside ?? (
+        <CasePurchaseHelpTrigger variant="plain" productId={productId} />
+      ))
+    : null;
+
   const segmentsRow = (
-    <div className="flex w-full items-center gap-2">
+    <div
+      className={cn(
+        "flex w-full items-center",
+        resolvedSegmentsAside ? "gap-2" : null,
+      )}
+    >
       <div
-        className="flex min-w-0 flex-1 gap-1 rounded-md p-1"
+        className="flex min-w-0 w-full flex-1 gap-1 rounded-md p-1"
         style={{
           background:
             "var(--color-background-secondary, hsl(var(--secondary)))",
@@ -130,8 +148,8 @@ export function CaseModeSelector({
           {t("cart.caseMixed")}
         </button>
       </div>
-      {segmentsAside ? (
-        <div className="shrink-0">{segmentsAside}</div>
+      {resolvedSegmentsAside ? (
+        <div className="shrink-0">{resolvedSegmentsAside}</div>
       ) : null}
     </div>
   );

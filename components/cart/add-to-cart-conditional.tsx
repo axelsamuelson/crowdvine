@@ -31,8 +31,13 @@ interface AddToCartConditionalProps {
   previewDisabled?: boolean;
   /** Rendered beside the B2C Add case CTA. */
   ctaAside?: ReactNode;
-  /** Beside ×6 segments (D5c ⓘ). */
+  /** Beside ×6 segments (overrides the default (?) help). */
   segmentsAside?: ReactNode;
+  /**
+   * Show the (?) case-help trigger beside ×6 segments.
+   * PDP passes `false`; other callers keep the default (`true`).
+   */
+  showHelpTrigger?: boolean;
   /** D5c: segments above CTA. */
   segmentsFirst?: boolean;
 }
@@ -48,6 +53,7 @@ export function AddToCartConditional({
   previewDisabled = false,
   ctaAside,
   segmentsAside,
+  showHelpTrigger = true,
   segmentsFirst = false,
 }: AddToCartConditionalProps) {
   const isB2B = useB2BPriceMode();
@@ -69,6 +75,7 @@ export function AddToCartConditional({
       previewDisabled={previewDisabled}
       ctaAside={ctaAside}
       segmentsAside={segmentsAside}
+      showHelpTrigger={showHelpTrigger}
       segmentsFirst={segmentsFirst}
       analyticsSource="product"
     />

@@ -302,8 +302,13 @@ export interface AddToCartCaseProps {
   previewDisabled?: boolean;
   /** Rendered beside the Add case CTA. */
   ctaAside?: ReactNode;
-  /** Beside ×6 segments (D5c case-help). */
+  /** Beside ×6 segments (overrides the default (?) help). */
   segmentsAside?: ReactNode;
+  /**
+   * Show the (?) case-help trigger beside ×6 segments.
+   * PDP hides this (`false`) so help lives in the mix accordion.
+   */
+  showHelpTrigger?: boolean;
   /** D5c buy column: segments above CTA. */
   segmentsFirst?: boolean;
   /** Analytics surface for add_to_cart.source */
@@ -322,6 +327,7 @@ export function AddToCartCase({
   previewDisabled = false,
   ctaAside,
   segmentsAside,
+  showHelpTrigger = true,
   segmentsFirst = false,
   analyticsSource = "product",
 }: AddToCartCaseProps) {
@@ -857,6 +863,7 @@ export function AddToCartCase({
         pending={mode === "same" && isSamePending}
         ctaAside={ctaAside}
         segmentsAside={segmentsAside}
+        showHelpTrigger={showHelpTrigger}
         segmentsFirst={segmentsFirst}
         ctaRef={mainCtaRef}
         productId={
