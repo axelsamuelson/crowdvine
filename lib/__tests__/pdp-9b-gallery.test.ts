@@ -49,27 +49,32 @@ describe("§9b desktop gallery plate + controls", () => {
     expect(wrapper).not.toMatch(/-mt-\[var\(--top-spacing\)\]/);
   });
 
-  it("shows discrete prev/next + counter only for multi-image, with a11y tokens", () => {
+  it("uses Alternativ A unified bottom-right capsule [‹ | 1 / 2 | ›]", () => {
     expect(gallery).toMatch(/product\.pdp\.galleryPrevious/);
     expect(gallery).toMatch(/product\.pdp\.galleryNext/);
+    expect(gallery).toMatch(/pdp-gallery-controls/);
     expect(gallery).toMatch(/pdp-gallery-prev/);
     expect(gallery).toMatch(/pdp-gallery-next/);
     expect(gallery).toMatch(/pdp-gallery-counter/);
+    expect(gallery).toMatch(/bottom-5 right-5/);
+    expect(gallery).toMatch(/bg-popover/);
+    expect(gallery).toMatch(/border-border/);
+    expect(gallery).toMatch(/rounded-md/);
+    expect(gallery).toMatch(/divide-x divide-border/);
     expect(gallery).toMatch(/h-11 w-11/);
-    expect(gallery).toMatch(/bg-white\/85/);
-    expect(gallery).toMatch(/bg-white\/90/);
-    expect(gallery).toMatch(/border-black\/10/);
-    expect(gallery).toMatch(/bottom-4 right-4/);
-    expect(gallery).toMatch(/rounded-full/);
+    expect(gallery).toMatch(/min-h-\[44px\]/);
+    expect(gallery).toMatch(/text-xs font-medium tabular-nums/);
+    // Spaced counter format: index + 1} / {total
+    expect(gallery).toMatch(/\{index \+ 1\} \/ \{total\}/);
     expect(gallery).not.toMatch(/opacity-50/);
+    expect(gallery).not.toMatch(/left-3 top-1\/2/);
+    expect(gallery).not.toMatch(/rounded-full/);
     expect(gallery).toMatch(
       /focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2/,
     );
     expect(gallery).toMatch(/ArrowLeft/);
     expect(gallery).toMatch(/ArrowRight/);
-    // Controls gated on multi
     expect(gallery).toMatch(/multi \? \(/);
-    // All images object-contain object-center — never object-cover / object-top
     expect(gallery).toMatch(/object-contain object-center/);
     expect(gallery).not.toMatch(/object-cover/);
     expect(gallery).not.toMatch(/object-top/);
@@ -91,19 +96,21 @@ describe("§9b mobile gallery", () => {
     expect(mobile).toMatch(/object-contain object-center/);
     expect(mobile).not.toMatch(/object-cover/);
     expect(mobile).not.toMatch(/object-top/);
-    // Counter only when totalImages > 1
     expect(mobile).toMatch(/totalImages > 1/);
   });
 
-  it("uses opaque white counter pill bottom-right (no Badge opacity-50)", () => {
+  it("uses Alternativ A bottom-right counter with platform tokens (no opacity-50)", () => {
     expect(mobile).toMatch(/pdp-gallery-counter/);
     expect(mobile).toMatch(/bottom-3 right-3/);
-    expect(mobile).toMatch(/bg-white\/90/);
-    expect(mobile).toMatch(/border-black\/10/);
-    expect(mobile).toMatch(/rounded-full/);
-    expect(mobile).toMatch(/backdrop-blur-sm/);
+    expect(mobile).toMatch(/bg-popover/);
+    expect(mobile).toMatch(/border-border/);
+    expect(mobile).toMatch(/rounded-md/);
+    expect(mobile).toMatch(/text-foreground/);
+    expect(mobile).toMatch(/text-\[11px\] font-medium tracking-\[0\.04em\] tabular-nums/);
+    expect(mobile).toMatch(/\{selectedIndex \+ 1\} \/ \{totalImages\}/);
     expect(mobile).not.toMatch(/opacity-50/);
     expect(mobile).not.toMatch(/outline-secondary/);
+    expect(mobile).not.toMatch(/rounded-full/);
     expect(mobile).not.toMatch(/from \"@\/components\/ui\/badge\"/);
   });
 });

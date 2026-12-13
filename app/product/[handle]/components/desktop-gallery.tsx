@@ -136,46 +136,46 @@ export const DesktopGallery = ({ product }: { product: Product }) => {
       />
 
       {multi ? (
-        <>
+        <div
+          className={cn(
+            "absolute bottom-5 right-5 z-10 flex items-stretch overflow-hidden",
+            "rounded-md border border-border bg-popover text-foreground",
+            "divide-x divide-border",
+          )}
+          data-testid="pdp-gallery-controls"
+        >
           <button
             type="button"
             onClick={goPrev}
             aria-label={t("product.pdp.galleryPrevious")}
             data-testid="pdp-gallery-prev"
             className={cn(
-              "absolute left-3 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center",
-              "rounded-full border border-black/10 bg-white/85 text-neutral-900 backdrop-blur-sm",
-              "hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2",
+              "flex h-11 w-11 min-h-[44px] items-center justify-center",
+              "hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2",
             )}
           >
             <ChevronLeft className="h-5 w-5" aria-hidden />
           </button>
+          <div
+            className="flex min-h-[44px] items-center px-2.5 text-xs font-medium tabular-nums"
+            data-testid="pdp-gallery-counter"
+            aria-live="polite"
+          >
+            {index + 1} / {total}
+          </div>
           <button
             type="button"
             onClick={goNext}
             aria-label={t("product.pdp.galleryNext")}
             data-testid="pdp-gallery-next"
             className={cn(
-              "absolute right-3 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center",
-              "rounded-full border border-black/10 bg-white/85 text-neutral-900 backdrop-blur-sm",
-              "hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2",
+              "flex h-11 w-11 min-h-[44px] items-center justify-center",
+              "hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2",
             )}
           >
             <ChevronRight className="h-5 w-5" aria-hidden />
           </button>
-          <div
-            className={cn(
-              "pointer-events-none absolute bottom-4 right-4 z-10",
-              "rounded-full border border-black/10 bg-white/90 px-2.5 py-1",
-              "text-[11px] font-medium tracking-[0.06em] tabular-nums text-neutral-900",
-              "backdrop-blur-sm",
-            )}
-            data-testid="pdp-gallery-counter"
-            aria-live="polite"
-          >
-            {index + 1}/{total}
-          </div>
-        </>
+        </div>
       ) : null}
     </div>
   );
