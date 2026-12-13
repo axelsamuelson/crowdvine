@@ -4,7 +4,6 @@ import { useState, useEffect, useCallback } from "react";
 import Image from "next/image";
 import useEmblaCarousel from "embla-carousel-react";
 import { Product } from "@/lib/shopify/types";
-import { Badge } from "@/components/ui/badge";
 import {
   useProductImages,
   useSelectedVariant,
@@ -90,10 +89,17 @@ export function MobileGallerySlider({ product }: MobileGallerySliderProps) {
       </div>
 
       {totalImages > 1 ? (
-        <div className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2">
-          <Badge variant="outline-secondary" data-testid="pdp-gallery-counter">
-            {selectedIndex + 1}/{totalImages}
-          </Badge>
+        <div
+          className={cn(
+            "pointer-events-none absolute bottom-3 right-3 z-10",
+            "rounded-full border border-black/10 bg-white/90 px-2.5 py-1",
+            "text-[11px] font-medium tracking-[0.06em] tabular-nums text-neutral-900",
+            "backdrop-blur-sm",
+          )}
+          data-testid="pdp-gallery-counter"
+          aria-live="polite"
+        >
+          {selectedIndex + 1}/{totalImages}
         </div>
       ) : null}
     </div>

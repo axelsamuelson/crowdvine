@@ -56,8 +56,12 @@ describe("§9b desktop gallery plate + controls", () => {
     expect(gallery).toMatch(/pdp-gallery-next/);
     expect(gallery).toMatch(/pdp-gallery-counter/);
     expect(gallery).toMatch(/h-11 w-11/);
-    expect(gallery).toMatch(/bg-popover\/90/);
-    expect(gallery).toMatch(/border-border/);
+    expect(gallery).toMatch(/bg-white\/85/);
+    expect(gallery).toMatch(/bg-white\/90/);
+    expect(gallery).toMatch(/border-black\/10/);
+    expect(gallery).toMatch(/bottom-4 right-4/);
+    expect(gallery).toMatch(/rounded-full/);
+    expect(gallery).not.toMatch(/opacity-50/);
     expect(gallery).toMatch(
       /focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2/,
     );
@@ -89,6 +93,18 @@ describe("§9b mobile gallery", () => {
     expect(mobile).not.toMatch(/object-top/);
     // Counter only when totalImages > 1
     expect(mobile).toMatch(/totalImages > 1/);
+  });
+
+  it("uses opaque white counter pill bottom-right (no Badge opacity-50)", () => {
+    expect(mobile).toMatch(/pdp-gallery-counter/);
+    expect(mobile).toMatch(/bottom-3 right-3/);
+    expect(mobile).toMatch(/bg-white\/90/);
+    expect(mobile).toMatch(/border-black\/10/);
+    expect(mobile).toMatch(/rounded-full/);
+    expect(mobile).toMatch(/backdrop-blur-sm/);
+    expect(mobile).not.toMatch(/opacity-50/);
+    expect(mobile).not.toMatch(/outline-secondary/);
+    expect(mobile).not.toMatch(/from \"@\/components\/ui\/badge\"/);
   });
 });
 

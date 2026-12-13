@@ -144,8 +144,8 @@ export const DesktopGallery = ({ product }: { product: Product }) => {
             data-testid="pdp-gallery-prev"
             className={cn(
               "absolute left-3 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center",
-              "rounded-none border border-border bg-popover/90 text-foreground",
-              "hover:bg-popover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2",
+              "rounded-full border border-black/10 bg-white/85 text-neutral-900 backdrop-blur-sm",
+              "hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2",
             )}
           >
             <ChevronLeft className="h-5 w-5" aria-hidden />
@@ -157,16 +157,18 @@ export const DesktopGallery = ({ product }: { product: Product }) => {
             data-testid="pdp-gallery-next"
             className={cn(
               "absolute right-3 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center",
-              "rounded-none border border-border bg-popover/90 text-foreground",
-              "hover:bg-popover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2",
+              "rounded-full border border-black/10 bg-white/85 text-neutral-900 backdrop-blur-sm",
+              "hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2",
             )}
           >
             <ChevronRight className="h-5 w-5" aria-hidden />
           </button>
           <div
             className={cn(
-              "pointer-events-none absolute bottom-4 left-1/2 z-10 -translate-x-1/2",
-              "border border-border bg-popover/90 px-2.5 py-1 text-xs font-medium tabular-nums text-foreground",
+              "pointer-events-none absolute bottom-4 right-4 z-10",
+              "rounded-full border border-black/10 bg-white/90 px-2.5 py-1",
+              "text-[11px] font-medium tracking-[0.06em] tabular-nums text-neutral-900",
+              "backdrop-blur-sm",
             )}
             data-testid="pdp-gallery-counter"
             aria-live="polite"
