@@ -48,7 +48,7 @@ export function WineEnrichmentCollapsible({
         onOpenChange?.(next);
       }}
       className={cn(
-        "w-full overflow-hidden",
+        "w-full overflow-clip",
         WINE_ENRICHMENT_LINE_FRAME_CLASS,
         className,
       )}
@@ -56,7 +56,7 @@ export function WineEnrichmentCollapsible({
       <CollapsibleTrigger className="flex h-11 w-full cursor-pointer items-center justify-between gap-3 bg-transparent px-4 text-left transition-colors md:px-5">
         <span
           className={cn(
-            "min-w-0 truncate",
+            "min-w-0 overflow-clip text-ellipsis whitespace-nowrap",
             WINE_ENRICHMENT_SPEC_LABEL_CLASS,
           )}
         >

@@ -293,7 +293,7 @@ function PriceBreakdownContent({
       ) : null}
 
       <div className="flex items-center gap-4">
-        <div className="flex-1 rounded-full h-3 overflow-hidden flex bg-muted/30">
+        <div className="flex-1 rounded-full h-3 overflow-clip flex bg-muted/30">
           {barSegments.map((component, index) => {
             const segmentStyle = getSegmentStyle(component.lineKey, monochrome);
             const widthPct = widthPcts[index];

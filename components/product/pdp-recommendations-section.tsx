@@ -74,7 +74,7 @@ function PdpRecoCard({
       prefetch={false}
       onClick={onClick}
       className={cn(
-        "block overflow-hidden rounded-[6px] bg-white transition-[box-shadow] duration-150",
+        "block overflow-clip rounded-[6px] bg-white transition-[box-shadow] duration-150",
         "hover:shadow-[0_0_0_1px_#0a0a0a]",
       )}
     >

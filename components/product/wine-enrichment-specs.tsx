@@ -170,7 +170,7 @@ function SpecItem({
           <Icon className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden />
         )}
       </div>
-      <div className="min-w-0 flex-1 overflow-hidden">
+      <div className="min-w-0 flex-1 overflow-clip">
         <dt className={WINE_ENRICHMENT_SPEC_LABEL_CLASS}>
           {label}
         </dt>
