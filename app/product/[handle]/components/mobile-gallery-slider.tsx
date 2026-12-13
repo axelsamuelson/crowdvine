@@ -60,9 +60,8 @@ export function MobileGallerySlider({ product }: MobileGallerySliderProps) {
         data-testid="pdp-mobile-gallery-plate"
       >
         <div
-          className="relative aspect-square w-full max-h-[60vh] overflow-hidden"
+          className="relative aspect-square w-full max-h-[60vh] overflow-clip"
           ref={emblaRef}
-          style={{ overflow: "clip" }}
         >
           <div className="flex h-full">
             {validImages.map((image, index) => (

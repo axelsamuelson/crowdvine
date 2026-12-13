@@ -136,7 +136,7 @@ export function ProducerBand({
           />
         </div>
         <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] gap-3">
-          <span className="text-[14px] font-semibold leading-[1.3] text-foreground line-clamp-2 [text-wrap:balance]">
+          <span className="text-[14px] font-semibold leading-[1.3] text-foreground line-clamp-2 ![overflow:clip] [text-wrap:balance]">
             {wineName}
           </span>
           <span className="whitespace-nowrap text-[14px] text-foreground">

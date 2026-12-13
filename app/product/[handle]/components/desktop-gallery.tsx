@@ -138,7 +138,7 @@ export const DesktopGallery = ({ product }: { product: Product }) => {
       {multi ? (
         <div
           className={cn(
-            "absolute bottom-5 right-5 z-10 flex items-stretch overflow-hidden",
+            "absolute bottom-5 right-5 z-10 flex items-stretch overflow-clip",
             "rounded-md border border-border bg-popover text-foreground",
             "divide-x divide-border",
           )}

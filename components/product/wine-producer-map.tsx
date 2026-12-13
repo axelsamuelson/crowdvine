@@ -114,7 +114,7 @@ export function WineProducerMap({
     <div className={cn(isPanel ? "h-full w-full" : "space-y-2", className)}>
       <div
         className={cn(
-          "overflow-hidden bg-card",
+          "overflow-clip bg-card",
           isPanel
             ? "h-full w-full"
             : "rounded-none border-t border-border/60",

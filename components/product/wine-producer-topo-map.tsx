@@ -220,16 +220,20 @@ export function WineProducerTopoMap({
     svg.call(zoom);
     zoomBehaviorRef.current = zoom;
 
-    const handleWheel = (event: WheelEvent) => {
-      event.preventDefault();
-      event.stopPropagation();
+    // Panel-only wheel zoom: inline (PDP) must let page scroll pass through,
+    // matching mapbox scrollZoom.disable() for the inline variant.
+    let handleWheel: ((event: WheelEvent) => void) | null = null;
+    if (isPanel) {
+      handleWheel = (event: WheelEvent) => {
+        event.preventDefault();
+        event.stopPropagation();
 
-      const factor = getWheelZoomFactor(event);
-      const pointer = d3.pointer(event, svgElement);
-      d3.select(svgElement).call(zoom.scaleBy, factor, pointer);
-    };
-
-    svgElement.addEventListener("wheel", handleWheel, { passive: false });
+        const factor = getWheelZoomFactor(event);
+        const pointer = d3.pointer(event, svgElement);
+        d3.select(svgElement).call(zoom.scaleBy, factor, pointer);
+      };
+      svgElement.addEventListener("wheel", handleWheel, { passive: false });
+    }
 
     // Panel: start focused on the producer pin so the side map feels alive.
     if (isPanel && pin) {
@@ -248,7 +252,9 @@ export function WineProducerTopoMap({
 
     return () => {
       svg.on(".zoom", null);
-      svgElement.removeEventListener("wheel", handleWheel);
+      if (handleWheel) {
+        svgElement.removeEventListener("wheel", handleWheel);
+      }
       zoomBehaviorRef.current = null;
     };
   }, [geoPath, isPanel, pin]);
@@ -452,7 +458,7 @@ export function WineProducerTopoMap({
 
       <div
         className={cn(
-          "absolute right-2 flex flex-col overflow-hidden rounded-md border border-border/60 bg-background/90 shadow-sm backdrop-blur-sm",
+          "absolute right-2 flex flex-col overflow-clip rounded-md border border-border/60 bg-background/90 shadow-sm backdrop-blur-sm",
           isPanel ? "top-3" : "top-2",
         )}
       >
