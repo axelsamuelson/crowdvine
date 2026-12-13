@@ -13,6 +13,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import {
+  ADMIN_OUTLINE_BUTTON_CLASS,
+  ADMIN_PAGE_PRIMARY_BUTTON_CLASS,
+} from "@/lib/admin-form-styles";
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -249,6 +253,8 @@ export function ReportBuilder({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button
+              size="sm"
+              className={ADMIN_PAGE_PRIMARY_BUTTON_CLASS}
               onClick={() => void save(false)}
               disabled={saving || (!dirty && !!reportId)}
             >
@@ -256,6 +262,8 @@ export function ReportBuilder({
             </Button>
             <Button
               variant="outline"
+              size="sm"
+              className={ADMIN_OUTLINE_BUTTON_CLASS}
               onClick={() => void save(true)}
               disabled={saving}
             >
@@ -263,7 +271,12 @@ export function ReportBuilder({
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="icon" aria-label="Fler åtgärder">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className={ADMIN_OUTLINE_BUTTON_CLASS}
+                  aria-label="Fler åtgärder"
+                >
                   <MoreHorizontal className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
@@ -276,14 +289,20 @@ export function ReportBuilder({
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   disabled={!reportId}
-                  className="text-red-600"
+                  className="text-red-700 focus:text-red-700 dark:text-red-400"
                   onClick={() => setDeleteOpen(true)}
                 >
                   Ta bort
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <Button variant="outline" onClick={exportCsv} disabled={!result}>
+            <Button
+              variant="outline"
+              size="sm"
+              className={ADMIN_OUTLINE_BUTTON_CLASS}
+              onClick={exportCsv}
+              disabled={!result}
+            >
               Exportera CSV
             </Button>
           </div>
@@ -348,17 +367,21 @@ export function ReportBuilder({
       </div>
 
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <AlertDialogContent>
+        <AlertDialogContent className="rounded-xl border-gray-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
           <AlertDialogHeader>
-            <AlertDialogTitle>Ta bort rapport?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Ta bort rapporten {name}? Det går inte att ångra.
+            <AlertDialogTitle className="text-gray-900 dark:text-zinc-100">
+              Ta bort rapport?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-gray-600 dark:text-zinc-400">
+              Rapporten {name} tas bort för alltid. Det går inte att ångra.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Avbryt</AlertDialogCancel>
+            <AlertDialogCancel className="rounded-lg text-xs font-medium">
+              Behåll
+            </AlertDialogCancel>
             <AlertDialogAction
-              className="bg-red-600 hover:bg-red-700"
+              className="rounded-lg bg-red-600 text-xs font-medium text-white hover:bg-red-700"
               onClick={() => void remove()}
             >
               Ta bort

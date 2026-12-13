@@ -32,8 +32,8 @@ export function ReportsShell({
             ) : null}
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <HowWeCountButton labeled />
             {actions}
-            <HowWeCountButton />
           </div>
         </div>
       ) : null}

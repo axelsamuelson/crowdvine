@@ -15,7 +15,12 @@ const BULLETS = [
   "Misstänkta bottar (geo): Kina/Singapore/Hongkong, direkt utan referrer, högst 1 sidvisning, under 10 sekunder, ingen engagemang/varukorg/sök/kassa. Att använda filter räknas inte som engagemang. Hela länder stängs inte av.",
 ];
 
-export function HowWeCountButton() {
+export function HowWeCountButton({
+  labeled = false,
+}: {
+  /** Outline text button (reports list header). Default is the icon control. */
+  labeled?: boolean;
+}) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -31,12 +36,17 @@ export function HowWeCountButton() {
     <div className="relative">
       <button
         type="button"
-        className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-gray-200 text-gray-600 hover:bg-gray-50 dark:border-[#1F1F23] dark:text-gray-300 dark:hover:bg-zinc-900"
-        aria-label="Så räknas det"
+        className={
+          labeled
+            ? "inline-flex h-8 items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 text-xs font-medium text-gray-900 hover:bg-gray-50 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+            : "inline-flex h-9 w-9 items-center justify-center rounded-md border border-gray-200 text-gray-600 hover:bg-gray-50 dark:border-[#1F1F23] dark:text-gray-300 dark:hover:bg-zinc-900"
+        }
+        aria-label="Hur vi räknar"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
-        <HelpCircle className="h-4 w-4" aria-hidden />
+        <HelpCircle className={labeled ? "h-3.5 w-3.5" : "h-4 w-4"} aria-hidden />
+        {labeled ? "Hur vi räknar" : null}
       </button>
       {open ? (
         <div

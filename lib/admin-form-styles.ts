@@ -16,6 +16,10 @@ export const ADMIN_HELP_TEXT_CLASS =
 export const ADMIN_PRIMARY_BUTTON_CLASS =
   "rounded-lg bg-white text-stone-900 hover:bg-stone-100";
 
+/** Primary action on light admin pages (guide §6): Skapa rapport, Spara. */
+export const ADMIN_PAGE_PRIMARY_BUTTON_CLASS =
+  "rounded-lg text-xs font-medium bg-gray-900 text-white hover:bg-gray-800 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-200";
+
 /** Outline / secondary on dark admin surfaces. */
 export const ADMIN_OUTLINE_BUTTON_CLASS =
   "rounded-lg border-gray-200 text-gray-900 hover:bg-gray-50 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700";
