@@ -261,6 +261,31 @@ export function resolveDateRange(
   return { from: f, to: t, datePreset: "custom" };
 }
 
+const RELATIVE_PRESETS = new Set<ReportDatePreset>([
+  "last_28",
+  "last_30",
+  "since_earliest",
+]);
+
+export function isRelativeDatePreset(
+  preset: string | null | undefined,
+): preset is Exclude<ReportDatePreset, "custom"> {
+  return RELATIVE_PRESETS.has(preset as ReportDatePreset);
+}
+
+/**
+ * Recompute from/to for a relative preset against Stockholm "today".
+ * Custom ranges keep the saved absolute dates.
+ */
+export function refreshRelativeDates<T extends { datePreset?: string; from: string; to: string }>(
+  config: T,
+  now: Date | number = Date.now(),
+): T {
+  if (!isRelativeDatePreset(config.datePreset)) return config;
+  const range = resolveDateRange(config.datePreset, undefined, undefined, now);
+  return { ...config, ...range };
+}
+
 export function createDefaultReportConfig(
   now: Date | number = Date.now(),
 ): ReportConfig {
@@ -282,7 +307,7 @@ export function createDefaultReportConfig(
   });
 }
 
-/** Normalize sort defaults: time dim → asc on dim1; else sessions DESC. */
+/** Normalize sort defaults: time dim → asc on dim1; else first metric DESC. */
 export function withSortDefaults(config: ReportConfig): ReportConfig {
   const dim1 = config.dimensions[0]!;
   let sortKey = config.sortKey;
@@ -292,7 +317,7 @@ export function withSortDefaults(config: ReportConfig): ReportConfig {
       sortKey = dim1;
       sortDir = sortDir ?? "asc";
     } else {
-      sortKey = "sessions";
+      sortKey = config.metrics[0]!;
       sortDir = sortDir ?? "desc";
     }
   }
@@ -301,6 +326,32 @@ export function withSortDefaults(config: ReportConfig): ReportConfig {
   }
   const chartType = config.chartType ?? defaultChartType(dim1);
   return { ...config, sortKey, sortDir, chartType };
+}
+
+/**
+ * Toggle a metric (1–5). If the unchecked metric was the sort key, fall back
+ * to the first remaining metric DESC so the table never sorts a hidden column.
+ */
+export function applyMetricToggle(
+  config: Pick<ReportConfig, "metrics" | "sortKey" | "sortDir">,
+  metric: ReportMetric,
+): Pick<ReportConfig, "metrics" | "sortKey" | "sortDir"> | null {
+  const has = config.metrics.includes(metric);
+  let metrics: ReportMetric[];
+  if (has) {
+    if (config.metrics.length <= 1) return null;
+    metrics = config.metrics.filter((x) => x !== metric);
+  } else {
+    if (config.metrics.length >= 5) return null;
+    metrics = [...config.metrics, metric];
+  }
+  let sortKey = config.sortKey;
+  let sortDir = config.sortDir;
+  if (has && sortKey === metric) {
+    sortKey = metrics[0]!;
+    sortDir = "desc";
+  }
+  return { metrics, sortKey, sortDir };
 }
 
 /** Payload for analytics_reports_rpc (absolute dates + whitelist keys only). */
@@ -382,7 +433,10 @@ function hasUnknownDimOrMetric(raw: unknown): string | null {
  * Strict validation for POST/PATCH/query — unknown dim/metric keys → error
  * (callers map to HTTP 400). Does not strip deprecated keys.
  */
-export function parseReportConfigStrict(raw: unknown):
+export function parseReportConfigStrict(
+  raw: unknown,
+  now: Date | number = Date.now(),
+):
   | { ok: true; config: ReportConfig; warnings: string[] }
   | { ok: false; error: string; warnings: string[] } {
   const unknown = hasUnknownDimOrMetric(raw);
@@ -399,7 +453,7 @@ export function parseReportConfigStrict(raw: unknown):
   }
   return {
     ok: true,
-    config: withSortDefaults(parsed.data),
+    config: refreshRelativeDates(withSortDefaults(parsed.data), now),
     warnings: [],
   };
 }
@@ -408,7 +462,10 @@ export function parseReportConfigStrict(raw: unknown):
  * Graceful load of an already-saved report: strip deprecated dim/metric keys
  * and return a Swedish warning instead of failing.
  */
-export function parseSavedReportConfig(raw: unknown):
+export function parseSavedReportConfig(
+  raw: unknown,
+  now: Date | number = Date.now(),
+):
   | { ok: true; config: ReportConfig; warnings: string[] }
   | { ok: false; error: string; warnings: string[] } {
   const { config: stripped, warnings } = stripDeprecatedConfig(raw);
@@ -439,7 +496,7 @@ export function parseSavedReportConfig(raw: unknown):
   }
   return {
     ok: true,
-    config: withSortDefaults(parsed.data),
+    config: refreshRelativeDates(withSortDefaults(parsed.data), now),
     warnings,
   };
 }

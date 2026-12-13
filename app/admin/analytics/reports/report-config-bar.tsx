@@ -14,6 +14,7 @@ import {
   METRIC_LABELS_SV,
   REPORT_DIMENSIONS,
   REPORT_METRICS,
+  applyMetricToggle,
   defaultChartType,
   isTimeDimension,
   resolveDateRange,
@@ -69,16 +70,9 @@ function ConfigFields({
   }
 
   function toggleMetric(m: ReportMetric) {
-    const has = config.metrics.includes(m);
-    let metrics: ReportMetric[];
-    if (has) {
-      if (config.metrics.length <= 1) return;
-      metrics = config.metrics.filter((x) => x !== m);
-    } else {
-      if (config.metrics.length >= 5) return;
-      metrics = [...config.metrics, m];
-    }
-    onChange({ ...config, metrics });
+    const next = applyMetricToggle(config, m);
+    if (!next) return;
+    onChange({ ...config, ...next });
   }
 
   function applyPreset(preset: "last_28" | "last_30" | "since_earliest") {

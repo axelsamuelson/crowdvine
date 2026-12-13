@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   DEPRECATED_STRIP_WARNING,
+  applyMetricToggle,
   createDefaultReportConfig,
   parseReportConfigStrict,
   parseSavedReportConfig,
+  refreshRelativeDates,
   reportConfigSchema,
   stripDeprecatedConfig,
   toRpcConfig,
+  withSortDefaults,
 } from "@/lib/analytics/v2/reports/config";
 
 describe("reportConfigSchema", () => {
@@ -190,16 +193,114 @@ describe("toRpcConfig", () => {
     expect(rpc.dimensions).toEqual(["day"]);
   });
 
-  it("defaults non-time sort to sessions desc", () => {
+  it("defaults non-time sort to the first chosen metric desc", () => {
     const cfg = createDefaultReportConfig(new Date("2026-12-13T12:00:00Z"));
     const rpc = toRpcConfig({
       ...cfg,
       dimensions: ["channel"],
+      metrics: ["page_views", "sessions"],
       sortKey: undefined,
       sortDir: undefined,
       chartType: "bar",
     });
-    expect(rpc.sortKey).toBe("sessions");
+    expect(rpc.sortKey).toBe("page_views");
     expect(rpc.sortDir).toBe("desc");
+  });
+});
+
+describe("B1 relative date presets roll forward", () => {
+  const now = new Date("2026-12-13T12:00:00Z");
+
+  it("recomputes last_30 from/to instead of using frozen saved dates", () => {
+    const refreshed = refreshRelativeDates(
+      {
+        datePreset: "last_30" as const,
+        from: "2026-09-01",
+        to: "2026-09-30",
+      },
+      now,
+    );
+    expect(refreshed.from).toBe("2026-11-14");
+    expect(refreshed.to).toBe("2026-12-13");
+    expect(refreshed.datePreset).toBe("last_30");
+  });
+
+  it("keeps custom absolute dates", () => {
+    const refreshed = refreshRelativeDates(
+      {
+        datePreset: "custom" as const,
+        from: "2026-08-07",
+        to: "2026-08-20",
+      },
+      now,
+    );
+    expect(refreshed.from).toBe("2026-08-07");
+    expect(refreshed.to).toBe("2026-08-20");
+  });
+
+  it("rolls dates when loading a saved relative report", () => {
+    const loaded = parseSavedReportConfig(
+      {
+        site: "pact",
+        datePreset: "last_30",
+        from: "2026-09-01",
+        to: "2026-09-30",
+        dimensions: ["day"],
+        metrics: ["sessions"],
+        invited: "include",
+        market: "all",
+      },
+      now,
+    );
+    expect(loaded.ok).toBe(true);
+    if (loaded.ok) {
+      expect(loaded.config.from).toBe("2026-11-14");
+      expect(loaded.config.to).toBe("2026-12-13");
+      expect(loaded.config.datePreset).toBe("last_30");
+    }
+  });
+});
+
+describe("N1 default sort and metric toggle", () => {
+  it("uses the first metric DESC when dim1 is not time and sort is unset", () => {
+    const cfg = withSortDefaults({
+      ...createDefaultReportConfig(new Date("2026-12-13T12:00:00Z")),
+      dimensions: ["channel"],
+      metrics: ["engaged", "sessions"],
+      sortKey: undefined,
+      sortDir: undefined,
+      chartType: "bar",
+    });
+    expect(cfg.sortKey).toBe("engaged");
+    expect(cfg.sortDir).toBe("desc");
+  });
+
+  it("moves sort to the first remaining metric when the sorted metric is unchecked", () => {
+    const next = applyMetricToggle(
+      {
+        metrics: ["sessions", "engaged"],
+        sortKey: "engaged",
+        sortDir: "asc",
+      },
+      "engaged",
+    );
+    expect(next).toEqual({
+      metrics: ["sessions"],
+      sortKey: "sessions",
+      sortDir: "desc",
+    });
+  });
+
+  it("keeps sort when a different metric is unchecked", () => {
+    const next = applyMetricToggle(
+      {
+        metrics: ["sessions", "engaged"],
+        sortKey: "engaged",
+        sortDir: "desc",
+      },
+      "sessions",
+    );
+    expect(next?.sortKey).toBe("engaged");
+    expect(next?.metrics).toEqual(["engaged"]);
   });
 });

@@ -559,11 +559,13 @@ export function processReportQuery(
   chart: ReportChart;
   status: ReportRpcStatus;
 } {
-  // Table/CSV: full zero-filled set (no top-N / Övriga collapse).
-  const tableRows = sortReportRows(
-    zeroFillTimeRows(rpc.rows ?? [], config),
-    config,
-  );
+  // Skip zero-fill when the RPC hit the 500-row cap — missing later buckets
+  // were cut off, not actually empty.
+  const sourceRows = rpc.rows ?? [];
+  const filled = rpc.status?.truncated
+    ? sourceRows
+    : zeroFillTimeRows(sourceRows, config);
+  const tableRows = sortReportRows(filled, config);
   const columns = buildColumns(config);
   // Chart: may collapse high-cardinality dims independently.
   const chart = buildChart(tableRows, config);

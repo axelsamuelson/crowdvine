@@ -329,4 +329,34 @@ describe("processReportQuery", () => {
     expect(result.chart.type).toBe("line");
     expect(result.status.unlinked_purchases).toBe(1);
   });
+
+  it("skips zero-fill when the RPC result is truncated", () => {
+    const config = baseConfig({
+      dimensions: ["day", "landing_path"],
+      metrics: ["sessions"],
+      chartType: "line",
+      from: "2026-08-07",
+      to: "2026-08-10",
+    });
+    const result = processReportQuery(
+      {
+        rows: [
+          { d1: "2026-08-07", d2: "/a", sessions: 4, row_sessions: 4 },
+        ],
+        totals: { sessions: 4 },
+        status: {
+          clean_before_filters: 4,
+          clean_after_filters: 4,
+          unlinked_purchases: 0,
+          refreshed_at: null,
+          truncated: true,
+          total_rows: 501,
+        },
+      },
+      config,
+    );
+    expect(result.rows).toHaveLength(1);
+    expect(result.rows[0]?.d1).toBe("2026-08-07");
+    expect(result.rows.some((r) => r.sessions === 0)).toBe(false);
+  });
 });
