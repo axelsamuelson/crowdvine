@@ -8,8 +8,8 @@ export function LowNBanner({
   entity,
 }: {
   show: boolean;
-  /** Swedish noun: "vin" | "marknad" */
-  entity: "vin" | "marknad";
+  /** Swedish noun: "vin" | "marknad" | "rad" */
+  entity: "vin" | "marknad" | "rad";
 }) {
   if (!show) return null;
   return (
