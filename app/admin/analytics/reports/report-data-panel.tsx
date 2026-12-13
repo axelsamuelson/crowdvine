@@ -416,7 +416,7 @@ export function ReportDataPanel({
           </div>
           <div
             aria-hidden
-            className="pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-white from-40% to-transparent dark:from-[#0F0F12]"
+            className="pointer-events-none absolute inset-y-0 right-0 z-10 w-14 bg-gradient-to-l from-white from-30% via-white/90 to-transparent dark:from-[#0F0F12] dark:via-[#0F0F12]/90"
           />
         </div>
 
