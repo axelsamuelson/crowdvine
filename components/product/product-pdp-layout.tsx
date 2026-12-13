@@ -32,7 +32,7 @@ import { loadSixPackSourceCatalog } from "@/lib/pdp/load-six-pack-source-catalog
 import { resolvePdpSixPackSource } from "@/lib/pdp/six-pack-source";
 
 // Below-fold carousel (framer-motion + ProductCard). Keep enrichment SSR'd in the
-// sticky sidebar so deferred mount does not inflate desktop CLS.
+// buy column so deferred mount does not inflate desktop CLS.
 const PdpRecommendationsSection = dynamic(
   () =>
     import("@/components/product/pdp-recommendations-section").then(
@@ -144,15 +144,15 @@ export async function ProductPdpLayout({
         {devPreview}
 
         <div className="flex min-h-max flex-col md:grid md:grid-cols-12 md:gap-sides">
-          <div className="col-span-full md:hidden">
-            <div className="h-[60vh] min-h-[400px]">
-              <Suspense fallback={null}>
-                <MobileGallerySlider product={product} />
-              </Suspense>
-            </div>
+          {/* Mobile gallery: full-bleed cream plate flush under header (§9b) */}
+          <div className="col-span-full md:hidden" data-testid="pdp-mobile-gallery-slot">
+            <Suspense fallback={null}>
+              <MobileGallerySlider product={product} />
+            </Suspense>
           </div>
 
-          <div className="sticky top-0 col-span-5 flex min-h-max flex-col max-md:static max-md:col-span-full max-md:p-sides md:h-screen md:pl-sides md:pt-top-spacing 2xl:col-span-4">
+          {/* Buy column scrolls normally — not sticky (§9b). Map lives here under fact boxes. */}
+          <div className="col-span-5 flex min-h-max flex-col max-md:col-span-full max-md:px-sides max-md:pt-5 md:pl-sides md:pt-top-spacing 2xl:col-span-4" data-testid="pdp-buy-column-slot">
             <div className="col-span-full">
               <ProductBreadcrumbs
                 title={product.title}
@@ -285,6 +285,16 @@ export async function ProductPdpLayout({
                     ) : null}
                   </div>
 
+                  {/* Map under fact boxes (desktop + mobile) — Axel-approved §9b */}
+                  {producerMap ? (
+                    <div
+                      className="w-full"
+                      data-testid="pdp-producer-map-slot"
+                    >
+                      {producerMap}
+                    </div>
+                  ) : null}
+
                   {product.productType !== "wine" && product.descriptionHtml ? (
                     <Prose
                       className="col-span-full opacity-70 max-md:order-3"
@@ -322,17 +332,8 @@ export async function ProductPdpLayout({
             <Suspense fallback={null}>
               <DesktopGallery product={product} />
             </Suspense>
-            {producerMap ? (
-              <div className="pb-sides pt-4 max-md:hidden">
-                {producerMap}
-              </div>
-            ) : null}
           </DesktopGalleryWrapper>
         </div>
-
-        {producerMap ? (
-          <div className="md:hidden">{producerMap}</div>
-        ) : null}
 
         {belowFold}
 

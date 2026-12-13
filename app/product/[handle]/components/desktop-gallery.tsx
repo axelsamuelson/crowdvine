@@ -1,66 +1,182 @@
 "use client";
 
-import { useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   useProductImages,
   useSelectedVariant,
 } from "@/components/products/variant-selector";
 import { Product } from "@/lib/shopify/types";
 import Image from "next/image";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { AnalyticsTracker } from "@/lib/analytics/event-tracker";
+import { useB2BModeServerHint } from "@/lib/context/b2b-mode-context";
+import { useTranslations } from "@/lib/hooks/use-translations";
+import { cn } from "@/lib/utils";
 
 export const DesktopGallery = ({ product }: { product: Product }) => {
   const selectedVariant = useSelectedVariant(product);
   const images = useProductImages(product, selectedVariant?.selectedOptions);
   const zoomTracked = useRef(false);
+  const isDirtywineSite = useB2BModeServerHint();
+  const { t } = useTranslations();
+  const [index, setIndex] = useState(0);
+  const plateRef = useRef<HTMLDivElement>(null);
 
-  // If no images are available, return null
-  if (!images || images.length === 0) {
+  const validImages = (images || []).filter((image) => image && image.url);
+  const total = validImages.length;
+  const multi = total > 1;
+
+  const goPrev = useCallback(() => {
+    if (!multi) return;
+    setIndex((i) => (i - 1 + total) % total);
+  }, [multi, total]);
+
+  const goNext = useCallback(() => {
+    if (!multi) return;
+    setIndex((i) => (i + 1) % total);
+  }, [multi, total]);
+
+  useEffect(() => {
+    setIndex(0);
+  }, [product.id, selectedVariant?.id]);
+
+  useEffect(() => {
+    if (!multi || isDirtywineSite) return;
+    const el = plateRef.current;
+    if (!el) return;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        goPrev();
+      } else if (e.key === "ArrowRight" || e.key === "Enter") {
+        e.preventDefault();
+        goNext();
+      }
+    };
+
+    el.addEventListener("keydown", onKeyDown);
+    return () => el.removeEventListener("keydown", onKeyDown);
+  }, [multi, isDirtywineSite, goPrev, goNext]);
+
+  if (total === 0) {
     return null;
   }
 
-  return (
-    <>
-      {images.map((image, idx) => {
-        // Skip images without URL
-        if (!image || !image.url) {
-          return null;
-        }
+  const trackZoom = (imageIndex: number) => {
+    if (zoomTracked.current) return;
+    zoomTracked.current = true;
+    void AnalyticsTracker.trackEvent({
+      eventType: "image_zoomed",
+      eventCategory: "engagement",
+      metadata: {
+        productId: product.id,
+        imageIndex,
+      },
+    });
+  };
 
-        return (
+  // Dirty Wine: keep vertical stack (no cream carousel chrome).
+  if (isDirtywineSite) {
+    return (
+      <>
+        {validImages.map((image, idx) => (
           <Image
+            key={`${image.url}-${image.selectedOptions?.map((o) => `${o.name},${o.value}`).join("-") || image.id || image.url}`}
             style={{
               aspectRatio: `${image.width} / ${image.height}`,
             }}
-            key={`${image.url}-${image.selectedOptions?.map((o, i) => `${o.name},${o.value}`).join("-") || image.id || image.url}`}
             src={image.url}
             alt={image.altText || product.title}
             width={image.width || 600}
             height={image.height || 600}
-            sizes={idx === 0 ? "(max-width: 1200px) 50vw, 600px" : "(max-width: 1200px) 50vw, 600px"}
+            sizes="(max-width: 1200px) 50vw, 600px"
             priority={idx === 0}
-            className={
-              idx === 0
-                ? // First image: whole bottle visible under the solid header (object-contain + top pad).
-                  "w-full object-contain object-top cursor-zoom-in pt-4 md:pt-6"
-                : "w-full object-cover cursor-zoom-in"
-            }
+            className="w-full cursor-zoom-in object-contain object-center"
             quality={idx === 0 ? 80 : 75}
-            onClick={() => {
-              if (zoomTracked.current) return;
-              zoomTracked.current = true;
-              void AnalyticsTracker.trackEvent({
-                eventType: "image_zoomed",
-                eventCategory: "engagement",
-                metadata: {
-                  productId: product.id,
-                  imageIndex: idx,
-                },
-              });
-            }}
+            onClick={() => trackZoom(idx)}
           />
-        );
-      })}
-    </>
+        ))}
+      </>
+    );
+  }
+
+  const current = validImages[index]!;
+
+  return (
+    <div
+      ref={plateRef}
+      className="relative flex h-full w-full items-center justify-center outline-none"
+      tabIndex={multi ? 0 : undefined}
+      role={multi ? "group" : undefined}
+      aria-roledescription={multi ? "carousel" : undefined}
+      aria-label={
+        multi
+          ? t("product.pdp.galleryLabel", {
+              current: index + 1,
+              total,
+            })
+          : undefined
+      }
+      data-testid="pdp-desktop-gallery"
+      data-gallery-index={index}
+      data-gallery-count={total}
+    >
+      <Image
+        key={`${current.url}-${index}`}
+        src={current.url}
+        alt={current.altText || product.title}
+        width={current.width || 600}
+        height={current.height || 600}
+        sizes="(max-width: 1200px) 50vw, 600px"
+        priority={index === 0}
+        className="h-full w-full cursor-zoom-in object-contain object-center p-0"
+        quality={index === 0 ? 80 : 75}
+        onClick={() => trackZoom(index)}
+      />
+
+      {multi ? (
+        <div
+          className={cn(
+            "absolute bottom-5 right-5 z-10 flex items-stretch overflow-hidden",
+            "rounded-md border border-border bg-popover text-foreground",
+            "divide-x divide-border",
+          )}
+          data-testid="pdp-gallery-controls"
+        >
+          <button
+            type="button"
+            onClick={goPrev}
+            aria-label={t("product.pdp.galleryPrevious")}
+            data-testid="pdp-gallery-prev"
+            className={cn(
+              "flex h-11 w-11 min-h-[44px] items-center justify-center",
+              "hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2",
+            )}
+          >
+            <ChevronLeft className="h-5 w-5" aria-hidden />
+          </button>
+          <div
+            className="flex min-h-[44px] items-center px-2.5 text-xs font-medium tabular-nums"
+            data-testid="pdp-gallery-counter"
+            aria-live="polite"
+          >
+            {index + 1} / {total}
+          </div>
+          <button
+            type="button"
+            onClick={goNext}
+            aria-label={t("product.pdp.galleryNext")}
+            data-testid="pdp-gallery-next"
+            className={cn(
+              "flex h-11 w-11 min-h-[44px] items-center justify-center",
+              "hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2",
+            )}
+          >
+            <ChevronRight className="h-5 w-5" aria-hidden />
+          </button>
+        </div>
+      ) : null}
+    </div>
   );
 };
