@@ -8,7 +8,10 @@ import {
   createInstabeeOrder,
 } from "@/lib/instabee/home-delivery";
 import { sendLabelsEmail } from "@/lib/email/instabee-labels";
-import { emitCheckoutCompletedOnce } from "@/lib/analytics/emit-checkout-completed";
+import {
+  emitCheckoutCompletedOnce,
+  resolveCheckoutAnalyticsSessionId,
+} from "@/lib/analytics/emit-checkout-completed";
 import { shouldDispatchInstabeeBudbeeHome } from "@/lib/commerce/fulfillment-channel-pipeline";
 import { assertDirectBoxWebhookDispatchIdempotent } from "@/lib/commerce/direct-box-payment-contract";
 import {
@@ -143,7 +146,7 @@ async function handlePaymentIntentSucceededWebhook(
     try {
       const { data: reservationRow } = await supabase
         .from("order_reservations")
-        .select("id, total_sek, is_test_purchase, user_id")
+        .select("id, total_sek, is_test_purchase, user_id, session_id, visitor_id")
         .eq("id", reservationId)
         .maybeSingle();
 
@@ -157,6 +160,12 @@ async function handlePaymentIntentSucceededWebhook(
         0,
       );
 
+      // Client sid: reservation row (confirm) → PI metadata → else server_ fallback.
+      const clientSessionId = resolveCheckoutAnalyticsSessionId(
+        reservationRow?.session_id,
+        paymentIntent.metadata?.analytics_session_id,
+      );
+
       void emitCheckoutCompletedOnce({
         reservationId,
         bottleCount: bottleCount || null,
@@ -168,6 +177,11 @@ async function handlePaymentIntentSucceededWebhook(
         chargeId,
         source: "stripe_webhook",
         userId: reservationRow?.user_id ?? null,
+        visitorId:
+          typeof reservationRow?.visitor_id === "string"
+            ? reservationRow.visitor_id
+            : null,
+        sessionId: clientSessionId,
         internal: reservationRow?.is_test_purchase === true,
       });
     } catch (analyticsError) {
