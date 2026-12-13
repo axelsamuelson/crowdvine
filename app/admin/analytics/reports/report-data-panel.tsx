@@ -47,13 +47,12 @@ type Props = {
   initialKind?: FieldKind;
 };
 
-const TYPE_LABEL: Record<FieldTypeBadge, string> = {
-  datum: "datum",
-  text: "text",
+/** Metric type badges only (dimensions show no badge). */
+const METRIC_TYPE_BADGE: Partial<Record<FieldTypeBadge, string>> = {
   antal: "antal",
+  kronor: "kronor",
   andel: "andel",
   tid: "tid",
-  kronor: "kronor",
 };
 
 function groupFields(fields: FieldCatalogEntry[]): {
@@ -77,25 +76,32 @@ function groupFields(fields: FieldCatalogEntry[]): {
   return groups;
 }
 
-function DescriptionPane({ field }: { field: FieldCatalogEntry | null }) {
-  if (!field) {
-    return (
-      <div className="hidden space-y-3 border-l border-gray-200 bg-gray-50 p-4 dark:border-[#1F1F23] dark:bg-zinc-900/70 sm:block">
-        <p className="text-sm text-gray-500 dark:text-zinc-400">
-          Håll över eller välj ett fält för att se beskrivningen.
-        </p>
-      </div>
-    );
-  }
-  return (
-    <div className="space-y-3 border-t border-gray-200 bg-gray-50 p-4 dark:border-[#1F1F23] dark:bg-zinc-900/70 sm:border-l sm:border-t-0">
+function DescriptionPane({
+  field,
+  variant,
+}: {
+  field: FieldCatalogEntry | null;
+  /** Desktop column fills height; mobile sits under the list. */
+  variant: "column" | "mobile";
+}) {
+  const metricBadge =
+    field?.kind === "metric" ? METRIC_TYPE_BADGE[field.type] : undefined;
+
+  const body = !field ? (
+    <p className="text-sm text-gray-500 dark:text-zinc-400">
+      Håll över eller välj ett fält för att se beskrivningen.
+    </p>
+  ) : (
+    <>
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-base font-semibold text-gray-900 dark:text-white">
           {field.label}
         </h3>
-        <span className="inline-flex rounded-md bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-zinc-800 dark:text-zinc-300">
-          {TYPE_LABEL[field.type]}
-        </span>
+        {metricBadge ? (
+          <span className="inline-flex rounded-md bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-zinc-800 dark:text-zinc-300">
+            {metricBadge}
+          </span>
+        ) : null}
         {field.comingSoon ? (
           <span className="inline-flex items-center gap-1 rounded-md bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium text-gray-500 dark:bg-zinc-800 dark:text-zinc-400">
             <Clock className="h-3 w-3" aria-hidden />
@@ -119,6 +125,20 @@ function DescriptionPane({ field }: { field: FieldCatalogEntry | null }) {
       <div className="pt-1">
         <HowWeCountButton labeled />
       </div>
+    </>
+  );
+
+  if (variant === "column") {
+    return (
+      <aside className="hidden min-h-0 self-stretch flex-col space-y-3 overflow-y-auto border-l border-gray-200 bg-white p-4 dark:border-[#1F1F23] dark:bg-[#0F0F12] sm:flex">
+        {body}
+      </aside>
+    );
+  }
+
+  return (
+    <div className="space-y-3 border-t border-gray-200 bg-white p-4 dark:border-[#1F1F23] dark:bg-[#0F0F12] sm:hidden">
+      {body}
     </div>
   );
 }
@@ -356,45 +376,51 @@ export function ReportDataPanel({
           </div>
         </div>
 
-        {/* Mobile category chips */}
-        <div className="flex gap-2 overflow-x-auto border-b border-gray-200 p-3 sm:hidden dark:border-[#1F1F23]">
-          <button
-            type="button"
-            className={cn(
-              "shrink-0 rounded-md px-3 py-1.5 text-sm",
-              categoryId === "all"
-                ? "bg-gray-100 font-medium text-gray-900 dark:bg-zinc-800 dark:text-white"
-                : "text-gray-700 dark:text-gray-300",
-            )}
-            onClick={() => selectCategory("all")}
-          >
-            {allLabel}
-          </button>
-          {categories.map((c) => (
+        {/* Mobile category chips — soft right fade signals horizontal scroll */}
+        <div className="relative border-b border-gray-200 sm:hidden dark:border-[#1F1F23]">
+          <div className="flex gap-2 overflow-x-auto p-3 pr-8">
             <button
-              key={c.id}
               type="button"
               className={cn(
-                "inline-flex shrink-0 items-center gap-1 rounded-md px-3 py-1.5 text-sm",
-                categoryId === c.id
+                "shrink-0 rounded-md px-3 py-1.5 text-sm",
+                categoryId === "all"
                   ? "bg-gray-100 font-medium text-gray-900 dark:bg-zinc-800 dark:text-white"
-                  : c.comingSoon
-                    ? "text-gray-400"
-                    : "text-gray-700 dark:text-gray-300",
+                  : "text-gray-700 dark:text-gray-300",
               )}
-              onClick={() => selectCategory(c.id)}
+              onClick={() => selectCategory("all")}
             >
-              {c.label}
-              {c.comingSoon ? (
-                <span className="rounded-md bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium text-gray-500 dark:bg-zinc-800">
-                  Snart
-                </span>
-              ) : null}
+              {allLabel}
             </button>
-          ))}
+            {categories.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                className={cn(
+                  "inline-flex shrink-0 items-center gap-1 rounded-md px-3 py-1.5 text-sm",
+                  categoryId === c.id
+                    ? "bg-gray-100 font-medium text-gray-900 dark:bg-zinc-800 dark:text-white"
+                    : c.comingSoon
+                      ? "text-gray-400"
+                      : "text-gray-700 dark:text-gray-300",
+                )}
+                onClick={() => selectCategory(c.id)}
+              >
+                {c.label}
+                {c.comingSoon ? (
+                  <span className="rounded-md bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium text-gray-500 dark:bg-zinc-800">
+                    Snart
+                  </span>
+                ) : null}
+              </button>
+            ))}
+          </div>
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-white from-40% to-transparent dark:from-[#0F0F12]"
+          />
         </div>
 
-        <div className="grid min-h-0 flex-1 grid-cols-1 sm:grid-cols-[200px_1fr_290px]">
+        <div className="grid min-h-0 flex-1 grid-cols-1 sm:grid-cols-[200px_minmax(0,1fr)_260px]">
           {/* Desktop categories */}
           <div className="hidden space-y-0.5 overflow-y-auto border-r border-gray-200 p-3 sm:block dark:border-[#1F1F23]">
             <button
@@ -519,15 +545,10 @@ export function ReportDataPanel({
             )}
           </div>
 
-          <div className="hidden min-h-0 overflow-y-auto sm:block">
-            <DescriptionPane field={focused} />
-          </div>
+          <DescriptionPane field={focused} variant="column" />
         </div>
 
-        {/* Mobile description under list */}
-        <div className="sm:hidden">
-          <DescriptionPane field={focused} />
-        </div>
+        <DescriptionPane field={focused} variant="mobile" />
 
         <div className="sticky bottom-0 flex flex-shrink-0 items-center justify-between gap-3 border-t border-gray-200 bg-white p-3 dark:border-[#1F1F23] dark:bg-[#0F0F12]">
           <p className="min-w-0 truncate text-xs text-gray-500 dark:text-zinc-400">

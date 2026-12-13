@@ -108,7 +108,7 @@ export function ReportDataCard({ config, onChange, onOpenPanel }: Props) {
           className={ADMIN_REPORTS_OUTLINE_BUTTON_CLASS}
           onClick={onOpenPanel}
         >
-          <Plus className="h-3.5 w-3.5" aria-hidden />
+          <Plus className="size-3.5" strokeWidth={2} aria-hidden />
           Lägg till data
         </Button>
       </div>
