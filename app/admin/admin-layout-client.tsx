@@ -235,7 +235,7 @@ function AdminLayoutInner({
           <div
             className={
               fullWidthReports
-                ? "mx-auto min-h-0 w-full max-w-none"
+                ? "min-h-0 w-full max-w-none"
                 : "mx-auto min-h-0 max-w-5xl"
             }
           >

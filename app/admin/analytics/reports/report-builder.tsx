@@ -16,6 +16,7 @@ import {
 import { LowNBanner } from "../v2/low-n-banner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import {
   ADMIN_PAGE_PRIMARY_BUTTON_CLASS,
   ADMIN_REPORTS_OUTLINE_BUTTON_CLASS,
@@ -291,7 +292,7 @@ export function ReportBuilder({
     config.metrics.length > result.chart.series.length;
 
   const headerActions = (
-    <div className="flex shrink-0 flex-wrap items-center gap-2">
+    <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
       {dirty ? (
         <span className="inline-flex rounded-md bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
           Osparade ändringar
@@ -300,7 +301,7 @@ export function ReportBuilder({
       <Button
         variant="outline"
         size="sm"
-        className={ADMIN_REPORTS_OUTLINE_BUTTON_CLASS}
+        className={`${ADMIN_REPORTS_OUTLINE_BUTTON_CLASS} hidden sm:inline-flex`}
         onClick={exportCsv}
         disabled={!result}
       >
@@ -310,7 +311,7 @@ export function ReportBuilder({
       <Button
         variant="outline"
         size="sm"
-        className={ADMIN_REPORTS_OUTLINE_BUTTON_CLASS}
+        className={`${ADMIN_REPORTS_OUTLINE_BUTTON_CLASS} hidden sm:inline-flex`}
         onClick={() => void save(true)}
         disabled={saving}
       >
@@ -336,6 +337,20 @@ export function ReportBuilder({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          <DropdownMenuItem
+            className="sm:hidden"
+            disabled={!result}
+            onClick={exportCsv}
+          >
+            Exportera CSV
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className="sm:hidden"
+            disabled={saving}
+            onClick={() => void save(true)}
+          >
+            Spara som ny
+          </DropdownMenuItem>
           <DropdownMenuItem
             disabled={!reportId || saving}
             onClick={() => void duplicate()}
@@ -376,11 +391,11 @@ export function ReportBuilder({
 
   const mainContent = (
     <div className="min-w-0 flex-1 space-y-5 px-6 py-6">
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+        <div className="min-w-0 w-full flex-1 space-y-1">
           <Link
             href="/admin/analytics/reports"
-            className="mb-1 inline-flex items-center gap-1 text-xs text-gray-500 hover:text-gray-900 dark:text-zinc-400 dark:hover:text-white"
+            className="inline-flex items-center gap-1 text-xs text-gray-500 hover:text-gray-900 dark:text-zinc-400 dark:hover:text-white"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
             Rapporter
@@ -394,19 +409,19 @@ export function ReportBuilder({
               onKeyDown={(e) => {
                 if (e.key === "Enter") setEditingName(false);
               }}
-              className="admin-form-fields max-w-xl text-2xl font-bold"
+              className="admin-form-fields w-full text-2xl font-bold"
               aria-label="Rapportnamn"
             />
           ) : (
             <h1
-              className="cursor-text text-2xl font-bold text-gray-900 dark:text-white"
+              className="w-full cursor-text text-2xl font-bold text-gray-900 dark:text-white"
               onClick={() => setEditingName(true)}
               title="Klicka för att redigera namnet"
             >
               {name}
             </h1>
           )}
-          <Input
+          <Textarea
             value={config.description ?? ""}
             onChange={(e) =>
               onConfigChange({
@@ -415,7 +430,8 @@ export function ReportBuilder({
               })
             }
             placeholder="Beskrivning (valfritt)"
-            className="mt-1 max-w-xl border-0 bg-transparent px-0 text-sm text-gray-500 shadow-none focus-visible:ring-0 dark:text-zinc-400"
+            rows={2}
+            className="mt-1 min-h-[2.5rem] w-full resize-y overflow-visible whitespace-pre-wrap break-words border-0 bg-transparent px-0 text-sm text-gray-500 shadow-none focus-visible:ring-0 dark:text-zinc-400"
             aria-label="Rapportbeskrivning"
           />
         </div>
@@ -528,10 +544,10 @@ export function ReportBuilder({
 
   return (
     <>
-      <div className="flex min-h-[calc(100dvh-4rem)] items-stretch">
+      <div className="flex w-full min-h-[calc(100dvh-4rem)] items-stretch">
         {mainContent}
         {panelReady && !panelHidden ? (
-          <div className="hidden lg:flex">
+          <div className="hidden lg:flex lg:shrink-0">
             <ReportSidePanel
               config={config}
               onChange={onConfigChange}

@@ -82,11 +82,11 @@ export function ReportDataCard({ config, onChange, onOpenPanel }: Props) {
               {config.dimensions.length} av 2
             </span>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-3 lg:flex-nowrap">
             <span className="w-24 shrink-0 text-xs font-medium uppercase tracking-widest text-zinc-500">
               Mått
             </span>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex min-w-0 flex-wrap gap-1.5 lg:flex-nowrap">
               {config.metrics.map((m) => (
                 <Chip
                   key={m}
