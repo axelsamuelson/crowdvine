@@ -35,7 +35,9 @@ export const REPORT_METRICS = [
   "checkout_sessions",
   "purchase_sessions",
   "purchases",
+  "purchases_net",
   "purchase_value_sek",
+  "purchase_value_net_sek",
   "conversion_rate",
   "median_duration_s",
 ] as const;
@@ -80,10 +82,53 @@ export const METRIC_LABELS_SV: Record<ReportMetric, string> = {
   cart_sessions: "Lade i varukorg",
   checkout_sessions: "Påbörjade kassan",
   purchase_sessions: "Köp-sessioner",
-  purchases: "Slutförda reservationer",
-  purchase_value_sek: "Köpvärde",
+  purchases: "Slutförda reservationer (brutto)",
+  purchases_net: "Slutförda reservationer (netto)",
+  purchase_value_sek: "Köpvärde brutto (SEK)",
+  purchase_value_net_sek: "Köpvärde netto (SEK)",
   conversion_rate: "Konvertering",
   median_duration_s: "Median sessionstid",
+};
+
+/**
+ * Short labels for reports list metric chips only.
+ * Full METRIC_LABELS_SV stays for table headers, data panel, CSV, etc.
+ */
+export const METRIC_CHIP_LABELS_SV: Partial<Record<ReportMetric, string>> = {
+  purchases: "Reservationer brutto",
+  purchases_net: "Reservationer netto",
+  purchase_value_sek: "Köpvärde brutto",
+  purchase_value_net_sek: "Köpvärde netto",
+};
+
+export function metricChipLabel(metric: string): string {
+  const key = metric as ReportMetric;
+  return METRIC_CHIP_LABELS_SV[key] ?? METRIC_LABELS_SV[key] ?? metric;
+}
+
+/** Field descriptions for the metric catalog (Lägg till data / tooltips). */
+export const METRIC_DESCRIPTIONS_SV: Record<ReportMetric, string> = {
+  sessions: "Antal rena besök (sessioner) efter botfilter.",
+  visitors: "Unika besökare bland rena sessioner.",
+  page_views: "Sidvisningar i rena sessioner.",
+  engaged: "Besök som räknas som engagerade.",
+  engagement_rate: "Andel engagerade besök.",
+  bounce_rate: "Andel besök som inte är engagerade.",
+  plp_sessions: "Besök som nådde produktlistan.",
+  pdp_sessions: "Besök som nådde en produktsida.",
+  cart_sessions: "Besök där någon lade till vin.",
+  checkout_sessions: "Besök som öppnade kassan.",
+  purchase_sessions: "Besök med minst en kopplad slutförd reservation.",
+  purchases:
+    "Alla slutförda reservationer, även de som senare annullerats eller återbetalats.",
+  purchases_net:
+    "Slutförda reservationer minus annullerade och återbetalda. Räknas på reservationens datum, så tidigare perioder kan ändras om en reservation annulleras eller återbetalas senare.",
+  purchase_value_sek:
+    "Köpvärde för alla slutförda reservationer, före annulleringar och återbetalningar.",
+  purchase_value_net_sek:
+    "Köpvärde för slutförda reservationer som inte annullerats eller återbetalats. Delvis återbetalda räknas som helt återbetalda. Räknas på reservationens datum, så tidigare perioder kan ändras.",
+  conversion_rate: "Andel besök med minst en kopplad slutförd reservation.",
+  median_duration_s: "Median sessionstid i sekunder.",
 };
 
 const RATE_METRICS = new Set<ReportMetric>([

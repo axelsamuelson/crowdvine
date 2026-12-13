@@ -91,7 +91,9 @@ const ZERO_METRICS = new Set<ReportMetric>([
   "checkout_sessions",
   "purchase_sessions",
   "purchases",
+  "purchases_net",
   "purchase_value_sek",
+  "purchase_value_net_sek",
 ]);
 
 const NON_ADDITIVE_METRICS = new Set<ReportMetric>([
@@ -108,7 +110,7 @@ export function isNonAdditiveMetric(m: string): boolean {
 
 function metricFormat(m: ReportMetric): ReportChart["yFormat"] {
   if (isRateMetric(m)) return "percent";
-  if (m === "purchase_value_sek") return "sek";
+  if (m === "purchase_value_sek" || m === "purchase_value_net_sek") return "sek";
   if (m === "median_duration_s") return "duration";
   return "number";
 }

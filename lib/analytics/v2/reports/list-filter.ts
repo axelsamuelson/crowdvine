@@ -6,6 +6,7 @@
 import {
   DIMENSION_LABELS_SV,
   METRIC_LABELS_SV,
+  metricChipLabel,
   type ReportConfig,
   type ReportDimension,
   type ReportMetric,
@@ -75,7 +76,7 @@ export function metricChipLabels(
   metrics: string[],
   max = 3,
 ): { shown: string[]; extra: number } {
-  const labels = metrics.map((m) => METRIC_LABELS_SV[m as ReportMetric] ?? m);
+  const labels = metrics.map((m) => metricChipLabel(m));
   if (labels.length <= max) return { shown: labels, extra: 0 };
   return { shown: labels.slice(0, max), extra: labels.length - max };
 }

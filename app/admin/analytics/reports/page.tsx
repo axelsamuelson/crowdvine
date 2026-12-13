@@ -85,13 +85,13 @@ function MetricChips({ metrics }: { metrics: string[] }) {
       {shown.map((label) => (
         <span
           key={label}
-          className="inline-flex rounded-md bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700 dark:bg-zinc-800 dark:text-zinc-300"
+          className="inline-flex whitespace-nowrap rounded-md bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700 dark:bg-zinc-800 dark:text-zinc-300"
         >
           {label}
         </span>
       ))}
       {extra > 0 ? (
-        <span className="inline-flex rounded-md bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-500 dark:bg-zinc-800 dark:text-zinc-400">
+        <span className="inline-flex whitespace-nowrap rounded-md bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-500 dark:bg-zinc-800 dark:text-zinc-400">
           +{extra}
         </span>
       ) : null}

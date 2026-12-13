@@ -31,7 +31,10 @@ function formatMetricForCsv(
     // Swedish decimal comma, percent as 0–100 with 1 decimal
     return `${(value * 100).toFixed(1).replace(".", ",")}`;
   }
-  if (metric === "purchase_value_sek") {
+  if (
+    metric === "purchase_value_sek" ||
+    metric === "purchase_value_net_sek"
+  ) {
     return value.toFixed(2).replace(".", ",");
   }
   if (metric === "median_duration_s") {

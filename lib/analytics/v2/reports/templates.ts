@@ -11,23 +11,17 @@ import {
   type ReportMetric,
 } from "@/lib/analytics/v2/reports/config";
 
-/** Short list note under the monthly order template (Axel: gross now, net later). */
-export const PURCHASE_VALUE_GROSS_NOTE = "Netto kommer snart";
-
 /**
- * Gross order metrics currently returned by analytics_reports_rpc.
- * Axel decided there will be gross and net; net excludes cancelled/refunded
- * and is not in the RPC yet.
- *
- * TODO(later PR, needs migration): when the RPC whitelist adds *net*
- * metrics, change this array only — e.g.
- *   ["purchases", "purchase_value_sek", "purchases_net"]
- * Do not invent net keys here; unknown metrics 400 from parseReportConfigStrict.
- * RPC still allows max 5 metrics per report.
+ * Ordrar metrics for the monthly order-value template (Axel 2026-12-13):
+ * brutto + netto reservation count and purchase value.
+ * RPC allows max 5 metrics per report — conversion_rate is omitted here
+ * so purchase_sessions + the four Ordrar keys fit.
  */
-const GROSS_ORDER_METRICS = [
+const ORDER_VALUE_METRICS = [
   "purchases",
+  "purchases_net",
   "purchase_value_sek",
+  "purchase_value_net_sek",
 ] as const satisfies readonly ReportMetric[];
 
 export type StandardReportTemplate = {
@@ -143,15 +137,13 @@ export function getStandardReportTemplates(
       slug: "kop-och-ordervarde-per-manad",
       name: "Köp och ordervärde per månad",
       description:
-        "Köp-sessioner, reservationer och köpvärde per månad. Visar brutto.",
-      note: PURCHASE_VALUE_GROSS_NOTE,
+        "Köp-sessioner, reservationer och köpvärde per månad (brutto och netto).",
       config: buildConfig(
         {
           dimensions: ["month"],
           metrics: [
             "purchase_sessions",
-            ...GROSS_ORDER_METRICS,
-            "conversion_rate",
+            ...ORDER_VALUE_METRICS,
           ],
           datePreset: "since_earliest",
           chartType: "bar",
