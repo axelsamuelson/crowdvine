@@ -1,0 +1,389 @@
+/**
+ * Analytics Rapporter — Zod config schema, catalogs, defaults, deprecate strip.
+ */
+
+import { z } from "zod";
+import {
+  ANALYTICS_V2_EARLIEST,
+  defaultDateRange,
+} from "@/lib/analytics/v2/filters";
+
+export const REPORT_DIMENSIONS = [
+  "day",
+  "week",
+  "month",
+  "channel",
+  "device",
+  "country",
+  "market",
+  "landing_type",
+  "landing_path",
+  "language",
+  "referrer_domain",
+] as const;
+
+export const REPORT_METRICS = [
+  "sessions",
+  "visitors",
+  "page_views",
+  "engaged",
+  "engagement_rate",
+  "bounce_rate",
+  "plp_sessions",
+  "pdp_sessions",
+  "cart_sessions",
+  "checkout_sessions",
+  "purchase_sessions",
+  "purchases",
+  "purchase_value_sek",
+  "conversion_rate",
+  "median_duration_s",
+] as const;
+
+export const TIME_DIMENSIONS = ["day", "week", "month"] as const;
+export const HIGH_CARDINALITY_DIMENSIONS = [
+  "landing_path",
+  "referrer_domain",
+  "country",
+] as const;
+
+export type ReportDimension = (typeof REPORT_DIMENSIONS)[number];
+export type ReportMetric = (typeof REPORT_METRICS)[number];
+export type ReportChartType = "line" | "bar" | "bar_horizontal";
+export type ReportDatePreset = "last_28" | "last_30" | "since_earliest" | "custom";
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+export const DIMENSION_LABELS_SV: Record<ReportDimension, string> = {
+  day: "Dag",
+  week: "Vecka",
+  month: "Månad",
+  channel: "Kanal",
+  device: "Enhet",
+  country: "Land",
+  market: "Marknad",
+  landing_type: "Landningstyp",
+  landing_path: "Landningssida",
+  language: "Språk",
+  referrer_domain: "Hänvisande domän",
+};
+
+export const METRIC_LABELS_SV: Record<ReportMetric, string> = {
+  sessions: "Besök",
+  visitors: "Unika besökare",
+  page_views: "Sidvisningar",
+  engaged: "Engagerade besök",
+  engagement_rate: "Engagemangsgrad",
+  bounce_rate: "Avvisningsfrekvens",
+  plp_sessions: "Såg produktlista",
+  pdp_sessions: "Såg produktsida",
+  cart_sessions: "Lade i varukorg",
+  checkout_sessions: "Påbörjade kassan",
+  purchase_sessions: "Köp-sessioner",
+  purchases: "Slutförda reservationer",
+  purchase_value_sek: "Köpvärde",
+  conversion_rate: "Konvertering",
+  median_duration_s: "Median sessionstid",
+};
+
+const RATE_METRICS = new Set<ReportMetric>([
+  "engagement_rate",
+  "bounce_rate",
+  "conversion_rate",
+]);
+
+export function isRateMetric(m: string): boolean {
+  return RATE_METRICS.has(m as ReportMetric);
+}
+
+export function isTimeDimension(d: string): boolean {
+  return (TIME_DIMENSIONS as readonly string[]).includes(d);
+}
+
+export function isHighCardinalityDimension(d: string): boolean {
+  return (HIGH_CARDINALITY_DIMENSIONS as readonly string[]).includes(d);
+}
+
+export function defaultChartType(dim1: ReportDimension): ReportChartType {
+  if (isTimeDimension(dim1)) return "line";
+  if (dim1 === "landing_path" || dim1 === "referrer_domain") {
+    return "bar_horizontal";
+  }
+  return "bar";
+}
+
+function uniqueStrings(arr: string[]): boolean {
+  return new Set(arr).size === arr.length;
+}
+
+const dimEnum = z.enum(REPORT_DIMENSIONS);
+const metricEnum = z.enum(REPORT_METRICS);
+
+export const reportConfigSchema = z
+  .object({
+    site: z.enum(["pact", "dirtywine"]),
+    datePreset: z
+      .enum(["last_28", "last_30", "since_earliest", "custom"])
+      .default("last_28"),
+    from: z.string().regex(DATE_RE),
+    to: z.string().regex(DATE_RE),
+    dimensions: z.array(dimEnum).min(1).max(2),
+    metrics: z.array(metricEnum).min(1).max(5),
+    market: z.string().default("all"),
+    country: z.string().nullable().optional(),
+    channel: z.string().nullable().optional(),
+    device: z
+      .enum(["mobile", "desktop", "tablet"])
+      .nullable()
+      .optional(),
+    invited: z.enum(["include", "exclude", "only"]).default("include"),
+    sortKey: z.string().optional(),
+    sortDir: z.enum(["asc", "desc"]).optional(),
+    chartType: z.enum(["line", "bar", "bar_horizontal"]).optional(),
+  })
+  .superRefine((val, ctx) => {
+    if (!uniqueStrings(val.dimensions)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Duplicate dimensions",
+        path: ["dimensions"],
+      });
+    }
+    if (!uniqueStrings(val.metrics)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Duplicate metrics",
+        path: ["metrics"],
+      });
+    }
+    const timeCount = val.dimensions.filter(isTimeDimension).length;
+    if (timeCount > 1) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "At most one time dimension",
+        path: ["dimensions"],
+      });
+    }
+    if (val.from < ANALYTICS_V2_EARLIEST) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `from must be >= ${ANALYTICS_V2_EARLIEST}`,
+        path: ["from"],
+      });
+    }
+    if (val.to < ANALYTICS_V2_EARLIEST) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `to must be >= ${ANALYTICS_V2_EARLIEST}`,
+        path: ["to"],
+      });
+    }
+    if (val.from > val.to) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "from must be <= to",
+        path: ["from"],
+      });
+    }
+  });
+
+export type ReportConfig = z.infer<typeof reportConfigSchema>;
+
+export const DEPRECATED_STRIP_WARNING =
+  "Rapporten använder ett val som inte längre stöds";
+
+/** Strip unknown/deprecated dim/metric keys; return warnings (Swedish). */
+export function stripDeprecatedConfig(raw: unknown): {
+  config: Partial<ReportConfig> & Record<string, unknown>;
+  warnings: string[];
+} {
+  const warnings: string[] = [];
+  const obj =
+    raw && typeof raw === "object" ? { ...(raw as Record<string, unknown>) } : {};
+
+  if (Array.isArray(obj.dimensions)) {
+    const kept: string[] = [];
+    for (const d of obj.dimensions) {
+      if (typeof d === "string" && (REPORT_DIMENSIONS as readonly string[]).includes(d)) {
+        kept.push(d);
+      } else {
+        warnings.push(DEPRECATED_STRIP_WARNING);
+      }
+    }
+    obj.dimensions = kept;
+  }
+
+  if (Array.isArray(obj.metrics)) {
+    const kept: string[] = [];
+    for (const m of obj.metrics) {
+      if (typeof m === "string" && (REPORT_METRICS as readonly string[]).includes(m)) {
+        kept.push(m);
+      } else {
+        warnings.push(DEPRECATED_STRIP_WARNING);
+      }
+    }
+    obj.metrics = kept;
+  }
+
+  return {
+    config: obj,
+    warnings: [...new Set(warnings)],
+  };
+}
+
+export function resolveDateRange(
+  preset: ReportDatePreset,
+  from?: string,
+  to?: string,
+  now: Date | number = Date.now(),
+): { from: string; to: string; datePreset: ReportDatePreset } {
+  if (preset === "last_28") {
+    const r = defaultDateRange(28, now);
+    return { ...r, datePreset: "last_28" };
+  }
+  if (preset === "last_30") {
+    const r = defaultDateRange(30, now);
+    return { ...r, datePreset: "last_30" };
+  }
+  if (preset === "since_earliest") {
+    const r = defaultDateRange(28, now);
+    return { from: ANALYTICS_V2_EARLIEST, to: r.to, datePreset: "since_earliest" };
+  }
+  let f = from && DATE_RE.test(from) ? from : ANALYTICS_V2_EARLIEST;
+  let t = to && DATE_RE.test(to) ? to : defaultDateRange(28, now).to;
+  if (f < ANALYTICS_V2_EARLIEST) f = ANALYTICS_V2_EARLIEST;
+  if (t < ANALYTICS_V2_EARLIEST) t = ANALYTICS_V2_EARLIEST;
+  if (f > t) {
+    const tmp = f;
+    f = t;
+    t = tmp;
+  }
+  return { from: f, to: t, datePreset: "custom" };
+}
+
+export function createDefaultReportConfig(
+  now: Date | number = Date.now(),
+): ReportConfig {
+  const range = resolveDateRange("last_28", undefined, undefined, now);
+  const dimensions: ReportDimension[] = ["day"];
+  const metrics: ReportMetric[] = ["sessions"];
+  return reportConfigSchema.parse({
+    site: "pact",
+    datePreset: range.datePreset,
+    from: range.from,
+    to: range.to,
+    dimensions,
+    metrics,
+    market: "all",
+    invited: "include",
+    sortKey: "day",
+    sortDir: "asc",
+    chartType: "line",
+  });
+}
+
+/** Normalize sort defaults: time dim → asc on dim1; else first metric desc. */
+export function withSortDefaults(config: ReportConfig): ReportConfig {
+  const dim1 = config.dimensions[0]!;
+  let sortKey = config.sortKey;
+  let sortDir = config.sortDir;
+  if (!sortKey) {
+    if (isTimeDimension(dim1)) {
+      sortKey = dim1;
+      sortDir = sortDir ?? "asc";
+    } else {
+      sortKey = config.metrics[0]!;
+      sortDir = sortDir ?? "desc";
+    }
+  }
+  if (!sortDir) {
+    sortDir = isTimeDimension(dim1) && sortKey === dim1 ? "asc" : "desc";
+  }
+  const chartType = config.chartType ?? defaultChartType(dim1);
+  return { ...config, sortKey, sortDir, chartType };
+}
+
+/** Payload for analytics_reports_rpc (absolute dates + whitelist keys only). */
+export function toRpcConfig(config: ReportConfig): Record<string, unknown> {
+  const c = withSortDefaults(config);
+  const sortKey =
+    c.sortKey === c.dimensions[0] || c.sortKey === "d1"
+      ? "d1"
+      : c.sortKey;
+  return {
+    site: c.site,
+    from: c.from,
+    to: c.to,
+    dimensions: c.dimensions,
+    metrics: c.metrics,
+    market: c.market,
+    country: c.country ?? null,
+    channel: c.channel ?? null,
+    device: c.device ?? null,
+    invited: c.invited,
+    sortKey,
+    sortDir: c.sortDir,
+  };
+}
+
+export function formatDimensionsLabel(dims: string[]): string {
+  return dims
+    .map((d) => DIMENSION_LABELS_SV[d as ReportDimension] ?? d)
+    .join(" × ");
+}
+
+export function formatMetricsSummary(metrics: string[], max = 3): string {
+  const labels = metrics.map(
+    (m) => METRIC_LABELS_SV[m as ReportMetric] ?? m,
+  );
+  if (labels.length <= max) return labels.join(", ");
+  const shown = labels.slice(0, max).join(", ");
+  return `${shown} +${labels.length - max}`;
+}
+
+export function formatDateRangeLabel(config: {
+  datePreset?: string;
+  from: string;
+  to: string;
+}): string {
+  if (config.datePreset === "last_28") return "Senaste 28 dagarna";
+  if (config.datePreset === "last_30") return "Senaste 30 dagarna";
+  if (config.datePreset === "since_earliest") return "Sedan 2026-08-07";
+  return `${config.from} – ${config.to}`;
+}
+
+export function parseAndValidateReportConfig(raw: unknown):
+  | { ok: true; config: ReportConfig; warnings: string[] }
+  | { ok: false; error: string; warnings: string[] } {
+  const { config: stripped, warnings } = stripDeprecatedConfig(raw);
+  if (
+    Array.isArray(stripped.dimensions) &&
+    stripped.dimensions.length === 0
+  ) {
+    return {
+      ok: false,
+      error: "Rapporten saknar giltiga dimensioner",
+      warnings,
+    };
+  }
+  if (Array.isArray(stripped.metrics) && stripped.metrics.length === 0) {
+    return {
+      ok: false,
+      error: "Rapporten saknar giltiga metrics",
+      warnings,
+    };
+  }
+  const parsed = reportConfigSchema.safeParse(stripped);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Ogiltig rapportkonfiguration",
+      warnings,
+    };
+  }
+  return {
+    ok: true,
+    config: withSortDefaults(parsed.data),
+    warnings,
+  };
+}

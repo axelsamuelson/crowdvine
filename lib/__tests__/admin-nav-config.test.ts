@@ -82,8 +82,16 @@ describe("admin nav config (ops approval 648d5e92 / f297c243 step 1)", () => {
         "/admin/analytics/produkter",
         "/admin/analytics/releaser",
         "/admin/analytics/datakvalitet",
+        "/admin/analytics/reports",
       ]),
     );
+    const analysHrefs = analys!.items.map((i) => i.href);
+    const dataIdx = analysHrefs.indexOf("/admin/analytics/datakvalitet");
+    const reportsIdx = analysHrefs.indexOf("/admin/analytics/reports");
+    const b2bIdx = analysHrefs.indexOf("/admin/analytics/b2b");
+    expect(reportsIdx).toBe(dataIdx + 1);
+    expect(b2bIdx).toBe(reportsIdx + 1);
+    expect(analys!.items[reportsIdx]?.name).toBe("Rapporter");
     expect(names).toContain("Användare");
     expect(names).toContain("Producenter");
     expect(names).toContain("Källor");
