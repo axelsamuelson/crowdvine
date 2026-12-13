@@ -293,15 +293,13 @@ export default function ReportsListPage() {
             <ScrollTable minWidth="720px" edgeFade={false} fixed>
               <thead>
                 <tr className="border-b border-gray-200 text-xs font-medium text-gray-600 dark:border-[#1F1F23] dark:text-zinc-400">
-                  <th className="w-[30%] py-2 pl-4 pr-3 font-medium">Namn</th>
+                  <th className="w-[27%] py-2 pl-4 pr-3 font-medium">Namn</th>
                   <th className="w-[12%] whitespace-nowrap px-3 py-2 font-medium">
                     Dimensioner
                   </th>
-                  <th className="px-3 py-2 font-medium">Mått</th>
+                  <th className="w-[18%] px-3 py-2 font-medium">Mått</th>
+                  <th className="w-[16%] px-3 py-2 font-medium">Period</th>
                   <th className="w-[14%] whitespace-nowrap px-3 py-2 font-medium">
-                    Period
-                  </th>
-                  <th className="w-[12%] whitespace-nowrap px-3 py-2 font-medium">
                     Senast ändrad
                   </th>
                   <th className="w-[88px] px-3 py-2 font-medium">
@@ -480,8 +478,11 @@ function ReportRow({
       <td className="px-3 py-3 align-top">
         <MetricChips metrics={entry.config.metrics ?? []} />
       </td>
-      <td className="whitespace-nowrap px-3 py-3 align-top text-sm text-gray-700 dark:text-gray-300">
-        {formatDateRangeLabel(entry.config)}
+      <td className="px-3 py-3 align-top text-sm text-gray-700 dark:text-gray-300">
+        {/* Allow wrap at en-dash so custom ranges never collide with Senast. */}
+        <span className="inline-block max-w-full [overflow-wrap:anywhere]">
+          {formatDateRangeLabel(entry.config)}
+        </span>
       </td>
       <td className="whitespace-nowrap px-3 py-3 align-top text-sm tabular-nums text-gray-700 dark:text-gray-300">
         <span className="text-gray-700 dark:text-gray-300">
