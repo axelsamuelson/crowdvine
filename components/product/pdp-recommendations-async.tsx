@@ -1,27 +1,30 @@
 import { Suspense } from "react";
 
+import { ProducerBand } from "@/components/product/producer-band";
 import { PdpRecommendationsSection } from "@/components/product/pdp-recommendations-section";
-import { PdpSiblingWinesSection } from "@/components/product/pdp-sibling-wines-section";
 import { fetchPdpRecommendationsForWine } from "@/lib/crowdvine/pdp-recommendations-data";
 import type { AppLocale } from "@/lib/i18n/locale";
+import { generateProducerSlug } from "@/lib/producer-handle";
+import { producerDisplayName } from "@/lib/producer-display-name";
+import { loadProducerBandMeta } from "@/lib/product/producer-band-meta";
+import { selectProducerBandSiblings } from "@/lib/product/producer-band";
 import type { PdpRecommendationsResult } from "@/lib/product/recommendations";
-import { pickPdpSiblingWines } from "@/lib/product/pdp-sibling-wines";
 import type { Product } from "@/lib/shopify/types";
 
 async function PdpRecommendationsBody({
   product,
   locale,
-  host,
+  isB2BSite,
   recommendationsPromise,
 }: {
   product: Product;
   locale: AppLocale;
-  host: string | null;
+  isB2BSite: boolean;
   recommendationsPromise?: Promise<PdpRecommendationsResult | null>;
 }) {
   const recommendations =
     (await (recommendationsPromise ??
-      fetchPdpRecommendationsForWine(product, { host }).catch(() => ({
+      fetchPdpRecommendationsForWine(product, { isB2BSite }).catch(() => ({
         sameProducer: [],
         similar: [],
         items: [],
@@ -31,22 +34,46 @@ async function PdpRecommendationsBody({
       items: [],
     };
 
+  const shownProducerName = producerDisplayName({
+    name: product.producerName,
+    display_name: product.producerDisplayName,
+  });
+
+  const producerSlug =
+    product.producerName?.trim() &&
+    product.producerName.trim() !== "Unknown Producer"
+      ? generateProducerSlug(product.producerName)
+      : null;
+
   const siblingWines =
     product.productType === "wine" && recommendations.sameProducer.length
-      ? pickPdpSiblingWines(
+      ? selectProducerBandSiblings(
           product,
           recommendations.sameProducer.map((r) => r.product),
-          3,
         )
       : [];
 
+  const producerMeta =
+    product.productType === "wine" && shownProducerName
+      ? await loadProducerBandMeta(producerSlug, locale).catch(() => null)
+      : null;
+
   return (
     <>
-      {siblingWines.length > 0 && product.producerName ? (
-        <PdpSiblingWinesSection
-          producerName={product.producerName}
+      {product.productType === "wine" && shownProducerName ? (
+        <ProducerBand
+          producerName={shownProducerName}
+          producerSlug={producerSlug}
           locale={locale}
-          wines={siblingWines}
+          siblingWines={siblingWines}
+          intro={producerMeta?.intro ?? null}
+          location={
+            producerMeta?.location ?? {
+              name: product.producerName,
+              region: product.producerLocation?.region ?? null,
+              subregion: product.producerLocation?.subregion ?? null,
+            }
+          }
           productId={product.id}
         />
       ) : null}
@@ -62,16 +89,16 @@ async function PdpRecommendationsBody({
   );
 }
 
-/** Streams PDP recommendations (+ sibling strip) without blocking above-the-fold HTML. */
+/** Streams PDP recommendations (+ ProducerBand) without blocking above-the-fold HTML. */
 export function PdpRecommendationsAsync({
   product,
   locale,
-  host = null,
+  isB2BSite = false,
   recommendationsPromise,
 }: {
   product: Product;
   locale: AppLocale;
-  host?: string | null;
+  isB2BSite?: boolean;
   /** Prefetched in parallel with competitor/pallet work. */
   recommendationsPromise?: Promise<PdpRecommendationsResult | null>;
 }) {
@@ -82,7 +109,7 @@ export function PdpRecommendationsAsync({
       <PdpRecommendationsBody
         product={product}
         locale={locale}
-        host={host}
+        isB2BSite={isB2BSite}
         recommendationsPromise={recommendationsPromise}
       />
     </Suspense>

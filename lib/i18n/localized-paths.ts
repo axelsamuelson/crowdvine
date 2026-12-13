@@ -1,5 +1,6 @@
 import { aboutPathForLocale } from "@/lib/i18n/about-page-content";
 import type { AppLocale } from "@/lib/i18n/locale";
+import { switchLegalPath } from "@/lib/i18n/legal-paths";
 import { producersDirectoryPathForLocale } from "@/lib/i18n/producers-directory";
 import {
   getWineCategoryEn,
@@ -42,6 +43,9 @@ export function alternateLanguagePath(
 ): string {
   const path = pathname.split("?")[0]?.split("#")[0] || "/";
   if (path === "/" || path === "/en") return homePathForLocale(locale);
+
+  const legal = switchLegalPath(path, locale);
+  if (legal) return legal;
 
   const product = path.match(/^\/(product|produkt)\/([^/]+)\/?$/);
   if (product) return productPublicPath(decodeURIComponent(product[2]), locale);

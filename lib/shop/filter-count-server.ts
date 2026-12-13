@@ -39,6 +39,7 @@ export function countActiveShopFilters(
   count += arrayParam("fgrape").length;
   count += arrayParam("ffarming").length;
   count += arrayParam("fsource").length;
+  count += arrayParam("fpack").length;
   const regionSlugs = parseWineRegionParam(searchParams.region);
   count += regionSlugs.length;
   if (

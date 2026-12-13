@@ -60,6 +60,7 @@ export default function VinPage() {
       <MainShopContent
         searchParams={Promise.resolve({})}
         locale="sv"
+        isB2BSite={false}
       />
     </Suspense>
   );

@@ -67,6 +67,10 @@ function formatPaymentStatus(status: string | null | undefined): string {
       return "Payment failed";
     case "expired":
       return "Expired";
+    case "refunded":
+      return "Refunded";
+    case "partially_refunded":
+      return "Partially refunded";
     case "cancelled":
       return "Cancelled";
     default:
@@ -83,6 +87,8 @@ function paymentBadgeClass(status: string | null | undefined): string {
     case "failed":
     case "expired":
       return "bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400";
+    case "refunded":
+    case "partially_refunded":
     case "cancelled":
       return "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-zinc-400";
     default:

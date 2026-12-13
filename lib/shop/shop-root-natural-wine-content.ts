@@ -111,8 +111,14 @@ export function getShopRootNaturalWineContent(
   const base = locale === "sv" ? SV : EN;
   if (options?.isB2BSite) {
     return {
-      ...base,
+      h1: locale === "sv" ? "Sortiment" : "Assortment",
       intro: locale === "sv" ? SV_DIRTYWINE_INTRO : EN_DIRTYWINE_INTRO,
+      contentHeading: "",
+      longDescription: "",
+      tastingProfile: [],
+      foodPairing: "",
+      aboutText: "",
+      faq: [],
     };
   }
   return base;

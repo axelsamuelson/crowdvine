@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 
 import {
@@ -19,7 +18,6 @@ import { cn } from "@/lib/utils";
 import { fetchIndexableProducersFromDb } from "@/lib/crowdvine/indexable-producers";
 import { getProducerBySlugForLocale } from "@/lib/crowdvine/producer-by-slug-data";
 import { fetchCollectionProductsData } from "@/lib/crowdvine/products-data";
-import { isB2BHost } from "@/lib/b2b-site";
 import { generateProducerSlug } from "@/lib/producer-handle";
 import type { AppLocale } from "@/lib/i18n/locale";
 import {
@@ -63,7 +61,8 @@ import {
   producerPublicHeading,
   resolveProducerWinemakerForTitle,
 } from "@/lib/seo/producer-profile-metadata";
-import { getSiteConfig } from "@/lib/site-config-server";
+import { DIRTY_WINE_CONFIG } from "@/lib/site-config";
+import { getPublicSiteConfig } from "@/lib/site-config-server";
 import { getCategoryUrlForGrape } from "@/lib/wine-categories";
 
 type ProducerPayload = {
@@ -113,13 +112,12 @@ export async function fetchProducerBySlugForLocale(
   return getProducerBySlugForLocale(slug, locale);
 }
 
-async function winesVisibleOnRequestHost<T extends { id: string }>(
+async function winesVisibleForSite<T extends { id: string }>(
   producerId: string,
   wines: T[],
+  isB2BSite: boolean,
 ): Promise<T[]> {
-  const headerList = await headers();
-  const host = headerList.get("x-forwarded-host") ?? headerList.get("host");
-  if (!isB2BHost(host)) return wines;
+  if (!isB2BSite) return wines;
 
   const visible = await fetchCollectionProductsData(producerId, {
     isB2BSite: true,
@@ -213,11 +211,11 @@ export async function buildProducerPublicMetadata(
   slug: string,
   locale: AppLocale,
   pathSegment: ProducerPathSegment,
+  isB2BSite = false,
 ): Promise<Metadata> {
-  const [data, config] = await Promise.all([
-    fetchProducerBySlugForLocale(slug, locale),
-    getSiteConfig(),
-  ]);
+  const data = await fetchProducerBySlugForLocale(slug, locale);
+  const config = isB2BSite ? DIRTY_WINE_CONFIG : getPublicSiteConfig();
+  const origin = isB2BSite ? DIRTY_WINE_CONFIG.baseUrl : PACT_PUBLIC_ORIGIN;
 
   if (!data?.producer) {
     notFound();
@@ -225,7 +223,7 @@ export async function buildProducerPublicMetadata(
 
   const { name, display_name, region, bio_short, contact_name } = data.producer;
   const urls = producerPageUrls(slug);
-  const canonical = `${PACT_PUBLIC_ORIGIN}${producerPagePath(slug, pathSegment)}`;
+  const canonical = `${origin}${producerPagePath(slug, pathSegment)}`;
   const winemakerName = resolveProducerWinemakerForTitle(slug, contact_name);
   const pageTitle = categoryPageTitle(
     producerPublicDocumentTitle(name, locale, region, {
@@ -240,9 +238,10 @@ export async function buildProducerPublicMetadata(
     region,
   });
 
-  const visibleWines = await winesVisibleOnRequestHost(
+  const visibleWines = await winesVisibleForSite(
     data.producer.id,
     data.wines,
+    isB2BSite,
   );
 
   return {
@@ -256,14 +255,16 @@ export async function buildProducerPublicMetadata(
           },
         }
       : {}),
-    alternates: {
-      canonical,
-      languages: {
-        "sv-SE": urls.sv,
-        en: urls.en,
-        "x-default": urls.xDefault,
-      },
-    },
+    alternates: isB2BSite
+      ? { canonical }
+      : {
+          canonical,
+          languages: {
+            "sv-SE": urls.sv,
+            en: urls.en,
+            "x-default": urls.xDefault,
+          },
+        },
     openGraph: {
       title: pageTitle,
       description: pageDescription,
@@ -279,21 +280,25 @@ export async function renderProducerPublicPage(options: {
   slug: string;
   locale: AppLocale;
   pathSegment: ProducerPathSegment;
+  isB2BSite?: boolean;
 }) {
   const { slug, locale, pathSegment } = options;
-  const [data, config, producersForMapRaw] = await Promise.all([
+  const isB2BSite = options.isB2BSite === true;
+  const [data, producersForMapRaw] = await Promise.all([
     fetchProducerBySlugForLocale(slug, locale),
-    getSiteConfig(),
     fetchIndexableProducersFromDb(
       "id, name, region, subregion, lat, lon",
     ),
   ]);
+  const config = isB2BSite ? DIRTY_WINE_CONFIG : getPublicSiteConfig();
+  const origin = isB2BSite ? DIRTY_WINE_CONFIG.baseUrl : PACT_PUBLIC_ORIGIN;
 
   if (!data?.producer) notFound();
 
-  const visibleWines = await winesVisibleOnRequestHost(
+  const visibleWines = await winesVisibleForSite(
     data.producer.id,
     data.wines,
+    isB2BSite,
   );
   const { producer } = data;
   const wines = visibleWines;
@@ -436,7 +441,7 @@ export async function renderProducerPublicPage(options: {
     })),
   ];
 
-  const producerPageUrl = `${PACT_PUBLIC_ORIGIN}${producerPagePath(slug, pathSegment)}`;
+  const producerPageUrl = `${origin}${producerPagePath(slug, pathSegment)}`;
   const productPathSegment = pathSegment === "producers" ? "product" : "produkt";
 
   const shownProducerName = producerDisplayName(producer);
@@ -512,18 +517,22 @@ export async function renderProducerPublicPage(options: {
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify(producerJsonLd),
-        }}
-      />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify(breadcrumbJsonLd),
-        }}
-      />
+      {isB2BSite ? null : (
+        <>
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{
+              __html: JSON.stringify(producerJsonLd),
+            }}
+          />
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{
+              __html: JSON.stringify(breadcrumbJsonLd),
+            }}
+          />
+        </>
+      )}
       <div
         className={cn(
           "min-h-screen pt-top-spacing",
@@ -655,7 +664,7 @@ export async function renderProducerPublicPage(options: {
             </section>
           ) : null}
 
-          {mentionedGuides.length > 0 ? (
+          {!isB2BSite && mentionedGuides.length > 0 ? (
             <section className="mt-12 border-t pt-10">
               <h2 className="text-xl font-semibold">{guidesHeading}</h2>
               <ProducerGuideList guides={mentionedGuides} />

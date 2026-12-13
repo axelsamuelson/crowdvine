@@ -45,7 +45,10 @@ export function ProductBreadcrumbs({
   const shopPath = shopPathForLocale(context.locale);
 
   return (
-    <Breadcrumb className={cn("col-span-full mb-4 md:mb-8", className)}>
+    <Breadcrumb
+      data-testid="product-breadcrumbs"
+      className={cn("col-span-full mb-4 md:mb-8", className)}
+    >
       <BreadcrumbList>
         <BreadcrumbItem>
           <BreadcrumbLink asChild>

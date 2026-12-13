@@ -1,11 +1,15 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_PRODUCER_BOXES,
   PRODUCER_BOXES_COPY,
   PRODUCER_BOXES_FAQ,
+  PRODUCER_BOXES_INTRO_PRICE_SHOWN,
   PRODUCER_BOXES_PUBLISHED,
   isProducerBoxesPath,
   pactProducerBoxesRedirectUrl,
+  producerBoxesIntro,
   producerBoxesSitemapPaths,
   resolveProducerBoxesTargetPath,
   type ProducerBoxDefinition,
@@ -90,6 +94,12 @@ describe("producer boxes", () => {
     expect(PRODUCER_BOXES_COPY.sv.intro.startsWith(
       "En naturvinslåda hos PACT är en vinlåda med sex flaskor från samma producent i Languedoc.",
     )).toBe(true);
+    expect(PRODUCER_BOXES_COPY.sv.intro).toContain(
+      PRODUCER_BOXES_INTRO_PRICE_SHOWN.sv.se,
+    );
+    expect(PRODUCER_BOXES_COPY.en.intro).toContain(
+      PRODUCER_BOXES_INTRO_PRICE_SHOWN.en.se,
+    );
     expect(PRODUCER_BOXES_FAQ.sv[0]?.answer).toBe(
       "En vinlåda med sex flaskor naturvin från samma producent, sammansatt av PACT.",
     );
@@ -97,6 +107,37 @@ describe("producer boxes", () => {
     expect(PRODUCER_BOXES_COPY.en.meta.toLowerCase()).toContain("natural wine box");
     expect(PRODUCER_BOXES_COPY.en.meta).toContain("six bottles");
     expect(PRODUCER_BOXES_COPY.en.meta.toLowerCase()).toContain("producer");
+  });
+
+  it("swaps the intro price sentence by ship-to display currency (SE / US / NO)", () => {
+    expect(producerBoxesIntro("sv", "SE")).toBe(PRODUCER_BOXES_COPY.sv.intro);
+    expect(producerBoxesIntro("en", "SE")).toBe(PRODUCER_BOXES_COPY.en.intro);
+    expect(producerBoxesIntro("sv", "SE")).toContain(
+      "Priset visas i kronor inklusive moms.",
+    );
+    expect(producerBoxesIntro("en", "SE")).toContain(
+      "The price is shown in kronor including VAT.",
+    );
+
+    const usSv = producerBoxesIntro("sv", "US");
+    expect(usSv).toContain(
+      "Priset visas i USD, omräknat från kronor inklusive moms. Du betalar i SEK.",
+    );
+    expect(usSv).not.toContain("Priset visas i kronor inklusive moms.");
+    expect(usSv).not.toMatch(/USD.*USD/);
+
+    const usEn = producerBoxesIntro("en", "US");
+    expect(usEn).toContain(
+      "The price is shown in USD, converted from SEK including VAT. You pay in SEK.",
+    );
+    expect(usEn).not.toContain("The price is shown in kronor including VAT.");
+
+    expect(producerBoxesIntro("sv", "NO")).toContain(
+      "Priset visas i NOK, omräknat från kronor inklusive moms. Du betalar i SEK.",
+    );
+    expect(producerBoxesIntro("en", "NO")).toContain(
+      "The price is shown in NOK, converted from SEK including VAT. You pay in SEK.",
+    );
   });
 
   it("does not use em dashes in the default copy", () => {
@@ -356,6 +397,18 @@ describe("producer boxes", () => {
     await expect(
       getShopLayoutResultsCount("/wine/natural-wine-box", {}),
     ).resolves.toBeUndefined();
+  });
+
+  it("box page wraps SEK totals in ApproxShipToPrice for foreign ship-to", () => {
+    const pageSrc = readFileSync(
+      resolve(process.cwd(), "components/producer-boxes/producer-boxes-page.tsx"),
+      "utf8",
+    );
+    expect(pageSrc).toMatch(/ApproxShipToPrice/);
+    expect(pageSrc).toMatch(
+      /ApproxShipToPrice\s+sek=\{box\.totalCents \/ 100\}/,
+    );
+    expect(pageSrc).toMatch(/formatSek\(box\.totalCents\)/);
   });
 
   it("redirects dirtywine and legacy box paths to pact producer-box landings", () => {
