@@ -171,13 +171,13 @@ describe("standard report templates", () => {
       "Alla slutförda reservationer, även de som senare annullerats eller återbetalats.",
     );
     expect(METRIC_DESCRIPTIONS_SV.purchases_net).toBe(
-      "Slutförda reservationer minus annullerade och återbetalda.",
+      "Slutförda reservationer minus annullerade och återbetalda. Räknas på reservationens datum, så tidigare perioder kan ändras om en reservation annulleras eller återbetalas senare.",
     );
     expect(METRIC_DESCRIPTIONS_SV.purchase_value_sek).toBe(
       "Köpvärde för alla slutförda reservationer, före annulleringar och återbetalningar.",
     );
     expect(METRIC_DESCRIPTIONS_SV.purchase_value_net_sek).toBe(
-      "Köpvärde minus annullerade och återbetalda belopp.",
+      "Köpvärde för slutförda reservationer som inte annullerats eller återbetalats. Delvis återbetalda räknas som helt återbetalda. Räknas på reservationens datum, så tidigare perioder kan ändras.",
     );
     for (const m of REPORT_METRICS) {
       expect(METRIC_LABELS_SV[m].length).toBeGreaterThan(0);

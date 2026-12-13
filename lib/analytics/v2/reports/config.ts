@@ -106,11 +106,11 @@ export const METRIC_DESCRIPTIONS_SV: Record<ReportMetric, string> = {
   purchases:
     "Alla slutförda reservationer, även de som senare annullerats eller återbetalats.",
   purchases_net:
-    "Slutförda reservationer minus annullerade och återbetalda.",
+    "Slutförda reservationer minus annullerade och återbetalda. Räknas på reservationens datum, så tidigare perioder kan ändras om en reservation annulleras eller återbetalas senare.",
   purchase_value_sek:
     "Köpvärde för alla slutförda reservationer, före annulleringar och återbetalningar.",
   purchase_value_net_sek:
-    "Köpvärde minus annullerade och återbetalda belopp.",
+    "Köpvärde för slutförda reservationer som inte annullerats eller återbetalats. Delvis återbetalda räknas som helt återbetalda. Räknas på reservationens datum, så tidigare perioder kan ändras.",
   conversion_rate: "Andel besök med minst en kopplad slutförd reservation.",
   median_duration_s: "Median sessionstid i sekunder.",
 };

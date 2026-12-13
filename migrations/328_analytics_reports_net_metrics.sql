@@ -4,6 +4,8 @@
 --
 -- Cancelled := order_reservations.cancelled_at IS NOT NULL
 --           OR lower(status) IN ('cancelled','canceled')
+--           OR lower(status_before_archive) IN ('cancelled','canceled')
+--             (archiving overwrites status with 'archived'; see migrations/241)
 -- Refunded  := payment_status IN ('refunded','partially_refunded')
 --   (CHECK: migrations/322_order_reservations_payment_status_refunded.sql)
 --
@@ -217,6 +219,7 @@ BEGIN
       CASE
         WHEN o.cancelled_at IS NOT NULL
           OR lower(COALESCE(o.status, '')) IN ('cancelled', 'canceled')
+          OR lower(COALESCE(o.status_before_archive, '')) IN ('cancelled', 'canceled')
           OR lower(COALESCE(o.payment_status, '')) IN ('refunded', 'partially_refunded')
         THEN 0::bigint
         ELSE 1::bigint
@@ -224,6 +227,7 @@ BEGIN
       CASE
         WHEN o.cancelled_at IS NOT NULL
           OR lower(COALESCE(o.status, '')) IN ('cancelled', 'canceled')
+          OR lower(COALESCE(o.status_before_archive, '')) IN ('cancelled', 'canceled')
           OR lower(COALESCE(o.payment_status, '')) IN ('refunded', 'partially_refunded')
         THEN 0::numeric
         ELSE analytics_purchase_value_sek(
