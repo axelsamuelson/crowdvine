@@ -236,20 +236,37 @@ export function ReportBuilder({
   return (
     <ReportsShell hideHeader>
       <div className="space-y-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <Input
+                value={name}
+                onChange={(e) => setName(e.target.value.slice(0, 120))}
+                className="max-w-md text-lg font-semibold"
+                aria-label="Rapportnamn"
+              />
+              {dirty ? (
+                <Badge
+                  variant="outline"
+                  className="border-amber-300 text-amber-700 dark:border-amber-800 dark:text-amber-400"
+                >
+                  Osparade ändringar
+                </Badge>
+              ) : null}
+              <HowWeCountButton />
+            </div>
             <Input
-              value={name}
-              onChange={(e) => setName(e.target.value.slice(0, 120))}
-              className="max-w-md text-lg font-semibold"
-              aria-label="Rapportnamn"
+              value={config.description ?? ""}
+              onChange={(e) =>
+                onConfigChange({
+                  ...config,
+                  description: e.target.value.slice(0, 500) || undefined,
+                })
+              }
+              placeholder="Beskrivning (valfritt)"
+              className="max-w-xl border-0 bg-transparent px-0 text-sm text-gray-500 shadow-none focus-visible:ring-0 dark:text-zinc-400"
+              aria-label="Rapportbeskrivning"
             />
-            {dirty ? (
-              <Badge variant="outline" className="border-amber-300 text-amber-700">
-                Osparade ändringar
-              </Badge>
-            ) : null}
-            <HowWeCountButton />
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button
