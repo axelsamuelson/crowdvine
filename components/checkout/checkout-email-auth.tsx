@@ -4,6 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  buildAuthEmailLinkSentMetadata,
+  buildAuthEmailStepAbandonedMetadata,
+} from "@/lib/analytics/auth-event-metadata";
 import { AnalyticsTracker } from "@/lib/analytics/event-tracker";
 import {
   claimSignupCompletedOnce,
@@ -139,17 +143,10 @@ export function CheckoutEmailAuth({
         void AnalyticsTracker.trackEvent({
           eventType: "auth_email_step_abandoned",
           eventCategory: "auth",
-          metadata: {
-            last_field: lastFieldRef.current,
-            ...(entered
-              ? {
-                  email: entered,
-                  email_domain: entered.includes("@")
-                    ? entered.split("@")[1]?.toLowerCase() ?? null
-                    : null,
-                }
-              : {}),
-          },
+          metadata: buildAuthEmailStepAbandonedMetadata({
+            lastField: lastFieldRef.current,
+            email: entered,
+          }),
           keepalive: true,
         });
       }
@@ -183,13 +180,10 @@ export function CheckoutEmailAuth({
       void AnalyticsTracker.trackEvent({
         eventType: "auth_email_link_sent",
         eventCategory: "auth",
-        metadata: {
+        metadata: buildAuthEmailLinkSentMetadata({
           source: "checkout",
           email: trimmed,
-          email_domain: trimmed.includes("@")
-            ? trimmed.split("@")[1]?.toLowerCase() ?? null
-            : null,
-        },
+        }),
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Kunde inte skicka länk");

@@ -69,7 +69,10 @@ import {
   type OutboundEconomicsInput,
   type WineEconomicsFields,
 } from "@/lib/reservation-economics-snapshot";
-import { createOrGetOutboundFreightQuote } from "@/lib/outbound-freight-quotes";
+import {
+  createOrGetOutboundFreightQuote,
+  PACT_OUTBOUND_SELECTED_SURCHARGE_CODES,
+} from "@/lib/outbound-freight-quotes";
 import { maybeLogOutboundShippingQuoteFailed } from "@/lib/analytics/shipping-quote-failed";
 import {
   CHECKOUT_UNSUPPORTED_COUNTRY_USER_MESSAGE,
@@ -1286,8 +1289,9 @@ export async function POST(request: Request) {
           };
         },
       );
-      // Non-exit promos may still use order+shipping; exit path recomputes wine-only.
-      const promoCartValue = Math.max(0, subtotalSek + shippingSek);
+      // Promo % / fixed SEK base is wine (subtotal) only — never include shipping.
+      // Exit path still recomputes eligible wine lines inside validate.
+      const promoCartValue = Math.max(0, subtotalSek);
       // Buyer email: prefer address (what was typed in checkout) so email-locked
       // guest codes match the delivery field; fall back to session email.
       const promoBuyerEmail =
@@ -1694,6 +1698,9 @@ export async function POST(request: Request) {
         destinationCountry: String(address.countryCode || "SE"),
         destinationPostalCode: outboundPostalRaw,
         bottleCount: checkoutBottleCount,
+        // Internal Instabee age-check cost (DIGITAL_ID, 5 SEK/parcel). Does not
+        // change customer-facing shipping revenue or checkout UI.
+        selectedSurchargeCodes: [...PACT_OUTBOUND_SELECTED_SURCHARGE_CODES],
       });
     } catch (outboundErr) {
       outboundQuoteThrew = true;

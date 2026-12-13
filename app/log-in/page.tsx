@@ -127,7 +127,7 @@ export default function LogInPage() {
           await AnalyticsTracker.trackEvent({
             eventType: "user_first_login",
             eventCategory: "auth",
-            metadata: { email },
+            metadata: {},
           });
         } catch (trackingError) {
           console.error("Failed to track login event:", trackingError);
