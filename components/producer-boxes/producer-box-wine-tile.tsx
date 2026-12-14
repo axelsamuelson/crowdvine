@@ -82,8 +82,9 @@ export function ProducerBoxWineTile({ product, index = 0 }: Props) {
       </HoverPrefetchLink>
 
       <div className="pointer-events-none absolute inset-0 p-1.5 md:p-2">
-        <div className="flex w-full items-start justify-between gap-1.5">
-          <div className="min-w-0 flex-1 pr-1">
+        {/* Title flex-1 min-w-0 + reserved price column — never collide at lg:6 / 1024. */}
+        <div className="flex w-full items-start gap-2">
+          <div className="min-w-0 flex-1 overflow-hidden">
             <p
               lang={context.locale}
               title={product.title}
@@ -108,7 +109,7 @@ export function ProducerBoxWineTile({ product, index = 0 }: Props) {
               listPriceSek ?? (Number(amount) || undefined)
             }
             currency={currencyCode}
-            className="shrink-0 text-right"
+            className="w-[4.25rem] shrink-0 text-right md:w-[4.75rem] lg:w-[4.25rem]"
           >
             <MemberPrice
               amount={amount}
