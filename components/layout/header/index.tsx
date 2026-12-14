@@ -140,7 +140,7 @@ export function Header({
           "box-border h-[var(--top-spacing)] border-b border-border/40 bg-background px-sides",
         isDirtywineSite
           ? "flex items-center justify-between p-sides md:grid md:grid-cols-12 md:items-start md:gap-sides"
-          : "grid grid-cols-3 items-center md:flex md:items-center md:justify-between md:gap-sides",
+          : "grid grid-cols-3 items-center md:flex md:items-center md:justify-between md:gap-10 xl:gap-12",
       )}
     >
       <div className="relative z-[60] block flex-none md:hidden">
