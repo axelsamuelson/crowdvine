@@ -28,8 +28,9 @@ type Props = {
 
 /**
  * Compact bottle tile for naturvinslåda grids.
- * Name + producer top-left, price top-right (never collides); bottle
- * object-contain on #faf5ee so it scales without crop/distortion.
+ * Header (name + producer | price) is reserved above the image so text never
+ * overlaps the bottle. Names wrap on word boundaries only (max 2 lines), then
+ * ellipsis + title attribute — never mid-word breaks.
  */
 export function ProducerBoxWineTile({ product, index = 0 }: Props) {
   const { t, context } = useTranslations();
@@ -50,52 +51,30 @@ export function ProducerBoxWineTile({ product, index = 0 }: Props) {
   return (
     <div
       className={cn(
-        "relative z-10 w-full aspect-[3/4] bg-[#faf5ee] md:aspect-square",
+        "relative z-10 flex w-full flex-col aspect-[3/4] bg-[#faf5ee] md:aspect-square",
       )}
       data-producer-box-wine-tile={product.id}
     >
-      <HoverPrefetchLink
-        href={productHref}
-        className="absolute inset-0 block focus-visible:outline-none"
-        aria-label={t("shop.viewProductAria", {
-          title: product.title,
-          price: `${amount} ${currencyCode}`,
-        })}
-      >
-        <span className="absolute inset-0 flex items-center justify-center p-2 md:p-3 lg:p-2">
-          <Image
-            src={imageUrl}
-            alt={imageToShow?.altText || product.title}
-            width={imageToShow?.width || 600}
-            height={imageToShow?.height || 600}
-            sizes={PRODUCER_BOX_TILE_IMAGE_SIZES}
-            className="max-h-full max-w-full object-contain"
-            quality={PLP_IMAGE_QUALITY}
-            priority={isAboveFold}
-            loading={isAboveFold ? "eager" : "lazy"}
-            fetchPriority={index < 2 ? "high" : isAboveFold ? "auto" : "low"}
-            placeholder={imageToShow?.thumbhash ? "blur" : undefined}
-            blurDataURL={imageToShow?.thumbhash}
-            unoptimized={isDefaultWine}
-          />
-        </span>
-      </HoverPrefetchLink>
-
-      <div className="pointer-events-none absolute inset-0 p-1.5 md:p-2">
-        {/* Title flex-1 min-w-0 + reserved price column — never collide at lg:6 / 1024. */}
+      {/* Reserved header — name/producer/price never overlay the bottle. */}
+      <div className="relative z-10 shrink-0 px-1.5 pb-1 pt-1.5 md:px-2 md:pb-1.5 md:pt-2">
         <div className="flex w-full items-start gap-2">
           <div className="min-w-0 flex-1 overflow-hidden">
             <p
               lang={context.locale}
               title={product.title}
-              className="line-clamp-2 text-[8px] font-semibold uppercase leading-tight hyphens-auto break-words md:text-[10px] lg:text-[9px] xl:text-[10px]"
+              className={cn(
+                "line-clamp-2 break-normal text-[8px] font-semibold uppercase leading-tight",
+                "md:text-[10px] lg:text-[9px] xl:text-[10px]",
+              )}
+              style={{ overflowWrap: "normal", wordBreak: "normal" }}
             >
               {product.title}
             </p>
             {shownProducerName ? (
               <p
                 title={shownProducerName}
-                className="mt-0.5 line-clamp-1 text-[7px] font-normal leading-tight text-muted-foreground md:text-[9px] lg:text-[8px]"
+                className="mt-0.5 line-clamp-1 break-normal text-[7px] font-normal leading-tight text-muted-foreground md:text-[9px] lg:text-[8px]"
+                style={{ overflowWrap: "normal", wordBreak: "normal" }}
               >
                 {shownProducerName}
               </p>
@@ -122,6 +101,33 @@ export function ProducerBoxWineTile({ product, index = 0 }: Props) {
           </PriceViewTracker>
         </div>
       </div>
+
+      <HoverPrefetchLink
+        href={productHref}
+        className="relative min-h-0 flex-1 focus-visible:outline-none"
+        aria-label={t("shop.viewProductAria", {
+          title: product.title,
+          price: `${amount} ${currencyCode}`,
+        })}
+      >
+        <span className="absolute inset-0 flex items-center justify-center p-2 md:p-3 lg:p-2">
+          <Image
+            src={imageUrl}
+            alt={imageToShow?.altText || product.title}
+            width={imageToShow?.width || 600}
+            height={imageToShow?.height || 600}
+            sizes={PRODUCER_BOX_TILE_IMAGE_SIZES}
+            className="max-h-full max-w-full object-contain"
+            quality={PLP_IMAGE_QUALITY}
+            priority={isAboveFold}
+            loading={isAboveFold ? "eager" : "lazy"}
+            fetchPriority={index < 2 ? "high" : isAboveFold ? "auto" : "low"}
+            placeholder={imageToShow?.thumbhash ? "blur" : undefined}
+            blurDataURL={imageToShow?.thumbhash}
+            unoptimized={isDefaultWine}
+          />
+        </span>
+      </HoverPrefetchLink>
     </div>
   );
 }

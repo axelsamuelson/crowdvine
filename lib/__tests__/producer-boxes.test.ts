@@ -433,6 +433,9 @@ describe("producer boxes", () => {
     expect(tileSrc).toMatch(/#faf5ee/);
     expect(tileSrc).toMatch(/whitespace-nowrap/);
     expect(tileSrc).toMatch(/line-clamp-2/);
+    expect(tileSrc).toMatch(/break-normal/);
+    expect(tileSrc).not.toMatch(/break-words|hyphens-auto|break-all/);
+    expect(tileSrc).toMatch(/flex-col/);
     expect(tileSrc).toMatch(/17vw/);
   });
 
