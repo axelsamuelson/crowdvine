@@ -123,70 +123,95 @@ export function ReportChartView({
   const gridStroke = isDark ? "#1F1F23" : "#e5e7eb";
   const axisStroke = isDark ? "#1F1F23" : "#e5e7eb";
 
+  const caption = (
+    <span className="text-xs font-medium text-gray-500 dark:text-zinc-400">
+      {captionMode === "first"
+        ? "Grafen visar första måttet:"
+        : "Grafen visar:"}
+    </span>
+  );
+
+  const legendItems = (
+    <>
+      {chart.series.map((s, i) => {
+        const hint = axisHint(s, chart, isHorizontalBar);
+        return (
+          <span
+            key={s.key}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap text-gray-900 dark:text-zinc-100"
+          >
+            <span
+              className="h-0.5 w-4 shrink-0 rounded-sm"
+              style={{ backgroundColor: COLORS[i % COLORS.length] }}
+              aria-hidden
+            />
+            {s.label}
+            {hint ? (
+              <span className="whitespace-nowrap text-xs text-gray-500 dark:text-zinc-400">
+                {hint}
+              </span>
+            ) : null}
+          </span>
+        );
+      })}
+      {extraMetricsInTable ? (
+        <span className="text-xs text-gray-400 dark:text-zinc-500">
+          · övriga valda mått visas i tabellen
+        </span>
+      ) : null}
+    </>
+  );
+
+  const lineBarToggle =
+    showLineBarToggle && onChartTypeChange && !isHorizontalBar ? (
+      <div className="inline-flex h-8 shrink-0 overflow-hidden rounded-md border border-gray-200 text-xs dark:border-[#1F1F23]">
+        <button
+          type="button"
+          className={
+            useLine
+              ? "bg-gray-900 px-3 leading-8 text-white dark:bg-white dark:text-gray-900"
+              : "px-3 leading-8 text-gray-700 dark:text-zinc-300"
+          }
+          onClick={() => onChartTypeChange("line")}
+        >
+          Linje
+        </button>
+        <button
+          type="button"
+          className={
+            !useLine
+              ? "bg-gray-900 px-3 leading-8 text-white dark:bg-white dark:text-gray-900"
+              : "px-3 leading-8 text-gray-700 dark:text-zinc-300"
+          }
+          onClick={() => onChartTypeChange("bar")}
+        >
+          Stapel
+        </button>
+      </div>
+    ) : null;
+
   return (
     <div className="space-y-2">
       {truncationBanner}
       <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-[#1F1F23] dark:bg-[#0F0F12]">
-        <div className="mb-3 flex items-start justify-between gap-3">
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
-            <span className="text-xs font-medium text-gray-500 dark:text-zinc-400">
-              {captionMode === "first"
-                ? "Grafen visar första måttet:"
-                : "Grafen visar:"}
-            </span>
-            {chart.series.map((s, i) => {
-              const hint = axisHint(s, chart, isHorizontalBar);
-              return (
-                <span
-                  key={s.key}
-                  className="inline-flex items-center gap-1.5 text-gray-900 dark:text-zinc-100"
-                >
-                  <span
-                    className="h-0.5 w-4 shrink-0 rounded-sm"
-                    style={{ backgroundColor: COLORS[i % COLORS.length] }}
-                    aria-hidden
-                  />
-                  {s.label}
-                  {hint ? (
-                    <span className="text-xs text-gray-500 dark:text-zinc-400">
-                      {hint}
-                    </span>
-                  ) : null}
-                </span>
-              );
-            })}
-            {extraMetricsInTable ? (
-              <span className="text-xs text-gray-400 dark:text-zinc-500">
-                · övriga valda mått visas i tabellen
-              </span>
-            ) : null}
+        <div className="mb-3">
+          {/* <640: caption + toggle on one row; legend full width below */}
+          <div className="flex items-center justify-between gap-3 sm:hidden">
+            {caption}
+            {lineBarToggle}
           </div>
-          {showLineBarToggle && onChartTypeChange && !isHorizontalBar ? (
-            <div className="inline-flex h-8 shrink-0 overflow-hidden rounded-md border border-gray-200 text-xs dark:border-[#1F1F23]">
-              <button
-                type="button"
-                className={
-                  useLine
-                    ? "bg-gray-900 px-3 leading-8 text-white dark:bg-white dark:text-gray-900"
-                    : "px-3 leading-8 text-gray-700 dark:text-zinc-300"
-                }
-                onClick={() => onChartTypeChange("line")}
-              >
-                Linje
-              </button>
-              <button
-                type="button"
-                className={
-                  !useLine
-                    ? "bg-gray-900 px-3 leading-8 text-white dark:bg-white dark:text-gray-900"
-                    : "px-3 leading-8 text-gray-700 dark:text-zinc-300"
-                }
-                onClick={() => onChartTypeChange("bar")}
-              >
-                Stapel
-              </button>
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm sm:hidden">
+            {legendItems}
+          </div>
+
+          {/* ≥640: caption + legend left (may wrap), toggle top-right */}
+          <div className="hidden items-start justify-between gap-3 sm:flex">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
+              {caption}
+              {legendItems}
             </div>
-          ) : null}
+            {lineBarToggle}
+          </div>
         </div>
 
         <div className={`h-[300px] w-full ${CHART_AXIS_CLASS}`}>
