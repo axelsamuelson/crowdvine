@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { ShopBreadcrumb } from "@/app/vin/components/shop-breadcrumb";
 import { ProducerBoxBottlesDisclosure } from "@/components/producer-boxes/producer-box-bottles-disclosure";
 import { ProducerBoxCardC4b } from "@/components/producer-boxes/producer-box-card-c4b";
+import { ProducerBoxChangeSelection } from "@/components/producer-boxes/producer-box-change-selection";
 import { ProducerBoxesFaq } from "@/components/producer-boxes/producer-boxes-faq";
 import { ProducerBoxPackshot } from "@/components/producer-boxes/producer-box-packshot";
 import {
@@ -21,6 +22,7 @@ import { GEO_COUNTRY_COOKIE } from "@/lib/analytics/visitor-identity";
 import { b2cWholeKronorFromOre } from "@/lib/cart/b2c-line-pricing";
 import { SHIP_TO_COOKIE } from "@/lib/checkout/ship-to-gate";
 import {
+  DIRECT_BOX_DEFAULT_SHIPPING_PER_BOX_ORE,
   directBoxUnitPriceSek,
   getDirectBoxPriceMarkupPercent,
 } from "@/lib/commerce/direct-box-pricing";
@@ -43,6 +45,10 @@ import {
   producerBoxesIntro,
   type ProducerBoxTextLink,
 } from "@/lib/producer-boxes/config";
+import {
+  preferredWineIdsFromSlots,
+  quantitiesFromBoxSlots,
+} from "@/lib/producer-boxes/change-selection";
 import { resolveProducerBoxDirectDisplay } from "@/lib/producer-boxes/direct-display-pricing";
 import { loadResolvedProducerBoxes } from "@/lib/producer-boxes/load";
 import {
@@ -435,6 +441,27 @@ export async function ProducerBoxesPage({ locale }: { locale: AppLocale }) {
                           ));
                         })}
                       </div>
+
+                      {box.producerId ? (
+                        <ProducerBoxChangeSelection
+                          boxId={box.definition.id}
+                          producerId={box.producerId}
+                          producerName={producerLabel}
+                          locale={locale}
+                          initialQuantities={quantitiesFromBoxSlots(box.slots)}
+                          preferredWineIds={preferredWineIdsFromSlots(box.slots)}
+                          shippingSek={
+                            display?.shippingSek ??
+                            DIRECT_BOX_DEFAULT_SHIPPING_PER_BOX_ORE / 100
+                          }
+                          label={copy.changeSelection}
+                          ariaLabel={copy.changeSelectionAria.replace(
+                            "{producer}",
+                            producerLabel,
+                          )}
+                          disabled={!box.purchasable}
+                        />
+                      ) : null}
                     </ProducerBoxBottlesDisclosure>
                   </div>
                 </div>
