@@ -142,4 +142,30 @@ export function mixedCaseSheetCtaEnabled(totalSelected: number): boolean {
   return changeSelectionIsComplete(totalSelected);
 }
 
+/**
+ * Shared disabled/enabled CTA copy shape for Ändra urval + PDP blandlåda.
+ * - 0 selected → "Välj 6 flaskor" / "Choose 6 bottles"
+ * - 1–5 → "Välj {6−n} flaskor till" / "Choose {n} more bottles"
+ * - 6 → add-with-price (caller formats the sum)
+ */
+export type MixedCaseSheetCtaCopy =
+  | { kind: "select_six" }
+  | { kind: "select_more"; n: number }
+  | { kind: "add_with_price" };
+
+export function mixedCaseSheetCtaCopy(
+  totalSelected: number,
+): MixedCaseSheetCtaCopy {
+  if (changeSelectionIsComplete(totalSelected)) {
+    return { kind: "add_with_price" };
+  }
+  if (totalSelected <= 0) {
+    return { kind: "select_six" };
+  }
+  return {
+    kind: "select_more",
+    n: changeSelectionRemaining(totalSelected),
+  };
+}
+
 export { DIRECT_BOX_PACK_BOTTLES, PRODUCER_BOX_BOTTLE_COUNT };

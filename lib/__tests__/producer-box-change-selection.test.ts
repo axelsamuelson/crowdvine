@@ -10,6 +10,7 @@ import {
   changeSelectionIsComplete,
   changeSelectionRemaining,
   mergePrefillQuantities,
+  mixedCaseSheetCtaCopy,
   mixedCaseSheetCtaEnabled,
   partitionWinesForChangeSelection,
   preferredWineIdsFromSlots,
@@ -178,6 +179,15 @@ describe("producer-box change selection", () => {
       directBoxUnitPriceSek(b2cWholeKronorFromOre(20858), markup) * 2,
     );
     expect(mixedCaseSheetCtaEnabled(2)).toBe(false);
+  });
+
+  it("shared sheet CTA copy: 0 → select six, 4 → 2 more, 6 → add with price", () => {
+    expect(mixedCaseSheetCtaCopy(0)).toEqual({ kind: "select_six" });
+    expect(mixedCaseSheetCtaCopy(4)).toEqual({ kind: "select_more", n: 2 });
+    expect(mixedCaseSheetCtaCopy(6)).toEqual({ kind: "add_with_price" });
+    expect(mixedCaseSheetCtaEnabled(0)).toBe(false);
+    expect(mixedCaseSheetCtaEnabled(4)).toBe(false);
+    expect(mixedCaseSheetCtaEnabled(6)).toBe(true);
   });
 
   it("orders box wines first, then more-from extras", () => {

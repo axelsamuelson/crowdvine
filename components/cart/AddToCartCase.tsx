@@ -64,9 +64,9 @@ import {
 import {
   changeSelectionBlocksPlus,
   changeSelectionIsComplete,
-  changeSelectionRemaining,
   changeSelectionUnitPriceSek,
   mergePrefillQuantities,
+  mixedCaseSheetCtaCopy,
   mixedCaseSheetCtaEnabled,
   partitionWinesForChangeSelection,
   sumChangeSelectionBoxPriceSek,
@@ -816,14 +816,15 @@ export function AddToCartCase({
   const detailUnitPrice = (wine: ProducerWineRow) =>
     changeSelectionUnitPriceSek(wine.base_price_cents, markupPercent);
 
-  const sheetComplete = changeSelectionIsComplete(totalSelected);
-  const footerCtaLabel = sheetComplete
-    ? t("cart.changeSelectionAddWithPrice", {
-        price: formatSek(sheetBoxPriceSek, { round: "round" }),
-      })
-    : t("cart.changeSelectionSelectMore", {
-        n: changeSelectionRemaining(totalSelected),
-      });
+  const sheetCtaCopy = mixedCaseSheetCtaCopy(totalSelected);
+  const footerCtaLabel =
+    sheetCtaCopy.kind === "add_with_price"
+      ? t("cart.changeSelectionAddWithPrice", {
+          price: formatSek(sheetBoxPriceSek, { round: "round" }),
+        })
+      : sheetCtaCopy.kind === "select_six"
+        ? t("cart.mixedCaseSelectSix")
+        : t("cart.changeSelectionSelectMore", { n: sheetCtaCopy.n });
   const footerCtaEnabled = mixedCaseSheetCtaEnabled(totalSelected);
 
   const mixedCaseSheet = (
@@ -1127,12 +1128,7 @@ function MixedCaseWineListPanel({
             src={w.image_url}
             alt=""
             draggable={false}
-            className={cn(
-              "pointer-events-none shrink-0 rounded object-contain bg-[#faf5ee]",
-              changeSelectionMode
-                ? "h-12 w-10 sm:h-12 sm:w-11"
-                : "size-14",
-            )}
+            className="pointer-events-none h-12 w-10 shrink-0 rounded object-contain bg-[#faf5ee] sm:h-12 sm:w-11"
           />
           <div className="pointer-events-none min-w-0 flex-1 py-0.5">
             <p className="text-sm font-medium leading-5">
@@ -1209,7 +1205,7 @@ function MixedCaseWineListPanel({
           ) : null}
         </div>
       ) : (
-        <ul className="space-y-4">{wines.map(renderWineRow)}</ul>
+        <ul className="space-y-1.5">{wines.map(renderWineRow)}</ul>
       )}
     </>
   );
