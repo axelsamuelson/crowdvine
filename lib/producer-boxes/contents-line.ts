@@ -166,6 +166,28 @@ function profileKeyFromColor(color: string | null | undefined): ProfileKey | nul
 }
 
 /**
+ * Single-wine type label under a bottle name in the open “Se flaskorna” list
+ * (e.g. "Rött", "Mousserande", "White").
+ */
+export function producerBoxWineTypeLabel(
+  color: string | null | undefined,
+  locale: AppLocale,
+): string | null {
+  const normalized = normalizeColor(color);
+  if (!normalized) return null;
+  if (CLEAR_COLORS.has(normalized)) {
+    const key = normalized === "rosé" ? "rose" : normalized;
+    const forms = COLOR_FORMS[key];
+    if (!forms) return capitalize(normalized);
+    return capitalize(forms[locale].one);
+  }
+  if (/[&/]| and | och /i.test(normalized) || normalized.includes("blend")) {
+    return "Blend";
+  }
+  return capitalize(normalized);
+}
+
+/**
  * C4b profile items (e.g. "1 MOUSSERANDE", "2 RÖDA") for nowrap rendering.
  * Counts bottles (slot.quantity) per colour; blends → BLEND.
  */

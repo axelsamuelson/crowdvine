@@ -30,6 +30,7 @@ import {
   producerBoxContentsLine,
   producerBoxProfileCountsLine,
   producerBoxProfileCountsParts,
+  producerBoxWineTypeLabel,
 } from "@/lib/producer-boxes/contents-line";
 import { buildProducerBoxesJsonLd } from "@/lib/producer-boxes/metadata";
 import { getShopLayoutResultsCount } from "@/lib/shop/shop-results-count-server";
@@ -462,15 +463,15 @@ describe("producer boxes", () => {
     expect(disclosureSrc).not.toMatch(/hover:no-underline/);
   });
 
-  it("expanded bottle tiles keep object-contain names/prices behind disclosure", () => {
+  it("expanded bottle list keeps SEO forceMount and detail-row style rows", () => {
     const pageSrc = readFileSync(
       resolve(process.cwd(), "components/producer-boxes/producer-boxes-page.tsx"),
       "utf8",
     );
-    const tileSrc = readFileSync(
+    const listSrc = readFileSync(
       resolve(
         process.cwd(),
-        "components/producer-boxes/producer-box-wine-tile.tsx",
+        "components/producer-boxes/producer-box-bottle-list-row.tsx",
       ),
       "utf8",
     );
@@ -485,20 +486,33 @@ describe("producer boxes", () => {
       resolve(process.cwd(), "components/ui/accordion.tsx"),
       "utf8",
     );
-    expect(pageSrc).toMatch(/ProducerBoxWineTile/);
-    expect(pageSrc).toMatch(/data-producer-box-tile-grid/);
+    expect(pageSrc).toMatch(/ProducerBoxBottleListRow/);
+    expect(pageSrc).toMatch(/data-producer-box-bottle-list/);
+    expect(pageSrc).toMatch(/producerBoxWineTypeLabel/);
+    expect(pageSrc).toMatch(/productPublicPath|locale=\{locale\}/);
+    expect(pageSrc).not.toMatch(/ProducerBoxWineTile|data-producer-box-tile-grid/);
     expect(disclosureSrc).toMatch(/forceMount/);
     expect(disclosureSrc).toMatch(/data-\[state=closed\]:hidden/);
     // AccordionContent must put className on the Content node (has data-state).
     expect(accordionSrc).toMatch(
       /AccordionPrimitive\.Content[\s\S]*?className=\{cn\([\s\S]*?className/,
     );
-    expect(tileSrc).toMatch(/object-contain/);
-    expect(tileSrc).toMatch(/#faf5ee/);
-    expect(tileSrc).toMatch(/whitespace-nowrap/);
-    expect(tileSrc).toMatch(/line-clamp-2/);
-    expect(tileSrc).toMatch(/break-normal/);
-    expect(tileSrc).not.toMatch(/break-words|hyphens-auto|break-all/);
+    expect(listSrc).toMatch(/h-8 w-8/);
+    expect(listSrc).toMatch(/#faf5ee/);
+    expect(listSrc).toMatch(/object-contain/);
+    expect(listSrc).toMatch(/text-\[13px\].*leading-5/);
+    expect(listSrc).toMatch(/tabular-nums/);
+    expect(listSrc).toMatch(/border-\[#bdbdbd\]/);
+    expect(listSrc).toMatch(/productPublicPath/);
+    expect(listSrc).not.toMatch(/truncate|line-clamp/);
+  });
+
+  it("wine type label under bottle name is localized and capitalized", () => {
+    expect(producerBoxWineTypeLabel("Red", "sv")).toBe("Rött");
+    expect(producerBoxWineTypeLabel("Sparkling", "sv")).toBe("Mousserande");
+    expect(producerBoxWineTypeLabel("White", "en")).toBe("White");
+    expect(producerBoxWineTypeLabel("Red & White", "sv")).toBe("Blend");
+    expect(producerBoxWineTypeLabel(null, "sv")).toBeNull();
   });
 
   it("profile counts line uses · separators and uppercase type labels", () => {
