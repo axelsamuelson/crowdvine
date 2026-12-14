@@ -16,7 +16,7 @@ import {
 } from "@/lib/analytics/v2/reports/config";
 import {
   areReportDatesReady,
-  reportDateFieldError,
+  commitReportDateInput,
 } from "@/lib/analytics/v2/reports/date-validation";
 import { ReportDataCard } from "./report-data-card";
 import { ReportDataPanel } from "./report-data-panel";
@@ -67,18 +67,26 @@ export function ReportConfigBar({
   }
 
   function commitFrom() {
-    const err = reportDateFieldError(fromDraft);
-    setFromError(err);
-    if (err) return;
-    const range = resolveDateRange("custom", fromDraft, config.to);
+    const result = commitReportDateInput(fromDraft);
+    if (!result.ok) {
+      setFromError(result.error);
+      return;
+    }
+    setFromError(null);
+    if (result.value !== fromDraft) setFromDraft(result.value);
+    const range = resolveDateRange("custom", result.value, config.to);
     onChange({ ...config, ...range });
   }
 
   function commitTo() {
-    const err = reportDateFieldError(toDraft);
-    setToError(err);
-    if (err) return;
-    const range = resolveDateRange("custom", config.from, toDraft);
+    const result = commitReportDateInput(toDraft);
+    if (!result.ok) {
+      setToError(result.error);
+      return;
+    }
+    setToError(null);
+    if (result.value !== toDraft) setToDraft(result.value);
+    const range = resolveDateRange("custom", config.from, result.value);
     onChange({ ...config, ...range });
   }
 
