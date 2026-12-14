@@ -54,7 +54,9 @@ describe("breadcrumb header gap (md+)", () => {
     expect(pdp).not.toMatch(/md:flex-nowrap md:whitespace-nowrap/);
     expect(pdp).toMatch(/shrink-0/);
     expect(pdp).toMatch(/min-w-0/);
-    expect(pdp).toMatch(/overflow-clip text-ellipsis whitespace-nowrap/);
+    expect(pdp).toMatch(
+      /min-w-0 overflow-clip text-ellipsis whitespace-nowrap/,
+    );
     expect(pdp).not.toMatch(/\btruncate\b/);
     expect(pdp).not.toMatch(/overflow-hidden/);
     expect(pdp).not.toMatch(/BreadcrumbPage/);

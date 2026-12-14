@@ -62,7 +62,7 @@ export function ProductBreadcrumbs({
             <BreadcrumbItem className="min-w-0">
               <BreadcrumbLink
                 href={producerBoxesPath(locale)}
-                className="overflow-clip text-ellipsis whitespace-nowrap"
+                className="min-w-0 overflow-clip text-ellipsis whitespace-nowrap"
               >
                 {translate(locale, "product.wineBoxes")}
               </BreadcrumbLink>
@@ -74,7 +74,7 @@ export function ProductBreadcrumbs({
             <BreadcrumbItem className="min-w-0">
               <BreadcrumbLink
                 href={producerShopPathFromName(producer, locale)}
-                className="overflow-clip text-ellipsis whitespace-nowrap"
+                className="min-w-0 overflow-clip text-ellipsis whitespace-nowrap"
               >
                 {translate(locale, "product.pdp.breadcrumbProducerWines", {
                   producer: shownProducer,
