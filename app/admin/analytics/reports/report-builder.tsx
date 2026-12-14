@@ -14,6 +14,7 @@ import {
   ReportRemovedSelectionsBanner,
 } from "./report-states";
 import { LowNBanner } from "../v2/low-n-banner";
+import { DetailBreadcrumbTitle } from "@/components/admin/detail-breadcrumb-title";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -117,6 +118,7 @@ export function ReportBuilder({
   const [panelHidden, setPanelHidden] = useState(false);
   const [panelReady, setPanelReady] = useState(false);
   const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
+  const descriptionRef = useRef<HTMLTextAreaElement | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reqId = useRef(0);
 
@@ -124,6 +126,13 @@ export function ReportBuilder({
     setPanelHidden(readLocalStorageFlag(ADMIN_REPORT_PANEL_HIDDEN_KEY));
     setPanelReady(true);
   }, []);
+
+  useEffect(() => {
+    const el = descriptionRef.current;
+    if (!el) return;
+    el.style.height = "0px";
+    el.style.height = `${Math.max(el.scrollHeight, 20)}px`;
+  }, [config.description]);
 
   function setPanelHiddenPersist(hidden: boolean) {
     setPanelHidden(hidden);
@@ -422,6 +431,7 @@ export function ReportBuilder({
             </h1>
           )}
           <Textarea
+            ref={descriptionRef}
             value={config.description ?? ""}
             onChange={(e) =>
               onConfigChange({
@@ -430,8 +440,8 @@ export function ReportBuilder({
               })
             }
             placeholder="Beskrivning (valfritt)"
-            rows={2}
-            className="mt-1 min-h-[2.5rem] w-full resize-y overflow-visible whitespace-pre-wrap break-words border-0 bg-transparent px-0 text-sm text-gray-500 shadow-none focus-visible:ring-0 dark:text-zinc-400"
+            rows={1}
+            className="mt-1 !min-h-0 w-full !resize-none overflow-hidden whitespace-pre-wrap break-words rounded-none border-0 border-b border-transparent bg-transparent px-0 py-0 text-sm leading-5 text-gray-500 shadow-none focus-visible:border-gray-300 focus-visible:ring-0 focus-visible:ring-offset-0 dark:text-zinc-400 dark:focus-visible:border-zinc-600"
             aria-label="Rapportbeskrivning"
           />
         </div>
@@ -544,10 +554,11 @@ export function ReportBuilder({
 
   return (
     <>
+      <DetailBreadcrumbTitle title={name || "Ny rapport"} />
       <div className="flex w-full min-h-[calc(100dvh-4rem)] items-stretch">
         {mainContent}
         {panelReady && !panelHidden ? (
-          <div className="hidden lg:flex lg:shrink-0">
+          <div className="relative hidden w-[320px] shrink-0 lg:block">
             <ReportSidePanel
               config={config}
               onChange={onConfigChange}

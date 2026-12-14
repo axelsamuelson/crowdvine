@@ -168,8 +168,8 @@ export function ReportTable({
                       key={col.key}
                       className={
                         i === 0
-                          ? `${stickyFirstTd} bg-gray-50 pl-4 dark:bg-zinc-900/50`
-                          : "px-3 py-2"
+                          ? "sticky left-0 z-10 bg-gray-50 py-2 pl-4 pr-3 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.12)] dark:bg-zinc-900/50"
+                          : "bg-gray-50 px-3 py-2 dark:bg-zinc-900/50"
                       }
                     >
                       {i === 0 ? (
@@ -203,7 +203,7 @@ export function ReportTable({
                 return (
                   <td
                     key={col.key}
-                    className="px-3 py-2 text-right tabular-nums"
+                    className="bg-gray-50 px-3 py-2 text-right tabular-nums dark:bg-zinc-900/50"
                   >
                     {formatCell(col, typeof v === "number" ? v : null)}
                   </td>
