@@ -103,6 +103,97 @@ function bottleLabel(slot: ResolvedProducerBoxWine): string | null {
   return name;
 }
 
+type ProfileKey =
+  | "sparkling"
+  | "white"
+  | "orange"
+  | "rose"
+  | "red"
+  | "blend";
+
+const PROFILE_ORDER: readonly ProfileKey[] = [
+  "sparkling",
+  "white",
+  "orange",
+  "rose",
+  "red",
+  "blend",
+] as const;
+
+/** Uppercase labels for C4b profile row (count · count). */
+const PROFILE_LABELS: Record<
+  ProfileKey,
+  { sv: { one: string; many: string }; en: { one: string; many: string } }
+> = {
+  sparkling: {
+    sv: { one: "MOUSSERANDE", many: "MOUSSERANDE" },
+    en: { one: "SPARKLING", many: "SPARKLING" },
+  },
+  white: {
+    sv: { one: "VITT", many: "VITA" },
+    en: { one: "WHITE", many: "WHITE" },
+  },
+  orange: {
+    sv: { one: "ORANGE", many: "ORANGE" },
+    en: { one: "ORANGE", many: "ORANGE" },
+  },
+  rose: {
+    sv: { one: "ROSÉ", many: "ROSÉ" },
+    en: { one: "ROSÉ", many: "ROSÉ" },
+  },
+  red: {
+    sv: { one: "RÖTT", many: "RÖDA" },
+    en: { one: "RED", many: "RED" },
+  },
+  blend: {
+    sv: { one: "BLEND", many: "BLEND" },
+    en: { one: "BLEND", many: "BLEND" },
+  },
+};
+
+function profileKeyFromColor(color: string | null | undefined): ProfileKey | null {
+  const normalized = normalizeColor(color);
+  if (!normalized) return null;
+  if (CLEAR_COLORS.has(normalized)) {
+    if (normalized === "rosé") return "rose";
+    return normalized as ProfileKey;
+  }
+  // Blend / mixed labels (e.g. "Red & White") count as BLEND.
+  if (/[&/]| and | och /i.test(normalized) || normalized.includes("blend")) {
+    return "blend";
+  }
+  return "blend";
+}
+
+/**
+ * C4b profile row: "1 MOUSSERANDE · 1 VITT · 1 ORANGE · 1 ROSÉ · 2 RÖDA".
+ * Counts bottles (slot.quantity) per colour; blends → BLEND.
+ */
+export function producerBoxProfileCountsLine(
+  slots: readonly ResolvedProducerBoxWine[],
+  locale: AppLocale,
+): string | null {
+  if (slots.length === 0) return null;
+  const counts = new Map<ProfileKey, number>();
+  for (const slot of slots) {
+    const key = profileKeyFromColor(slot.color);
+    if (!key) continue;
+    const qty = Math.max(0, Math.floor(slot.quantity) || 0);
+    if (qty <= 0) continue;
+    counts.set(key, (counts.get(key) ?? 0) + qty);
+  }
+  if (counts.size === 0) return null;
+  const parts: string[] = [];
+  for (const key of PROFILE_ORDER) {
+    const count = counts.get(key);
+    if (!count) continue;
+    const forms = PROFILE_LABELS[key][locale];
+    const label = count === 1 ? forms.one : forms.many;
+    parts.push(`${count} ${label}`);
+  }
+  return parts.length > 0 ? parts.join(" · ") : null;
+}
+
 /**
  * One factual line when every wine has a single type.
  * Blend colors and missing colors return null so the box has no type line.

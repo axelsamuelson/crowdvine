@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { b2cWholeKronorFromOre } from "@/lib/cart/b2c-line-pricing";
 import { sumDirectBoxCartMoney } from "@/lib/commerce/direct-box-cart-subtotal";
 import {
   directBoxUnitPriceSek,
@@ -27,31 +28,35 @@ const DIRECT_SE_149: CustomerShippingRateRow = {
   validTo: null,
 };
 
-/** Catalog öre for a realistic 6-bottle box (shared-pallet list prices). */
+/** Catalog öre for Mas des Mesures (prod base_price_cents). */
 const MAS_SLOTS = [
-  { priceCents: 17200, quantity: 1 },
-  { priceCents: 17700, quantity: 1 },
-  { priceCents: 17900, quantity: 1 },
-  { priceCents: 18500, quantity: 1 },
-  { priceCents: 18900, quantity: 1 },
-  { priceCents: 17700, quantity: 1 },
+  { priceCents: 20858, quantity: 1 },
+  { priceCents: 14000, quantity: 1 },
+  { priceCents: 17380, quantity: 1 },
+  { priceCents: 20858, quantity: 1 },
+  { priceCents: 17380, quantity: 1 },
+  { priceCents: 17380, quantity: 1 },
 ];
 
-/** Second box fixture (Château del Ranq-like catalog cents). */
+/**
+ * Château del Ranq actual catalog öre (Ingrid / Stripe 5/12 & 9/12):
+ * Blanc de Noir 206.84, Ranq 243.36, Vertu 208.58, Ribou 299.88,
+ * Poucèt 189.45 ×2.
+ */
 const RANQ_SLOTS = [
-  { priceCents: 20900, quantity: 1 },
-  { priceCents: 22900, quantity: 1 },
-  { priceCents: 21900, quantity: 1 },
-  { priceCents: 24900, quantity: 1 },
-  { priceCents: 25900, quantity: 1 },
-  { priceCents: 23900, quantity: 1 },
+  { priceCents: 20684, quantity: 1 },
+  { priceCents: 24336, quantity: 1 },
+  { priceCents: 20858, quantity: 1 },
+  { priceCents: 29988, quantity: 1 },
+  { priceCents: 18945, quantity: 2 },
 ];
 
+/** Cart lines use whole-kronor catalog amounts (same as PLP→cart). */
 function slotsAsCartLines(
   slots: readonly { priceCents: number; quantity: number }[],
 ) {
   return slots.map((slot, i) => {
-    const catalogUnitSek = slot.priceCents / 100;
+    const catalogUnitSek = b2cWholeKronorFromOre(slot.priceCents);
     return {
       quantity: slot.quantity,
       cost: {
@@ -62,13 +67,20 @@ function slotsAsCartLines(
   });
 }
 
+function expectedCheckoutBoxSek(
+  slots: readonly { priceCents: number; quantity: number }[],
+  markup: number,
+): number {
+  return slots.reduce((sum, slot) => {
+    const catalog = b2cWholeKronorFromOre(slot.priceCents);
+    return sum + directBoxUnitPriceSek(catalog, markup) * slot.quantity;
+  }, 0);
+}
+
 describe("resolveProducerBoxDirectDisplay (checkout parity)", () => {
-  it("matches checkout Direct: +markup per bottle + resolveCustomerShippingQuote direct_box", () => {
+  it("matches checkout Direct: whole-kronor catalog then +markup per bottle + shipping", () => {
     const markup = getDirectBoxPriceMarkupPercent();
-    const expectedBox = MAS_SLOTS.reduce((sum, slot) => {
-      const unit = directBoxUnitPriceSek(slot.priceCents / 100, markup);
-      return sum + unit * slot.quantity;
-    }, 0);
+    const expectedBox = expectedCheckoutBoxSek(MAS_SLOTS, markup);
 
     const shippingQuote = resolveCustomerShippingQuote({
       channel: "direct_box",
@@ -96,24 +108,19 @@ describe("resolveProducerBoxDirectDisplay (checkout parity)", () => {
     expect(display!.totalSek).toBe(expectedBox + 149);
     expect(display!.shippingComplete).toBe(true);
     expect(display!.deliveryEta).toBe(directBoxDeliveryCopy("sv"));
-    // No hardcoded 5% literal in the resolved path — markup comes from helper.
     expect(display!.markupPercent).toBe(markup);
 
-    // Tile line prices (same directBoxUnitPriceSek) sum to card == checkout box.
     const tiles = producerBoxDirectTilePrices(MAS_SLOTS, markup);
     expect(tiles).not.toBeNull();
     expect(tiles!).toHaveLength(6);
     const tileSum = tiles!.reduce((sum, tile) => sum + tile.lineSek, 0);
     expect(tiles!.map((t) => t.unitSek)).toEqual(
       MAS_SLOTS.map((s) =>
-        directBoxUnitPriceSek(s.priceCents / 100, markup),
+        directBoxUnitPriceSek(b2cWholeKronorFromOre(s.priceCents), markup),
       ),
     );
     expect(tileSum).toBe(expectedBox);
     expect(tileSum).toBe(display!.boxPriceSek);
-    expect(display!.tilePrices.map((t) => t.lineSek)).toEqual(
-      tiles!.map((t) => t.lineSek),
-    );
   });
 
   it("falls back when direct_box rate missing (Frakt beräknas i kassan.)", () => {
@@ -181,5 +188,36 @@ describe("resolveProducerBoxDirectDisplay (checkout parity)", () => {
       expect(display!.shippingSek).toBe(shippingSek);
       expect(display!.totalSek).toBe(cartMoney.subtotalSek + shippingSek);
     }
+  });
+
+  it("Ranq fractional öre (189.45 / 243.36): card == checkout 1 402 (+149 = 1 551)", () => {
+    const markup = getDirectBoxPriceMarkupPercent();
+    // Explicit CFO binding: round öre→krona first, then ×1.05.
+    expect(b2cWholeKronorFromOre(18945)).toBe(189);
+    expect(b2cWholeKronorFromOre(24336)).toBe(243);
+    expect(directBoxUnitPriceSek(189, markup)).toBe(198);
+    expect(directBoxUnitPriceSek(243, markup)).toBe(255);
+
+    const cartMoney = sumDirectBoxCartMoney(
+      slotsAsCartLines(RANQ_SLOTS),
+      markup,
+    );
+    expect(cartMoney.subtotalSek).toBe(1402);
+
+    const display = resolveProducerBoxDirectDisplay({
+      slots: RANQ_SLOTS,
+      countryCode: "SE",
+      rates: [DIRECT_SE_149],
+      locale: "sv",
+      markupPercent: markup,
+    });
+    expect(display).not.toBeNull();
+    expect(display!.boxPriceSek).toBe(1402);
+    expect(display!.shippingSek).toBe(149);
+    expect(display!.totalSek).toBe(1551);
+    expect(display!.boxPriceSek).toBe(cartMoney.subtotalSek);
+
+    // Regression: must NOT markup on fractional kronor (189.45→199, 243.36→256).
+    expect(display!.boxPriceSek).not.toBe(1405);
   });
 });

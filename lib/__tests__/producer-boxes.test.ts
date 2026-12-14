@@ -26,7 +26,10 @@ import {
   resolveProducerBox,
   type ProducerBoxWineRow,
 } from "@/lib/producer-boxes/match";
-import { producerBoxContentsLine } from "@/lib/producer-boxes/contents-line";
+import {
+  producerBoxContentsLine,
+  producerBoxProfileCountsLine,
+} from "@/lib/producer-boxes/contents-line";
 import { buildProducerBoxesJsonLd } from "@/lib/producer-boxes/metadata";
 import { getShopLayoutResultsCount } from "@/lib/shop/shop-results-count-server";
 
@@ -402,7 +405,7 @@ describe("producer boxes", () => {
     ).resolves.toBeUndefined();
   });
 
-  it("box page uses Direct display + C4b footer (ApproxShipToPrice on card amounts)", () => {
+  it("box page uses Direct display + C4b card grid (ApproxShipToPrice on card amounts)", () => {
     const pageSrc = readFileSync(
       resolve(process.cwd(), "components/producer-boxes/producer-boxes-page.tsx"),
       "utf8",
@@ -416,6 +419,13 @@ describe("producer boxes", () => {
     );
     expect(pageSrc).toMatch(/resolveProducerBoxDirectDisplay/);
     expect(pageSrc).toMatch(/ProducerBoxCardC4b/);
+    expect(pageSrc).toMatch(/ProducerBoxPackshot/);
+    expect(pageSrc).toMatch(/ProducerBoxBottlesDisclosure/);
+    expect(pageSrc).toMatch(/producerBoxProfileCountsLine/);
+    expect(pageSrc).toMatch(/b2cWholeKronorFromOre/);
+    expect(pageSrc).toMatch(/grid-cols-1[^"]*md:grid-cols-2[^"]*lg:grid-cols-3/);
+    expect(pageSrc).not.toMatch(/ProducerBoxesJumpNav/);
+    expect(pageSrc).not.toMatch(/boxesHeading/);
     expect(pageSrc).not.toMatch(/box\.totalCents \/ 100/);
     expect(pageSrc).not.toMatch(/\bdelad pall\b/i);
     expect(c4bSrc).toMatch(/ApproxShipToPrice sek=\{boxPriceSek\}/);
@@ -423,7 +433,7 @@ describe("producer boxes", () => {
     expect(c4bSrc).not.toMatch(/bg-\[#e0e0e0\]/);
   });
 
-  it("box bottle grid is 2 / md:3 / lg:6 with compact wine tiles", () => {
+  it("expanded bottle tiles keep object-contain names/prices behind disclosure", () => {
     const pageSrc = readFileSync(
       resolve(process.cwd(), "components/producer-boxes/producer-boxes-page.tsx"),
       "utf8",
@@ -435,16 +445,71 @@ describe("producer boxes", () => {
       ),
       "utf8",
     );
-    expect(pageSrc).toMatch(/grid-cols-2[^"]*md:grid-cols-3[^"]*lg:grid-cols-6/);
+    const disclosureSrc = readFileSync(
+      resolve(
+        process.cwd(),
+        "components/producer-boxes/producer-box-bottles-disclosure.tsx",
+      ),
+      "utf8",
+    );
     expect(pageSrc).toMatch(/ProducerBoxWineTile/);
+    expect(pageSrc).toMatch(/data-producer-box-tile-grid/);
+    expect(disclosureSrc).toMatch(/forceMount/);
     expect(tileSrc).toMatch(/object-contain/);
     expect(tileSrc).toMatch(/#faf5ee/);
     expect(tileSrc).toMatch(/whitespace-nowrap/);
     expect(tileSrc).toMatch(/line-clamp-2/);
     expect(tileSrc).toMatch(/break-normal/);
     expect(tileSrc).not.toMatch(/break-words|hyphens-auto|break-all/);
-    expect(tileSrc).toMatch(/flex-col/);
-    expect(tileSrc).toMatch(/17vw/);
+  });
+
+  it("profile counts line uses · separators and uppercase type labels", () => {
+    function slots(
+      rows: { color: string; quantity?: number }[],
+    ) {
+      return rows.map((row) => ({
+        wineId: row.color,
+        quantity: row.quantity ?? 1,
+        status: "ok" as const,
+        color: row.color,
+      }));
+    }
+    expect(
+      producerBoxProfileCountsLine(
+        slots([
+          { color: "Sparkling" },
+          { color: "White" },
+          { color: "Orange" },
+          { color: "Rose" },
+          { color: "Red" },
+          { color: "Red" },
+        ]),
+        "sv",
+      ),
+    ).toBe("1 MOUSSERANDE · 1 VITT · 1 ORANGE · 1 ROSÉ · 2 RÖDA");
+    expect(
+      producerBoxProfileCountsLine(
+        slots([
+          { color: "Sparkling" },
+          { color: "White" },
+          { color: "Orange" },
+          { color: "Rose" },
+          { color: "Red" },
+          { color: "Red" },
+        ]),
+        "en",
+      ),
+    ).toBe("1 SPARKLING · 1 WHITE · 1 ORANGE · 1 ROSÉ · 2 RED");
+    expect(
+      producerBoxProfileCountsLine(
+        slots([
+          { color: "White" },
+          { color: "Red & White", quantity: 2 },
+          { color: "Red" },
+        ]),
+        "sv",
+      ),
+    ).toBe("1 VITT · 1 RÖTT · 2 BLEND");
   });
 
   it("redirects dirtywine and legacy box paths to pact producer-box landings", () => {

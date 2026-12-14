@@ -61,7 +61,7 @@ export function ProducerBoxCardC4b({
   return (
     <div
       className={cn(
-        "flex w-full flex-col bg-white px-4 pb-4 pt-4 font-sans md:px-5 md:pt-5",
+        "flex w-full flex-col bg-white px-4 pb-0 pt-4 font-sans md:px-5 md:pt-5",
         className,
       )}
       data-producer-box-c4b={boxId}
@@ -120,10 +120,6 @@ export function ProducerBoxCardC4b({
           pendingLabel={copy.adding}
           addedLabel={copy.added}
           unavailableLabel={copy.unavailable}
-          secondaryLink={{
-            href: `#box-${boxId}-flaskor`,
-            label: copy.seeBottles,
-          }}
         />
       </div>
     </div>

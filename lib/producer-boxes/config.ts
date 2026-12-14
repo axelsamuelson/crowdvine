@@ -50,6 +50,8 @@ export const PRODUCER_BOXES_COPY = {
     meta: "Vinlåda med naturvin: sex flaskor från en producent. Se vad som ingår i varje låda och lägg hela lådan i varukorgen.",
     breadcrumb: "Naturvinlåda",
     boxesHeading: "Våra naturvinslådor",
+    boxCount: "{count} lådor",
+    sortSelected: "Sortera: Utvalda",
     faqHeading: "Vanliga frågor",
     intro:
       "En naturvinslåda med sex flaskor från samma producent i Languedoc, sammansatt av oss. Priset gäller hela lådan och visas i kronor inklusive moms.",
@@ -94,6 +96,8 @@ export const PRODUCER_BOXES_COPY = {
     meta: "A natural wine box of six bottles from one producer. See what each box contains and add the whole box to the cart.",
     breadcrumb: "Natural wine box",
     boxesHeading: "Our natural wine boxes",
+    boxCount: "{count} boxes",
+    sortSelected: "Sort: Featured",
     faqHeading: "Common questions",
     intro:
       "A natural wine box with six bottles from one producer in Languedoc, put together by us. The price is for the whole box and is shown in kronor including VAT.",

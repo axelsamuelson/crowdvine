@@ -8,6 +8,8 @@ import {
 export interface ProducerBoxProducerRow {
   id: string;
   name: string;
+  region?: string | null;
+  subregion?: string | null;
 }
 
 export interface ProducerBoxWineRow {
@@ -46,6 +48,10 @@ export interface ResolvedProducerBox {
   definition: ProducerBoxDefinition;
   producerId?: string;
   producerName?: string;
+  /** From producers.region (DB); never invent. */
+  producerRegion?: string | null;
+  /** From producers.subregion (DB); never invent. */
+  producerSubregion?: string | null;
   producerFound: boolean;
   slots: ResolvedProducerBoxWine[];
   /** All lines are published, for sale, from one producer, and total six bottles. */
@@ -149,6 +155,8 @@ export function resolveProducerBox(
     definition,
     producerId: sharedProducerId,
     producerName: producer?.name ?? definition.producerName,
+    producerRegion: producer?.region ?? null,
+    producerSubregion: producer?.subregion ?? null,
     producerFound: Boolean(sharedProducerId),
     slots,
     purchasable,

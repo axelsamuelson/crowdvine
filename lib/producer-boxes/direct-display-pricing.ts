@@ -1,8 +1,12 @@
 /**
  * Producer-box page display totals for DIRECT delivery.
  * Same bottle markup + shipping path as checkout (no hardcoded 149 / 5%).
+ *
+ * Catalog input matches cart lines: `b2cWholeKronorFromOre(base_price_cents)`
+ * then `directBoxUnitPriceSek` — never markup on fractional kronor.
  */
 
+import { b2cWholeKronorFromOre } from "@/lib/cart/b2c-line-pricing";
 import {
   directBoxUnitPriceSek,
   getDirectBoxPriceMarkupPercent,
@@ -21,7 +25,7 @@ export type ProducerBoxCatalogSlot = {
 };
 
 export type ProducerBoxDirectTilePrice = {
-  /** Catalog/pallet unit before markup (SEK major). */
+  /** Catalog/pallet unit before markup (SEK major, whole kronor). */
   catalogUnitSek: number;
   /** Marked-up unit via `directBoxUnitPriceSek` (whole kronor). */
   unitSek: number;
@@ -48,7 +52,8 @@ export type ProducerBoxDirectDisplay = {
 };
 
 /**
- * Per-slot Direct unit/line prices — same `directBoxUnitPriceSek` as checkout.
+ * Per-slot Direct unit/line prices — same path as checkout cart money:
+ * `b2cWholeKronorFromOre(öre)` → `directBoxUnitPriceSek` → × qty.
  * Returns null when any slot lacks a usable catalog price.
  */
 export function producerBoxDirectTilePrices(
@@ -64,7 +69,8 @@ export function producerBoxDirectTilePrices(
     ) {
       return null;
     }
-    const catalogUnitSek = Math.round(Number(slot.priceCents)) / 100;
+    // Same binding as PLP/PDP/cart amounts (CFO half-up whole kronor).
+    const catalogUnitSek = b2cWholeKronorFromOre(Number(slot.priceCents));
     const quantity = Math.max(0, Math.floor(slot.quantity) || 0);
     const unitSek = directBoxUnitPriceSek(catalogUnitSek, markupPercent);
     tiles.push({

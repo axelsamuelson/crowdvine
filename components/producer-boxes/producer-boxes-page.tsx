@@ -2,9 +2,10 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 import { ShopBreadcrumb } from "@/app/vin/components/shop-breadcrumb";
+import { ProducerBoxBottlesDisclosure } from "@/components/producer-boxes/producer-box-bottles-disclosure";
 import { ProducerBoxCardC4b } from "@/components/producer-boxes/producer-box-card-c4b";
 import { ProducerBoxesFaq } from "@/components/producer-boxes/producer-boxes-faq";
-import { ProducerBoxesJumpNav } from "@/components/producer-boxes/producer-boxes-jump-nav";
+import { ProducerBoxPackshot } from "@/components/producer-boxes/producer-box-packshot";
 import {
   ProducerBoxesStickyBuyBar,
   type ProducerBoxStickyEntry,
@@ -14,6 +15,7 @@ import { ProducerBoxesViewTracker } from "@/components/producer-boxes/producer-b
 import type { ProducerBoxAnalyticsLine } from "@/lib/analytics/producer-box-events";
 import { PRODUCER_BOX_LIST_ID } from "@/lib/analytics/producer-box-events";
 import { GEO_COUNTRY_COOKIE } from "@/lib/analytics/visitor-identity";
+import { b2cWholeKronorFromOre } from "@/lib/cart/b2c-line-pricing";
 import { SHIP_TO_COOKIE } from "@/lib/checkout/ship-to-gate";
 import {
   directBoxUnitPriceSek,
@@ -25,7 +27,7 @@ import type { AppLocale } from "@/lib/i18n/locale";
 import { producerShopPagePath } from "@/lib/i18n/producer-shop-page";
 import { mapProductDataToShopProducts } from "@/lib/map-product-data-to-shop-product";
 import { normalizeCountryCode } from "@/lib/market/country-registry";
-import { producerBoxContentsLine } from "@/lib/producer-boxes/contents-line";
+import { producerBoxProfileCountsLine } from "@/lib/producer-boxes/contents-line";
 import {
   PRODUCER_BOX_BOTTLE_COUNT,
   PRODUCER_BOXES_COPY,
@@ -59,7 +61,7 @@ function analyticsLinesForBox(
         : (slot.wineName ?? slot.wineId);
     const catalogSek =
       slot.priceCents != null && Number.isFinite(slot.priceCents)
-        ? slot.priceCents / 100
+        ? b2cWholeKronorFromOre(Number(slot.priceCents))
         : 0;
     const unitSek = directBoxUnitPriceSek(catalogSek, markupPercent);
     return {
@@ -92,8 +94,8 @@ function slotNote(
 }
 
 /**
- * ProductCard tile for a box slot: Direct unit×qty (same `directBoxUnitPriceSek`
- * as checkout/card) so visible tile prices sum to the box card total.
+ * Expanded bottle tile: Direct unit×qty via the same whole-kronor → markup
+ * path as checkout (`b2cWholeKronorFromOre` + `directBoxUnitPriceSek`).
  */
 function boxCardProduct(
   product: Product,
@@ -113,11 +115,10 @@ function boxCardProduct(
 
   const catalogUnitSek =
     slot.priceCents != null && Number.isFinite(slot.priceCents)
-      ? Math.round(Number(slot.priceCents)) / 100
+      ? b2cWholeKronorFromOre(Number(slot.priceCents))
       : Number(product.priceRange?.minVariantPrice?.amount ?? 0);
   const unitSek = directBoxUnitPriceSek(catalogUnitSek, markupPercent);
   const qty = Math.max(1, Math.floor(slot.quantity) || 1);
-  // Line total on the tile so Σ tiles === card (qty>1 slots still one tile).
   const lineSek = unitSek * qty;
   const amount = String(lineSek);
   const currencyCode =
@@ -216,6 +217,14 @@ function MissingBoxWine({
   );
 }
 
+/** Prefer producers.subregion, else region — both from DB only. */
+function regionFromBox(box: ResolvedProducerBox): string | null {
+  const sub = box.producerSubregion?.trim();
+  if (sub) return sub;
+  const region = box.producerRegion?.trim();
+  return region || null;
+}
+
 export async function ProducerBoxesPage({ locale }: { locale: AppLocale }) {
   const copy = PRODUCER_BOXES_COPY[locale];
   const jar = await cookies();
@@ -268,18 +277,6 @@ export async function ProducerBoxesPage({ locale }: { locale: AppLocale }) {
     }),
   );
 
-  const jumpChips = loaded.boxes.flatMap((box, i) => {
-    const display = displays[i];
-    if (!display) return [];
-    return [
-      {
-        id: box.definition.id,
-        label: box.definition.name[locale],
-        priceLabel: formatPageMoney(display.boxPriceSek, locale),
-      },
-    ];
-  });
-
   const stickyBoxes: ProducerBoxStickyEntry[] = loaded.boxes.map((box, i) => {
     const display = displays[i];
     const totalLabel =
@@ -301,6 +298,10 @@ export async function ProducerBoxesPage({ locale }: { locale: AppLocale }) {
   });
 
   const trustItems = [copy.trustHome, copy.trustWithdrawal, copy.trustSeller];
+  const boxCountLabel = copy.boxCount.replace(
+    "{count}",
+    String(loaded.boxes.length),
+  );
 
   return (
     <>
@@ -352,20 +353,17 @@ export async function ProducerBoxesPage({ locale }: { locale: AppLocale }) {
           ) : null}
         </div>
 
-        {jumpChips.length > 0 ? (
-          <div className="mb-6 md:mb-8">
-            <ProducerBoxesJumpNav
-              ariaLabel={copy.jumpNavLabel}
-              chips={jumpChips}
-            />
-          </div>
-        ) : null}
+        {/* Count + featured-only sort label (no new sort logic). */}
+        <div className="mb-4 flex items-baseline justify-between gap-3 md:mb-6">
+          <p className="text-sm font-medium leading-5 text-foreground">
+            {boxCountLabel}
+          </p>
+          <p className="text-sm font-normal leading-5 text-muted-foreground">
+            {copy.sortSelected}
+          </p>
+        </div>
 
-        <h2 className="mb-4 text-2xl font-semibold text-[#0a0a0a]">
-          {copy.boxesHeading}
-        </h2>
-
-        <div className="flex flex-col gap-12 md:gap-16">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-5 lg:grid-cols-3 lg:gap-6">
           {loaded.boxes.map((box, boxIndex) => {
             const producerLabel =
               box.producerName ?? box.definition.producerName;
@@ -373,98 +371,47 @@ export async function ProducerBoxesPage({ locale }: { locale: AppLocale }) {
               ? producerShopPagePath(producerLabel, locale)
               : null;
             const items = batchAddItems(box);
-            const contentsLine = producerBoxContentsLine(box.slots, locale);
+            const profile =
+              producerBoxProfileCountsLine(box.slots, locale) ?? "";
             const display = displays[boxIndex];
             const boxName = box.definition.name[locale];
+            const region = regionFromBox(box);
 
             const bottleCount = box.slots.reduce(
               (sum, slot) => sum + Math.max(0, Math.floor(slot.quantity) || 0),
               0,
             );
-            const profile =
-              contentsLine?.trim() ||
-              producerLabel.trim() ||
-              boxName;
+
+            const packshotBottles = box.slots.flatMap((slot) => {
+              const product = slot.wineId
+                ? productById.get(slot.wineId)
+                : undefined;
+              const alt =
+                slot.wineName && slot.vintage
+                  ? wineDisplayTitle(slot.wineName, slot.vintage)
+                  : (slot.wineName ?? slot.wineId);
+              const copies = Math.max(1, Math.floor(slot.quantity) || 1);
+              return Array.from({ length: copies }, (_, i) => ({
+                key: `${box.definition.id}-${slot.wineId}-${i}`,
+                product,
+                alt,
+              }));
+            });
 
             return (
-              <section
+              <article
                 key={box.definition.id}
                 id={`box-${box.definition.id}`}
-                className="scroll-mt-[72px] md:scroll-mt-[112px]"
+                className="flex h-full scroll-mt-[72px] flex-col overflow-hidden rounded-md bg-white md:scroll-mt-[112px]"
+                data-producer-box-card={box.definition.id}
               >
-                <div className="mb-8 flex w-full flex-col overflow-hidden rounded-md bg-white">
-                  {/* Upper: name / producer / story — no price on image area */}
-                  <div className="min-w-0 px-4 pt-4 md:px-5 md:pt-5">
-                    <h3
-                      id={`box-${box.definition.id}-title`}
-                      tabIndex={-1}
-                      className="text-xl font-semibold leading-[1.625rem] text-foreground outline-none md:text-2xl md:leading-[1.875rem]"
-                    >
-                      {boxName}
-                    </h3>
-                    <p className="mt-2 text-sm leading-5 text-muted-foreground">
-                      {copy.producer}:{" "}
-                      {producerHref ? (
-                        <a
-                          href={producerHref}
-                          className="text-foreground underline underline-offset-4"
-                        >
-                          {producerLabel}
-                        </a>
-                      ) : (
-                        <span>
-                          {producerLabel}. {copy.producerMissing}
-                        </span>
-                      )}
-                    </p>
-                    <p className="mt-3 hidden text-sm leading-5 text-foreground md:block">
-                      {box.definition.story[locale]}
-                    </p>
-                  </div>
+                <ProducerBoxPackshot
+                  title={boxName}
+                  region={region}
+                  bottles={packshotBottles.slice(0, PRODUCER_BOX_BOTTLE_COUNT)}
+                />
 
-                  {/* Bottle tiles — unchanged 2 / md:3 / lg:6 on #faf5ee */}
-                  <div
-                    id={`box-${box.definition.id}-flaskor`}
-                    className="mt-4 scroll-mt-[72px] grid grid-cols-2 gap-0 md:scroll-mt-[112px] md:grid-cols-3 lg:grid-cols-6"
-                    data-producer-box-tile-grid
-                  >
-                    {box.slots.map((slot) => {
-                      const product: Product | undefined = slot.wineId
-                        ? productById.get(slot.wineId)
-                        : undefined;
-                      const index = imageIndex;
-                      imageIndex += 1;
-                      const note = slotNote(slot, copy);
-                      const quantityLabel =
-                        slot.quantity > 1
-                          ? `${slot.quantity} x ${slot.wineName ?? slot.wineId}`
-                          : null;
-                      if (!product) {
-                        return (
-                          <MissingBoxWine
-                            key={`${box.definition.id}-${slot.wineId}`}
-                            label={
-                              quantityLabel ?? slot.wineName ?? slot.wineId
-                            }
-                            note={note}
-                          />
-                        );
-                      }
-                      return (
-                        <ProducerBoxWineTile
-                          key={`${product.id}-${slot.quantity}`}
-                          product={boxCardProduct(
-                            product,
-                            slot,
-                            markupPercent,
-                          )}
-                          index={index}
-                        />
-                      );
-                    })}
-                  </div>
-
-                  {/* C4b lower: profile / price / rows / CTA */}
+                <div className="flex flex-1 flex-col">
                   <ProducerBoxCardC4b
                     boxId={box.definition.id}
                     locale={locale}
@@ -476,9 +423,74 @@ export async function ProducerBoxesPage({ locale }: { locale: AppLocale }) {
                     }
                     items={items}
                     analyticsLines={analyticsLinesForBox(box, markupPercent)}
+                    className="flex-1"
                   />
+
+                  <div className="px-4 pb-4 md:px-5">
+                    <ProducerBoxBottlesDisclosure
+                      boxId={box.definition.id}
+                      label={copy.seeBottles}
+                    >
+                      <p className="mb-3 text-sm leading-5 text-muted-foreground">
+                        {copy.producer}:{" "}
+                        {producerHref ? (
+                          <a
+                            href={producerHref}
+                            className="text-foreground underline underline-offset-4"
+                          >
+                            {producerLabel}
+                          </a>
+                        ) : (
+                          <span>
+                            {producerLabel}. {copy.producerMissing}
+                          </span>
+                        )}
+                      </p>
+
+                      <div
+                        id={`box-${box.definition.id}-flaskor`}
+                        className="scroll-mt-[72px] grid grid-cols-2 gap-0 md:scroll-mt-[112px] md:grid-cols-3"
+                        data-producer-box-tile-grid
+                      >
+                        {box.slots.map((slot) => {
+                          const product: Product | undefined = slot.wineId
+                            ? productById.get(slot.wineId)
+                            : undefined;
+                          const index = imageIndex;
+                          imageIndex += 1;
+                          const note = slotNote(slot, copy);
+                          const quantityLabel =
+                            slot.quantity > 1
+                              ? `${slot.quantity} x ${slot.wineName ?? slot.wineId}`
+                              : null;
+                          if (!product) {
+                            return (
+                              <MissingBoxWine
+                                key={`${box.definition.id}-${slot.wineId}`}
+                                label={
+                                  quantityLabel ?? slot.wineName ?? slot.wineId
+                                }
+                                note={note}
+                              />
+                            );
+                          }
+                          return (
+                            <ProducerBoxWineTile
+                              key={`${product.id}-${slot.quantity}`}
+                              product={boxCardProduct(
+                                product,
+                                slot,
+                                markupPercent,
+                              )}
+                              index={index}
+                            />
+                          );
+                        })}
+                      </div>
+                    </ProducerBoxBottlesDisclosure>
+                  </div>
                 </div>
-              </section>
+              </article>
             );
           })}
         </div>
