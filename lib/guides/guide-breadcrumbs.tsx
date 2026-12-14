@@ -8,6 +8,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
+import { cn } from "@/lib/utils";
 
 export type GuideBreadcrumbCrumb = {
   label: string;
@@ -35,19 +36,27 @@ export function GuideBreadcrumbs({
   mobileBack?: { label: string; href: string };
 }) {
   const trail = (
-    <BreadcrumbList>
+    <BreadcrumbList className="md:flex-nowrap md:whitespace-nowrap">
       {crumbs.flatMap((crumb, index) => {
         const isLast = index === crumbs.length - 1;
         const nodes = [];
         if (index > 0) {
           nodes.push(
-            <BreadcrumbSeparator key={`sep-${crumb.label}-${index}`} />,
+            <BreadcrumbSeparator
+              key={`sep-${crumb.label}-${index}`}
+              className="md:shrink-0"
+            />,
           );
         }
         nodes.push(
-          <BreadcrumbItem key={`item-${crumb.label}-${index}`}>
+          <BreadcrumbItem
+            key={`item-${crumb.label}-${index}`}
+            className={isLast ? "md:min-w-0" : "md:shrink-0"}
+          >
             {isLast || !crumb.href ? (
-              <BreadcrumbPage>{crumb.label}</BreadcrumbPage>
+              <BreadcrumbPage className="md:truncate" title={crumb.label}>
+                {crumb.label}
+              </BreadcrumbPage>
             ) : (
               <BreadcrumbLink asChild>
                 <Link href={crumb.href} className={LINK_CLASS}>
@@ -64,7 +73,7 @@ export function GuideBreadcrumbs({
 
   if (!mobileBack) {
     return (
-      <Breadcrumb className={className}>
+      <Breadcrumb className={cn("min-w-0", className)}>
         {trail}
       </Breadcrumb>
     );
@@ -77,7 +86,7 @@ export function GuideBreadcrumbs({
           {mobileBack.label}
         </Link>
       </p>
-      <Breadcrumb className="hidden md:block">{trail}</Breadcrumb>
+      <Breadcrumb className="hidden min-w-0 md:block">{trail}</Breadcrumb>
     </div>
   );
 }
