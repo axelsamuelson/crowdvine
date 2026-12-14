@@ -23,7 +23,10 @@ import {
   type ReportRpcRow,
 } from "@/lib/analytics/v2/reports/query";
 import {
+  REPORT_DIMENSIONS,
   createDefaultReportConfig,
+  dimensionChipLabel,
+  formatDimsMetricsSummary,
   parseSavedReportConfig,
   type ReportConfig,
 } from "@/lib/analytics/v2/reports/config";
@@ -252,5 +255,40 @@ describe("localStorage panel flags (after mount)", () => {
     expect(readLocalStorageFlag(ADMIN_REPORT_PANEL_HIDDEN_KEY)).toBe(true);
     writeLocalStorageFlag(ADMIN_NAV_HIDDEN_KEY, false);
     expect(readLocalStorageFlag(ADMIN_NAV_HIDDEN_KEY)).toBe(false);
+  });
+});
+
+describe("dimensionChipLabel / formatDimsMetricsSummary", () => {
+  it("gives every allowed dimension a non-empty chip label", () => {
+    for (const key of REPORT_DIMENSIONS) {
+      const label = dimensionChipLabel(key);
+      expect(label.trim().length).toBeGreaterThan(0);
+      expect(label).not.toBe("×");
+      expect(label).not.toContain("×");
+    }
+  });
+
+  it("labels landing_path / landing_page as Landningssida", () => {
+    expect(dimensionChipLabel("landing_path")).toBe("Landningssida");
+    expect(dimensionChipLabel("landing_page")).toBe("Landningssida");
+    expect(dimensionChipLabel("country")).toBe("Land");
+    expect(dimensionChipLabel("referrer_domain")).toBe("Hänvisande domän");
+    expect(dimensionChipLabel("referrer")).toBe("Hänvisande domän");
+  });
+
+  it("summary has no stray × and lists both dimensions", () => {
+    const summary = formatDimsMetricsSummary({
+      dimensions: ["day", "landing_path"],
+      metrics: ["sessions"],
+    });
+    expect(summary).toBe("Dag, Landningssida och 1 mått");
+    expect(summary).not.toContain("×");
+
+    const viaAlias = formatDimsMetricsSummary({
+      dimensions: ["day", "landing_page"],
+      metrics: ["sessions"],
+    });
+    expect(viaAlias).toBe("Dag, Landningssida och 1 mått");
+    expect(viaAlias).not.toContain("×");
   });
 });

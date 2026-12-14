@@ -4,10 +4,11 @@ import type { ReactNode } from "react";
 import { ChevronRight, PanelRight } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  DIMENSION_LABELS_SV,
   METRIC_LABELS_SV,
   defaultChartType,
+  dimensionChipLabel,
   formatDateRangeLabel,
+  formatDimsMetricsSummary,
   isTimeDimension,
   type ReportChartType,
   type ReportConfig,
@@ -89,11 +90,7 @@ function filterSummary(config: ReportConfig): string {
 }
 
 function dimsMetricsSummary(config: ReportConfig): string {
-  const dims = config.dimensions
-    .map((d) => DIMENSION_LABELS_SV[d])
-    .join(" × ");
-  const n = config.metrics.length;
-  return `${dims} och ${n} mått`;
+  return formatDimsMetricsSummary(config);
 }
 
 export function ReportSidePanel({
@@ -210,10 +207,10 @@ export function ReportSidePanel({
                 onChange({ ...config, sortKey: e.target.value })
               }
             >
-              <option value={dim1}>{DIMENSION_LABELS_SV[dim1]}</option>
+              <option value={dim1}>{dimensionChipLabel(dim1)}</option>
               {config.dimensions[1] ? (
                 <option value={config.dimensions[1]}>
-                  {DIMENSION_LABELS_SV[config.dimensions[1]]}
+                  {dimensionChipLabel(config.dimensions[1])}
                 </option>
               ) : null}
               {config.metrics.map((m) => (

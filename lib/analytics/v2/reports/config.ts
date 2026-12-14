@@ -107,6 +107,44 @@ export function metricChipLabel(metric: string): string {
   return METRIC_CHIP_LABELS_SV[key] ?? METRIC_LABELS_SV[key] ?? metric;
 }
 
+/** Common aliases from older configs / mocks → live ReportDimension keys. */
+export const DIMENSION_KEY_ALIASES: Record<string, ReportDimension> = {
+  landing_page: "landing_path",
+  referrer: "referrer_domain",
+};
+
+export function resolveReportDimension(
+  key: string,
+): ReportDimension | null {
+  if ((REPORT_DIMENSIONS as readonly string[]).includes(key)) {
+    return key as ReportDimension;
+  }
+  return DIMENSION_KEY_ALIASES[key] ?? null;
+}
+
+/**
+ * Short Swedish chip / summary label for a dimension key.
+ * Resolves aliases (e.g. landing_page → Landningssida) via the field catalog labels.
+ */
+export function dimensionChipLabel(key: string): string {
+  const resolved = resolveReportDimension(key);
+  if (resolved) return DIMENSION_LABELS_SV[resolved];
+  return key;
+}
+
+/** Side-panel / data-card summary: "Dag, Landningssida och 1 mått". */
+export function formatDimsMetricsSummary(config: {
+  dimensions: readonly string[];
+  metrics: readonly string[];
+}): string {
+  const dims = config.dimensions
+    .map((d) => dimensionChipLabel(d))
+    .filter((label) => label.length > 0);
+  const dimPart = dims.join(", ");
+  const n = config.metrics.length;
+  return dimPart ? `${dimPart} och ${n} mått` : `${n} mått`;
+}
+
 /** Field descriptions for the metric catalog (Lägg till data / tooltips). */
 export const METRIC_DESCRIPTIONS_SV: Record<ReportMetric, string> = {
   sessions: "Antal rena besök (sessioner) efter botfilter.",
@@ -428,8 +466,9 @@ export function toRpcConfig(config: ReportConfig): Record<string, unknown> {
 
 export function formatDimensionsLabel(dims: string[]): string {
   return dims
-    .map((d) => DIMENSION_LABELS_SV[d as ReportDimension] ?? d)
-    .join(" × ");
+    .map((d) => dimensionChipLabel(d))
+    .filter((label) => label.length > 0)
+    .join(", ");
 }
 
 export function formatMetricsSummary(metrics: string[], max = 3): string {

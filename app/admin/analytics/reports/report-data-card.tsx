@@ -4,7 +4,7 @@ import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ADMIN_REPORTS_OUTLINE_BUTTON_CLASS } from "@/lib/admin-form-styles";
 import {
-  DIMENSION_LABELS_SV,
+  dimensionChipLabel,
   metricChipLabel,
   type ReportConfig,
   type ReportDimension,
@@ -72,7 +72,7 @@ export function ReportDataCard({ config, onChange, onOpenPanel }: Props) {
               {config.dimensions.map((d) => (
                 <Chip
                   key={d}
-                  label={DIMENSION_LABELS_SV[d]}
+                  label={dimensionChipLabel(d)}
                   removeDisabled={config.dimensions.length <= 1}
                   onRemove={() => removeDimension(d)}
                 />
