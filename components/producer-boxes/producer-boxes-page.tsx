@@ -325,7 +325,7 @@ export async function ProducerBoxesPage({ locale }: { locale: AppLocale }) {
       />
       {/* pt-4 = 16px under header on mobile; md:pt-6 = 24px desktop */}
       <div className="p-sides pb-8 pt-4 md:pt-6">
-        <div className="mb-4 max-w-2xl md:mb-6">
+        <div className="mb-3 max-w-2xl md:mb-6">
           {!PRODUCER_BOXES_PUBLISHED ? (
             <p className="mb-4 text-sm text-muted-foreground">{copy.draft}</p>
           ) : null}
@@ -333,18 +333,18 @@ export async function ProducerBoxesPage({ locale }: { locale: AppLocale }) {
           <ShopBreadcrumb
             collections={[]}
             breadcrumbLabel={copy.breadcrumb}
-            className="mb-2 md:mb-3"
+            className="mb-1.5 md:mb-3"
           />
 
-          <h1 className="text-[1.875rem] font-medium leading-9 tracking-[-0.02em] text-[#0a0a0a]">
+          <h1 className="text-[1.75rem] font-medium leading-8 tracking-[-0.02em] text-[#0a0a0a] md:text-[1.875rem] md:leading-9">
             {copy.h1}
           </h1>
 
-          <p className="mt-3 max-w-2xl text-base font-normal leading-[1.625rem] text-[#0a0a0a]">
+          <p className="mt-2 max-w-2xl text-[15px] font-normal leading-6 text-[#0a0a0a] md:mt-3 md:text-base md:leading-[1.625rem]">
             <LinkedCopy text={intro} links={PRODUCER_BOXES_INTRO_LINKS[locale]} />
           </p>
 
-          <p className="mt-3 max-w-2xl text-[13px] leading-[18px] text-muted-foreground md:mt-4">
+          <p className="mt-2 max-w-2xl text-[13px] leading-[18px] text-muted-foreground md:mt-4">
             {trustItems.join(" · ")}
           </p>
 
@@ -354,7 +354,7 @@ export async function ProducerBoxesPage({ locale }: { locale: AppLocale }) {
         </div>
 
         {/* Count + featured-only sort label (no new sort logic). */}
-        <div className="mb-4 flex items-baseline justify-between gap-3 md:mb-6">
+        <div className="mb-3 flex items-baseline justify-between gap-3 md:mb-6">
           <p className="text-sm font-medium leading-5 text-foreground">
             {boxCountLabel}
           </p>

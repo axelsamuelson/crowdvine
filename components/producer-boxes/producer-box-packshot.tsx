@@ -50,8 +50,8 @@ export function ProducerBoxPackshot({
         ) : null}
       </div>
 
-      {/* ~200px bottles on mobile; ~170px on desktop (~320px card). */}
-      <div className="relative z-0 flex h-[200px] items-end justify-center gap-0 px-2 pb-3 pt-2 md:h-[170px] md:px-2.5 md:pb-2.5">
+      {/* Mobile ~150px packshot so first CTA clears the 390×844 fold; desktop ~170px. */}
+      <div className="relative z-0 flex h-[150px] items-end justify-center gap-0 px-2 pb-2 pt-1 md:h-[170px] md:px-2.5 md:pb-2.5 md:pt-2">
         {bottles.map((bottle, index) => {
           const image = bottle.product
             ? featuredImageForProduct(bottle.product)
