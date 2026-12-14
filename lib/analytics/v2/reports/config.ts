@@ -7,6 +7,7 @@ import {
   ANALYTICS_V2_EARLIEST,
   defaultDateRange,
 } from "@/lib/analytics/v2/filters";
+import { defaultTimeDimensionForRange } from "@/lib/analytics/v2/reports/default-grouping";
 
 export const REPORT_DIMENSIONS = [
   "day",
@@ -104,6 +105,44 @@ export const METRIC_CHIP_LABELS_SV: Partial<Record<ReportMetric, string>> = {
 export function metricChipLabel(metric: string): string {
   const key = metric as ReportMetric;
   return METRIC_CHIP_LABELS_SV[key] ?? METRIC_LABELS_SV[key] ?? metric;
+}
+
+/** Common aliases from older configs / mocks → live ReportDimension keys. */
+export const DIMENSION_KEY_ALIASES: Record<string, ReportDimension> = {
+  landing_page: "landing_path",
+  referrer: "referrer_domain",
+};
+
+export function resolveReportDimension(
+  key: string,
+): ReportDimension | null {
+  if ((REPORT_DIMENSIONS as readonly string[]).includes(key)) {
+    return key as ReportDimension;
+  }
+  return DIMENSION_KEY_ALIASES[key] ?? null;
+}
+
+/**
+ * Short Swedish chip / summary label for a dimension key.
+ * Resolves aliases (e.g. landing_page → Landningssida) via the field catalog labels.
+ */
+export function dimensionChipLabel(key: string): string {
+  const resolved = resolveReportDimension(key);
+  if (resolved) return DIMENSION_LABELS_SV[resolved];
+  return key;
+}
+
+/** Side-panel / data-card summary: "Dag, Landningssida och 1 mått". */
+export function formatDimsMetricsSummary(config: {
+  dimensions: readonly string[];
+  metrics: readonly string[];
+}): string {
+  const dims = config.dimensions
+    .map((d) => dimensionChipLabel(d))
+    .filter((label) => label.length > 0);
+  const dimPart = dims.join(", ");
+  const n = config.metrics.length;
+  return dimPart ? `${dimPart} och ${n} mått` : `${n} mått`;
 }
 
 /** Field descriptions for the metric catalog (Lägg till data / tooltips). */
@@ -337,7 +376,8 @@ export function createDefaultReportConfig(
   now: Date | number = Date.now(),
 ): ReportConfig {
   const range = resolveDateRange("last_30", undefined, undefined, now);
-  const dimensions: ReportDimension[] = ["day"];
+  const timeDim = defaultTimeDimensionForRange(range.from, range.to);
+  const dimensions: ReportDimension[] = [timeDim];
   const metrics: ReportMetric[] = ["sessions"];
   return reportConfigSchema.parse({
     site: "pact",
@@ -348,7 +388,7 @@ export function createDefaultReportConfig(
     metrics,
     market: "all",
     invited: "include",
-    sortKey: "day",
+    sortKey: timeDim,
     sortDir: "asc",
     chartType: "line",
   });
@@ -426,8 +466,9 @@ export function toRpcConfig(config: ReportConfig): Record<string, unknown> {
 
 export function formatDimensionsLabel(dims: string[]): string {
   return dims
-    .map((d) => DIMENSION_LABELS_SV[d as ReportDimension] ?? d)
-    .join(" × ");
+    .map((d) => dimensionChipLabel(d))
+    .filter((label) => label.length > 0)
+    .join(", ");
 }
 
 export function formatMetricsSummary(metrics: string[], max = 3): string {

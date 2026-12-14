@@ -442,6 +442,13 @@ async function runMiddleware(req: NextRequest) {
 
     // /admin requires a Supabase session. Role is checked again in getCurrentAdmin().
     if (isAdminPath) {
+      // Local screenshot harness only — never set ADMIN_SCREENSHOT_MOCK in prod.
+      if (
+        process.env.NODE_ENV === "development" &&
+        process.env.ADMIN_SCREENSHOT_MOCK === "1"
+      ) {
+        return withGeoCountryCookie(req, res);
+      }
       if (!user) {
         console.log("🚫 MIDDLEWARE: /admin — no valid platform admin session");
         return NextResponse.redirect(new URL("/admin-auth/login", req.url));

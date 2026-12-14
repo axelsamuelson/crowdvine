@@ -24,6 +24,7 @@ import {
   type ReportDimension,
   type ReportMetric,
 } from "@/lib/analytics/v2/reports/config";
+import { decideDualAxis } from "@/lib/analytics/v2/reports/dual-axis";
 
 export type ReportRpcRow = {
   d1: string | null;
@@ -156,6 +157,22 @@ function timeBuckets(dim: ReportDimension, from: string, to: string): string[] {
   return [];
 }
 
+/** Month bucket keys ("2026-10" or "2026-10-01") → "okt 2026" (sv, lower-case). */
+export function formatReportMonthLabel(value: string): string {
+  const key = value.slice(0, 7);
+  const match = /^(\d{4})-(\d{2})$/.exec(key);
+  if (!match) return value;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  if (!year || month < 1 || month > 12) return value;
+  const formatted = new Intl.DateTimeFormat("sv-SE", {
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(year, month - 1, 1)));
+  return formatted.replace(/\./g, "").toLowerCase();
+}
+
 export function dimensionValueLabel(
   dim: ReportDimension,
   value: string | null | undefined,
@@ -168,6 +185,7 @@ export function dimensionValueLabel(
     if (dim === "country") return "Okänt land";
     return "—";
   }
+  if (dim === "month") return formatReportMonthLabel(value);
   if (dim === "channel") return CHANNEL_LABELS_SV[value] ?? value;
   if (dim === "device") return DEVICE_LABELS_SV[value] ?? value;
   if (dim === "market") return MARKET_LABELS_SV[value] ?? value;
@@ -452,14 +470,13 @@ export function buildChart(
       chartRows = collapseHighCardinality(rows, config, 20);
     }
 
-    const hasRate = metrics.some(isRateMetric);
-    const hasNonRate = metrics.some((m) => !isRateMetric(m));
-    const dualAxis = hasRate && hasNonRate;
+    const dual = decideDualAxis(metrics);
+    const dualAxis = dual.dualAxis;
 
     const series: ReportChartSeries[] = metrics.map((m) => {
       const format = metricFormat(m);
       const yAxisId: "left" | "right" | undefined = dualAxis
-        ? isRateMetric(m)
+        ? dual.rightAxis.has(m)
           ? "right"
           : "left"
         : undefined;
@@ -482,18 +499,13 @@ export function buildChart(
       return point;
     });
 
-    const primary = metrics.find((m) => !isRateMetric(m)) ?? metrics[0]!;
-    const secondary = dualAxis
-      ? metrics.find((m) => isRateMetric(m))
-      : undefined;
-
     return {
       type,
       xKey: "x",
       series,
       points,
-      yFormat: metricFormat(primary),
-      yFormatRight: secondary ? metricFormat(secondary) : undefined,
+      yFormat: dual.leftFormat,
+      yFormatRight: dual.rightFormat,
       dualAxis,
     };
   }

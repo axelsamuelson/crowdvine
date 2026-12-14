@@ -43,7 +43,24 @@ async function adminFromUserId(userId: string): Promise<AdminUser | null> {
   };
 }
 
+/** Local screenshot-only mock. Never enable in production. */
+function screenshotMockAdmin(): AdminUser | null {
+  if (
+    process.env.NODE_ENV === "development" &&
+    process.env.ADMIN_SCREENSHOT_MOCK === "1"
+  ) {
+    return {
+      id: "00000000-0000-4000-8000-000000000099",
+      email: "mock.admin@example.com",
+      role: "admin",
+    };
+  }
+  return null;
+}
+
 export async function getCurrentAdmin(): Promise<AdminUser | null> {
+  const mock = screenshotMockAdmin();
+  if (mock) return mock;
   try {
     const user = await getCurrentUser();
     if (!user) return null;
@@ -55,6 +72,9 @@ export async function getCurrentAdmin(): Promise<AdminUser | null> {
 }
 
 export async function requireAdmin(): Promise<AdminUser> {
+  const mock = screenshotMockAdmin();
+  if (mock) return mock;
+
   let user: Awaited<ReturnType<typeof getCurrentUser>>;
   try {
     user = await getCurrentUser();

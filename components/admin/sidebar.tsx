@@ -6,24 +6,37 @@ import { useEffect, useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
-import { ChevronDown, LogOut } from "lucide-react";
+import { ChevronDown, LogOut, PanelLeft } from "lucide-react";
 import {
   adminNavigationGroups,
   adminTopLevelNav,
   type AdminNavGroup,
   type AdminNavItem,
 } from "@/components/admin/admin-nav-config";
+import { useAdminNavVisibility } from "@/lib/admin/admin-nav-visibility-context";
 
 interface SidebarProps {
   userEmail: string;
   onSignOut: () => void;
   mobileOpen?: boolean;
   onMobileClose?: () => void;
+  /** When true, hide the desktop aside entirely (lg+). Mobile drawer unchanged. */
+  desktopHidden?: boolean;
 }
 
-export function Sidebar({ userEmail, onSignOut, mobileOpen, onMobileClose }: SidebarProps) {
+const PANEL_TOGGLE_CLASS =
+  "inline-flex h-7 w-7 items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-zinc-800 dark:hover:text-white";
+
+export function Sidebar({
+  userEmail,
+  onSignOut,
+  mobileOpen,
+  onMobileClose,
+  desktopHidden = false,
+}: SidebarProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const { setNavHidden } = useAdminNavVisibility();
   const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set());
 
   const analyticsSite =
@@ -76,21 +89,30 @@ export function Sidebar({ userEmail, onSignOut, mobileOpen, onMobileClose }: Sid
   const SidebarContent = (
     <>
       {/* Logo – template style */}
-      <div className="flex h-16 items-center px-6 border-b border-gray-200 dark:border-[#1F1F23]">
+      <div className="flex h-16 items-center gap-2 border-b border-gray-200 px-4 dark:border-[#1F1F23]">
         <Link
           href="/admin"
           onClick={onMobileClose}
-          className="flex items-center gap-3"
+          className="flex min-w-0 flex-1 items-center gap-3"
         >
-          <div className="h-8 w-8 bg-gray-900 dark:bg-white rounded-lg flex items-center justify-center flex-shrink-0">
-            <span className="text-white dark:text-gray-900 font-bold text-sm">
+          <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-gray-900 dark:bg-white">
+            <span className="text-sm font-bold text-white dark:text-gray-900">
               C
             </span>
           </div>
-          <span className="text-lg font-semibold text-gray-900 dark:text-white">
+          <span className="truncate text-lg font-semibold text-gray-900 dark:text-white">
             CrowdVine
           </span>
         </Link>
+        <button
+          type="button"
+          className={`${PANEL_TOGGLE_CLASS} hidden lg:inline-flex`}
+          aria-label="Dölj menyn"
+          title="Dölj menyn"
+          onClick={() => setNavHidden(true)}
+        >
+          <PanelLeft className="h-4 w-4" aria-hidden />
+        </button>
       </div>
 
       {/* Navigation – plain overflow avoids Radix ScrollArea SSR/client style drift */}
@@ -193,9 +215,11 @@ export function Sidebar({ userEmail, onSignOut, mobileOpen, onMobileClose }: Sid
 
   return (
     <>
-      <aside className="hidden lg:flex h-full w-64 flex-col flex-shrink-0 bg-white dark:bg-[#0F0F12] border-r border-gray-200 dark:border-[#1F1F23]">
-        {SidebarContent}
-      </aside>
+      {!desktopHidden ? (
+        <aside className="hidden h-full w-64 flex-shrink-0 flex-col border-r border-gray-200 bg-white dark:border-[#1F1F23] dark:bg-[#0F0F12] lg:flex">
+          {SidebarContent}
+        </aside>
+      ) : null}
 
       {/*
         Only mount the Sheet while open. Radix portals SSR in-place but client

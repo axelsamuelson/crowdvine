@@ -13,14 +13,15 @@ import {
 } from "@/lib/analytics/v2/reports/config";
 
 describe("reportConfigSchema", () => {
-  it("defaults to senaste 30 dagarna", () => {
+  it("defaults to senaste 30 dagarna with Vecka (≥ 28 days)", () => {
     const cfg = createDefaultReportConfig(new Date("2026-12-13T12:00:00Z"));
     expect(cfg.site).toBe("pact");
-    expect(cfg.dimensions).toEqual(["day"]);
+    expect(cfg.dimensions).toEqual(["week"]);
     expect(cfg.metrics).toEqual(["sessions"]);
     expect(cfg.datePreset).toBe("last_30");
     expect(cfg.from).toBe("2026-11-14");
     expect(cfg.to).toBe("2026-12-13");
+    expect(cfg.sortKey).toBe("week");
     expect(cfg.chartType).toBe("line");
   });
 
@@ -190,7 +191,7 @@ describe("toRpcConfig", () => {
     const rpc = toRpcConfig(cfg);
     expect(rpc.sortKey).toBe("d1");
     expect(rpc.sortDir).toBe("asc");
-    expect(rpc.dimensions).toEqual(["day"]);
+    expect(rpc.dimensions).toEqual(["week"]);
   });
 
   it("defaults non-time sort to the first chosen metric desc", () => {

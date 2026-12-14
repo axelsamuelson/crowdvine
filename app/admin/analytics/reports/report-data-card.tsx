@@ -4,7 +4,7 @@ import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ADMIN_REPORTS_OUTLINE_BUTTON_CLASS } from "@/lib/admin-form-styles";
 import {
-  DIMENSION_LABELS_SV,
+  dimensionChipLabel,
   metricChipLabel,
   type ReportConfig,
   type ReportDimension,
@@ -64,29 +64,29 @@ export function ReportDataCard({ config, onChange, onOpenPanel }: Props) {
     <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-[#1F1F23] dark:bg-[#0F0F12]">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 flex-1 space-y-3">
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-3">
             <span className="w-24 shrink-0 text-xs font-medium uppercase tracking-widest text-zinc-500">
               Dimensioner
             </span>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex min-w-0 flex-wrap gap-1.5">
               {config.dimensions.map((d) => (
                 <Chip
                   key={d}
-                  label={DIMENSION_LABELS_SV[d]}
+                  label={dimensionChipLabel(d)}
                   removeDisabled={config.dimensions.length <= 1}
                   onRemove={() => removeDimension(d)}
                 />
               ))}
             </div>
-            <span className="text-xs tabular-nums text-gray-400">
+            <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-gray-400">
               {config.dimensions.length} av 2
             </span>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-3">
             <span className="w-24 shrink-0 text-xs font-medium uppercase tracking-widest text-zinc-500">
               Mått
             </span>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex min-w-0 flex-wrap gap-1.5">
               {config.metrics.map((m) => (
                 <Chip
                   key={m}
@@ -96,7 +96,7 @@ export function ReportDataCard({ config, onChange, onOpenPanel }: Props) {
                 />
               ))}
             </div>
-            <span className="text-xs tabular-nums text-gray-400">
+            <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-gray-400">
               {config.metrics.length} av 5
             </span>
           </div>

@@ -1,16 +1,23 @@
 "use client";
 
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { Sidebar } from "@/components/admin/sidebar";
 import { AdminTopNav } from "@/components/admin/admin-top-nav";
 import { AdminBreadcrumbDetailProvider } from "@/components/admin/admin-breadcrumb-detail-context";
 import { ThemeProvider } from "@/components/theme-provider";
+import { AdminNavVisibilityProvider, useAdminNavVisibility } from "@/lib/admin/admin-nav-visibility-context";
 import { Button } from "@/components/ui/button";
 import { Menu } from "lucide-react";
 
 interface AdminLayoutClientProps {
   children: React.ReactNode;
   userEmail: string;
+}
+
+/** Builder + saved report view: full width (no max-w-5xl). List keeps the shell cap. */
+function isReportsFullWidthPath(pathname: string): boolean {
+  return /^\/admin\/analytics\/reports\/(new|[^/]+)$/.test(pathname);
 }
 
 function handleSignOut() {
@@ -26,10 +33,13 @@ function debugScrollLog(payload: Record<string, unknown>) {
   }).catch(() => {});
 }
 
-export function AdminLayoutClient({
+function AdminLayoutInner({
   children,
   userEmail,
 }: AdminLayoutClientProps) {
+  const pathname = usePathname() || "";
+  const fullWidthReports = isReportsFullWidthPath(pathname);
+  const { navHidden } = useAdminNavVisibility();
   const [mobileOpen, setMobileOpen] = useState(false);
   const mainRef = useRef<HTMLDivElement | null>(null);
   const logCountRef = useRef(0);
@@ -182,6 +192,66 @@ export function AdminLayoutClient({
   }, []);
 
   return (
+    <div
+      lang="sv-SE"
+      className="flex h-dvh max-h-dvh min-h-0 w-full bg-white pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] dark:bg-[#0F0F12]"
+    >
+      <Suspense fallback={null}>
+        <Sidebar
+          userEmail={userEmail}
+          onSignOut={handleSignOut}
+          mobileOpen={mobileOpen}
+          onMobileClose={() => setMobileOpen(false)}
+          desktopHidden={navHidden}
+        />
+      </Suspense>
+
+      <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col">
+        <header className="flex h-16 w-full flex-shrink-0 items-center border-b border-gray-200 bg-white dark:border-[#1F1F23] dark:bg-[#0F0F12]">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="shrink-0 lg:hidden"
+            onClick={() => setMobileOpen(true)}
+            aria-label="Öppna menyn"
+          >
+            <Menu className="h-5 w-5 text-gray-600 dark:text-gray-300" />
+          </Button>
+          <div className="h-full min-w-0 flex-1">
+            <AdminTopNav userEmail={userEmail} onSignOut={handleSignOut} />
+          </div>
+        </header>
+        {/* min-h-0: flex child must shrink so overflow-auto on main is the scroll container (fixes wheel over tables). */}
+        <div
+          ref={(node) => {
+            mainRef.current = node;
+          }}
+          className={
+            fullWidthReports
+              ? "min-h-0 flex-1 overflow-auto bg-white text-gray-900 [-webkit-overflow-scrolling:touch] dark:bg-[#0F0F12] dark:text-zinc-100"
+              : "min-h-0 flex-1 overflow-auto bg-white px-3 pb-6 pt-4 text-gray-900 [-webkit-overflow-scrolling:touch] sm:px-6 sm:pt-6 dark:bg-[#0F0F12] dark:text-zinc-100"
+          }
+        >
+          <div
+            className={
+              fullWidthReports
+                ? "min-h-0 w-full max-w-none"
+                : "mx-auto min-h-0 max-w-5xl"
+            }
+          >
+            {children}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function AdminLayoutClient({
+  children,
+  userEmail,
+}: AdminLayoutClientProps) {
+  return (
     <ThemeProvider
       attribute="class"
       defaultTheme="system"
@@ -189,47 +259,11 @@ export function AdminLayoutClient({
       storageKey="crowdvine-admin-theme"
       disableTransitionOnChange
     >
-      <AdminBreadcrumbDetailProvider>
-        <div
-          lang="sv-SE"
-          className="flex h-dvh max-h-dvh min-h-0 w-full bg-white pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] dark:bg-[#0F0F12]"
-        >
-          <Suspense fallback={null}>
-            <Sidebar
-              userEmail={userEmail}
-              onSignOut={handleSignOut}
-              mobileOpen={mobileOpen}
-              onMobileClose={() => setMobileOpen(false)}
-            />
-          </Suspense>
-
-          <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col">
-            <header className="flex h-16 w-full flex-shrink-0 items-center border-b border-gray-200 bg-white dark:border-[#1F1F23] dark:bg-[#0F0F12]">
-              <Button
-                variant="ghost"
-                size="icon"
-                className="shrink-0 lg:hidden"
-                onClick={() => setMobileOpen(true)}
-                aria-label="Open menu"
-              >
-                <Menu className="h-5 w-5 text-gray-600 dark:text-gray-300" />
-              </Button>
-              <div className="h-full min-w-0 flex-1">
-                <AdminTopNav userEmail={userEmail} onSignOut={handleSignOut} />
-              </div>
-            </header>
-            {/* min-h-0: flex child must shrink so overflow-auto on main is the scroll container (fixes wheel over tables). */}
-            <div
-              ref={(node) => {
-                mainRef.current = node;
-              }}
-              className="min-h-0 flex-1 overflow-auto bg-white px-3 pb-6 pt-4 text-gray-900 [-webkit-overflow-scrolling:touch] sm:px-6 sm:pt-6 dark:bg-[#0F0F12] dark:text-zinc-100"
-            >
-              <div className="mx-auto min-h-0 max-w-5xl">{children}</div>
-            </div>
-          </div>
-        </div>
-      </AdminBreadcrumbDetailProvider>
+      <AdminNavVisibilityProvider>
+        <AdminBreadcrumbDetailProvider>
+          <AdminLayoutInner userEmail={userEmail}>{children}</AdminLayoutInner>
+        </AdminBreadcrumbDetailProvider>
+      </AdminNavVisibilityProvider>
     </ThemeProvider>
   );
 }
