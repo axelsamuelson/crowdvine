@@ -38,7 +38,9 @@ export function ProducerBoxBottlesDisclosure({
         <AccordionTrigger
           className={cn(
             "group mt-2 justify-center gap-1 py-0 text-[13px] font-medium leading-5 text-foreground",
-            "underline underline-offset-4 hover:decoration-2 hover:no-underline",
+            // Resting underline on every card; never drop it on hover/focus/open.
+            "underline underline-offset-4 decoration-1 hover:underline hover:decoration-2",
+            "focus-visible:underline data-[state=open]:underline data-[state=closed]:underline",
             // Hide default lucide chevron; we render ⌄ and rotate it when open.
             "[&>svg]:hidden",
           )}

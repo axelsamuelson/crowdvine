@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { ApproxShipToPrice } from "@/components/product/approx-ship-to-price";
 import { AddProducerBoxButton } from "@/components/producer-boxes/add-producer-box-button";
 import type { ProducerBoxAnalyticsLine } from "@/lib/analytics/producer-box-events";
@@ -25,8 +26,8 @@ type Props = {
   boxId: string;
   locale: AppLocale;
   copy: Copy;
-  /** Uppercase profile line (e.g. contents summary or producer). */
-  profile: string;
+  /** Uppercase profile items (e.g. "1 MOUSSERANDE"); · lives at end of each item. */
+  profileParts: readonly string[];
   display: ProducerBoxDirectDisplay | null;
   bottleCount: number;
   items: { variantId: string; quantity: number }[] | null;
@@ -46,7 +47,7 @@ export function ProducerBoxCardC4b({
   boxId,
   locale,
   copy,
-  profile,
+  profileParts,
   display,
   bottleCount,
   items,
@@ -57,6 +58,7 @@ export function ProducerBoxCardC4b({
   const perBottleSek = display?.perBottleApproxSek ?? null;
   const totalSek = display?.totalSek ?? null;
   const shippingComplete = Boolean(display?.shippingComplete && totalSek != null);
+  const hasProfile = profileParts.length > 0;
 
   return (
     <div
@@ -66,14 +68,27 @@ export function ProducerBoxCardC4b({
       )}
       data-producer-box-c4b={boxId}
     >
-      {profile ? (
+      {hasProfile ? (
         <p className="text-[11px] font-medium uppercase leading-4 tracking-[0.08em] text-muted-foreground">
-          {profile}
+          {profileParts.map((part, index) => (
+            <Fragment key={`${part}-${index}`}>
+              {index > 0 ? " " : null}
+              <span className="whitespace-nowrap">
+                {part}
+                {index < profileParts.length - 1 ? " ·" : null}
+              </span>
+            </Fragment>
+          ))}
         </p>
       ) : null}
 
       {boxPriceSek != null ? (
-        <div className={cn("flex items-baseline gap-2.5", profile ? "mt-3" : null)}>
+        <div
+          className={cn(
+            "flex items-baseline gap-2.5",
+            hasProfile ? "mt-3" : null,
+          )}
+        >
           <p className="text-2xl font-medium leading-8 text-foreground tabular-nums">
             <ApproxShipToPrice sek={boxPriceSek}>
               {money(boxPriceSek, locale)}
@@ -111,7 +126,7 @@ export function ProducerBoxCardC4b({
         />
       </div>
 
-      <div className="mt-auto">
+      <div className="mt-4">
         <AddProducerBoxButton
           boxId={boxId}
           items={items}

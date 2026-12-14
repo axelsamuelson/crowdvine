@@ -29,6 +29,7 @@ import {
 import {
   producerBoxContentsLine,
   producerBoxProfileCountsLine,
+  producerBoxProfileCountsParts,
 } from "@/lib/producer-boxes/contents-line";
 import { buildProducerBoxesJsonLd } from "@/lib/producer-boxes/metadata";
 import { getShopLayoutResultsCount } from "@/lib/shop/shop-results-count-server";
@@ -417,6 +418,13 @@ describe("producer boxes", () => {
       ),
       "utf8",
     );
+    const disclosureSrc = readFileSync(
+      resolve(
+        process.cwd(),
+        "components/producer-boxes/producer-box-bottles-disclosure.tsx",
+      ),
+      "utf8",
+    );
     expect(pageSrc).toMatch(/resolveProducerBoxDirectDisplay/);
     expect(pageSrc).toMatch(/ProducerBoxCardC4b/);
     expect(pageSrc).toMatch(/ProducerBoxPackshot/);
@@ -433,16 +441,25 @@ describe("producer boxes", () => {
     expect(packshotSrc).toMatch(/h-\[194px\]/);
     expect(packshotSrc).toMatch(/md:h-\[170px\]/);
     expect(packshotSrc).not.toMatch(/object-contain/);
-    expect(pageSrc).toMatch(/producerBoxProfileCountsLine/);
+    expect(pageSrc).toMatch(/producerBoxProfileCountsParts/);
+    expect(pageSrc).toMatch(/items-start/);
     expect(pageSrc).toMatch(/b2cWholeKronorFromOre/);
-    expect(pageSrc).toMatch(/grid-cols-1[^"]*md:grid-cols-2[^"]*lg:grid-cols-3/);
+    expect(pageSrc).toMatch(
+      /grid-cols-1 items-start[^"]*md:grid-cols-2[^"]*lg:grid-cols-3/,
+    );
     expect(pageSrc).not.toMatch(/ProducerBoxesJumpNav/);
     expect(pageSrc).not.toMatch(/boxesHeading/);
     expect(pageSrc).not.toMatch(/box\.totalCents \/ 100/);
     expect(pageSrc).not.toMatch(/\bdelad pall\b/i);
+    expect(pageSrc).not.toMatch(/h-full scroll-mt/);
     expect(c4bSrc).toMatch(/ApproxShipToPrice sek=\{boxPriceSek\}/);
     expect(c4bSrc).toMatch(/totalInclShippingLabel/);
+    expect(c4bSrc).toMatch(/whitespace-nowrap/);
+    expect(c4bSrc).toMatch(/profileParts/);
+    expect(c4bSrc).not.toMatch(/mt-auto/);
     expect(c4bSrc).not.toMatch(/bg-\[#e0e0e0\]/);
+    expect(disclosureSrc).toMatch(/hover:underline/);
+    expect(disclosureSrc).not.toMatch(/hover:no-underline/);
   });
 
   it("expanded bottle tiles keep object-contain names/prices behind disclosure", () => {
@@ -495,6 +512,25 @@ describe("producer boxes", () => {
         color: row.color,
       }));
     }
+    expect(
+      producerBoxProfileCountsParts(
+        slots([
+          { color: "Sparkling" },
+          { color: "White" },
+          { color: "Orange" },
+          { color: "Rose" },
+          { color: "Red" },
+          { color: "Red" },
+        ]),
+        "sv",
+      ),
+    ).toEqual([
+      "1 MOUSSERANDE",
+      "1 VITT",
+      "1 ORANGE",
+      "1 ROSÉ",
+      "2 RÖDA",
+    ]);
     expect(
       producerBoxProfileCountsLine(
         slots([

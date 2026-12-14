@@ -27,7 +27,7 @@ import type { AppLocale } from "@/lib/i18n/locale";
 import { producerShopPagePath } from "@/lib/i18n/producer-shop-page";
 import { mapProductDataToShopProducts } from "@/lib/map-product-data-to-shop-product";
 import { normalizeCountryCode } from "@/lib/market/country-registry";
-import { producerBoxProfileCountsLine } from "@/lib/producer-boxes/contents-line";
+import { producerBoxProfileCountsParts } from "@/lib/producer-boxes/contents-line";
 import {
   PRODUCER_BOX_BOTTLE_COUNT,
   PRODUCER_BOXES_COPY,
@@ -363,7 +363,7 @@ export async function ProducerBoxesPage({ locale }: { locale: AppLocale }) {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-5 lg:grid-cols-3 lg:gap-6">
+        <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 md:gap-5 lg:grid-cols-3 lg:gap-6">
           {loaded.boxes.map((box, boxIndex) => {
             const producerLabel =
               box.producerName ?? box.definition.producerName;
@@ -371,8 +371,10 @@ export async function ProducerBoxesPage({ locale }: { locale: AppLocale }) {
               ? producerShopPagePath(producerLabel, locale)
               : null;
             const items = batchAddItems(box);
-            const profile =
-              producerBoxProfileCountsLine(box.slots, locale) ?? "";
+            const profileParts = producerBoxProfileCountsParts(
+              box.slots,
+              locale,
+            );
             const display = displays[boxIndex];
             const boxName = box.definition.name[locale];
             const region = regionFromBox(box);
@@ -402,7 +404,7 @@ export async function ProducerBoxesPage({ locale }: { locale: AppLocale }) {
               <article
                 key={box.definition.id}
                 id={`box-${box.definition.id}`}
-                className="flex h-full scroll-mt-[72px] flex-col overflow-hidden rounded-md bg-white md:scroll-mt-[112px]"
+                className="flex scroll-mt-[72px] flex-col overflow-hidden rounded-md bg-white md:scroll-mt-[112px]"
                 data-producer-box-card={box.definition.id}
               >
                 <ProducerBoxPackshot
@@ -411,19 +413,18 @@ export async function ProducerBoxesPage({ locale }: { locale: AppLocale }) {
                   bottles={packshotBottles.slice(0, PRODUCER_BOX_BOTTLE_COUNT)}
                 />
 
-                <div className="flex flex-1 flex-col">
+                <div className="flex flex-col">
                   <ProducerBoxCardC4b
                     boxId={box.definition.id}
                     locale={locale}
                     copy={copy}
-                    profile={profile}
+                    profileParts={profileParts}
                     display={display}
                     bottleCount={
                       bottleCount > 0 ? bottleCount : PRODUCER_BOX_BOTTLE_COUNT
                     }
                     items={items}
                     analyticsLines={analyticsLinesForBox(box, markupPercent)}
-                    className="flex-1"
                   />
 
                   <div className="px-4 pb-4 md:px-5">

@@ -166,14 +166,14 @@ function profileKeyFromColor(color: string | null | undefined): ProfileKey | nul
 }
 
 /**
- * C4b profile row: "1 MOUSSERANDE · 1 VITT · 1 ORANGE · 1 ROSÉ · 2 RÖDA".
+ * C4b profile items (e.g. "1 MOUSSERANDE", "2 RÖDA") for nowrap rendering.
  * Counts bottles (slot.quantity) per colour; blends → BLEND.
  */
-export function producerBoxProfileCountsLine(
+export function producerBoxProfileCountsParts(
   slots: readonly ResolvedProducerBoxWine[],
   locale: AppLocale,
-): string | null {
-  if (slots.length === 0) return null;
+): string[] {
+  if (slots.length === 0) return [];
   const counts = new Map<ProfileKey, number>();
   for (const slot of slots) {
     const key = profileKeyFromColor(slot.color);
@@ -182,7 +182,7 @@ export function producerBoxProfileCountsLine(
     if (qty <= 0) continue;
     counts.set(key, (counts.get(key) ?? 0) + qty);
   }
-  if (counts.size === 0) return null;
+  if (counts.size === 0) return [];
   const parts: string[] = [];
   for (const key of PROFILE_ORDER) {
     const count = counts.get(key);
@@ -191,6 +191,17 @@ export function producerBoxProfileCountsLine(
     const label = count === 1 ? forms.one : forms.many;
     parts.push(`${count} ${label}`);
   }
+  return parts;
+}
+
+/**
+ * C4b profile row string: "1 MOUSSERANDE · 1 VITT · … · 2 RÖDA".
+ */
+export function producerBoxProfileCountsLine(
+  slots: readonly ResolvedProducerBoxWine[],
+  locale: AppLocale,
+): string | null {
+  const parts = producerBoxProfileCountsParts(slots, locale);
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
