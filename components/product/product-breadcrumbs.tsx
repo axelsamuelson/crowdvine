@@ -1,40 +1,40 @@
-"use client";
-
-import Link from "next/link";
 import {
   Breadcrumb,
   BreadcrumbItem,
   BreadcrumbLink,
   BreadcrumbList,
-  BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
+import type { AppLocale } from "@/lib/i18n/locale";
 import {
   producerShopPathFromName,
   shopPathForLocale,
 } from "@/lib/i18n/localized-routes";
+import { translate } from "@/lib/i18n/messages";
 import { producerBoxesPath } from "@/lib/producer-boxes/config";
-import { useTranslations } from "@/lib/hooks/use-translations";
 import { producerDisplayName } from "@/lib/producer-display-name";
 import { cn } from "@/lib/utils";
 
 interface ProductBreadcrumbsProps {
-  title: string;
+  locale: AppLocale;
   producerName?: string | null;
   producerDisplayName?: string | null;
   productType?: string | null;
   className?: string;
 }
 
-/** PDP breadcrumbs: Shop → Producer wines → Wine (wine-box type → producer boxes). */
+/**
+ * Visible PDP breadcrumbs: Shop → Producer wines (or wine boxes).
+ * The wine title is shown in the H1 only; BreadcrumbList JSON-LD still
+ * includes the product as the last ListItem (see lib/i18n/pdp-page.tsx).
+ */
 export function ProductBreadcrumbs({
-  title,
+  locale,
   producerName,
   producerDisplayName: producerDisplayNameValue,
   productType,
   className,
 }: ProductBreadcrumbsProps) {
-  const { t, context } = useTranslations();
   const producer = producerName?.trim();
   const shownProducer = producer
     ? producerDisplayName({
@@ -42,57 +42,47 @@ export function ProductBreadcrumbs({
         display_name: producerDisplayNameValue,
       })
     : "";
-  const shopPath = shopPathForLocale(context.locale);
+  const shopPath = shopPathForLocale(locale);
 
   return (
     <Breadcrumb
       data-testid="product-breadcrumbs"
       className={cn("col-span-full mb-4 min-w-0 md:mb-8", className)}
     >
-      <BreadcrumbList className="md:flex-nowrap md:whitespace-nowrap">
-        <BreadcrumbItem className="md:shrink-0">
-          <BreadcrumbLink asChild>
-            <Link href={shopPath} prefetch>
-              {t("nav.shopAll")}
-            </Link>
+      <BreadcrumbList className="flex-nowrap whitespace-nowrap">
+        <BreadcrumbItem className="shrink-0">
+          <BreadcrumbLink href={shopPath}>
+            {translate(locale, "nav.shopAll")}
           </BreadcrumbLink>
         </BreadcrumbItem>
 
         {productType === "wine-box" ? (
           <>
-            <BreadcrumbSeparator className="md:shrink-0" />
-            <BreadcrumbItem className="md:shrink-0">
-              <BreadcrumbLink asChild>
-                <Link href={producerBoxesPath(context.locale)} prefetch>
-                  {t("product.wineBoxes")}
-                </Link>
+            <BreadcrumbSeparator className="shrink-0" />
+            <BreadcrumbItem className="min-w-0">
+              <BreadcrumbLink
+                href={producerBoxesPath(locale)}
+                className="overflow-clip text-ellipsis whitespace-nowrap"
+              >
+                {translate(locale, "product.wineBoxes")}
               </BreadcrumbLink>
             </BreadcrumbItem>
           </>
         ) : producer ? (
           <>
-            <BreadcrumbSeparator className="md:shrink-0" />
-            <BreadcrumbItem className="md:shrink-0">
-              <BreadcrumbLink asChild>
-                <Link
-                  href={producerShopPathFromName(producer, context.locale)}
-                  prefetch
-                >
-                  {t("product.pdp.breadcrumbProducerWines", {
-                    producer: shownProducer,
-                  })}
-                </Link>
+            <BreadcrumbSeparator className="shrink-0" />
+            <BreadcrumbItem className="min-w-0">
+              <BreadcrumbLink
+                href={producerShopPathFromName(producer, locale)}
+                className="overflow-clip text-ellipsis whitespace-nowrap"
+              >
+                {translate(locale, "product.pdp.breadcrumbProducerWines", {
+                  producer: shownProducer,
+                })}
               </BreadcrumbLink>
             </BreadcrumbItem>
           </>
         ) : null}
-
-        <BreadcrumbSeparator className="md:shrink-0" />
-        <BreadcrumbItem className="md:min-w-0">
-          <BreadcrumbPage className="md:truncate" title={title}>
-            {title}
-          </BreadcrumbPage>
-        </BreadcrumbItem>
       </BreadcrumbList>
     </Breadcrumb>
   );
