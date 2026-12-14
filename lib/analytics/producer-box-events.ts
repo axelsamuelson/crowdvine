@@ -188,6 +188,8 @@ export function trackProducerBoxAddToCart(input: {
   lines: readonly ProducerBoxAnalyticsLine[];
   cart?: Cart | null;
   listId?: string;
+  /** Card CTA vs sticky strip. */
+  placement?: "card" | "sticky";
 }): number {
   const priced = resolveProducerBoxLinesForAnalytics(input.lines, input.cart);
   const metas = buildProducerBoxAddToCartLineMetadata({
@@ -212,6 +214,7 @@ export function trackProducerBoxAddToCart(input: {
         box_id: metadata.box_id,
         value: metadata.value,
         total_value: metadata.total_value,
+        ...(input.placement ? { placement: input.placement } : {}),
       },
     );
   }
@@ -230,6 +233,7 @@ export function trackProducerBoxBatchAddOutcome(input: {
   httpStatus?: number;
   cart?: Cart | null;
   listId?: string;
+  placement?: "card" | "sticky";
 }): "add_to_cart" | "add_to_cart_failed" {
   if (input.networkError) {
     trackProducerBoxAddToCartFailed({
@@ -254,6 +258,7 @@ export function trackProducerBoxBatchAddOutcome(input: {
       lines: input.analyticsLines,
       cart: input.cart,
       listId: input.listId,
+      placement: input.placement,
     });
   }
   return "add_to_cart";

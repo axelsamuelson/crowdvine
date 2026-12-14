@@ -87,7 +87,7 @@ async function resolveCatalog(
   if (producerIds.length > 0) {
     const { data: producers, error: producerError } = await sb
       .from("producers")
-      .select("id, name")
+      .select("id, name, region, subregion")
       .in("id", producerIds);
     if (producerError) throw new Error(producerError.message);
     producerRows = (producers ?? []) as ProducerBoxProducerRow[];
