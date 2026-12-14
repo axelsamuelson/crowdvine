@@ -55,11 +55,12 @@ describe("conversion funnel copy (sv)", () => {
 
   it("uses the shop intro and names home delivery in Stockholm and the rest of Sweden", () => {
     const intro = getShopRootNaturalWineContent("sv").intro;
-    expect(intro).toContain("naturvin online från små producenter i hela Frankrike");
+    expect(intro).toContain("köpa naturvin online från små producenter i hela Frankrike");
     expect(intro).toContain("levereras inom Sverige");
     expect(intro).toContain("Hemleverans i Stockholm och i resten av Sverige.");
     expect(intro).not.toMatch(/Budbee/i);
-    expect(getShopRootNaturalWineContent("sv").h1).toBe("Naturvin");
+    expect(intro).not.toMatch(/direkt|Languedoc|utan tillsatser/i);
+    expect(getShopRootNaturalWineContent("sv").h1).toBe("Köp naturvin online");
     expect(getShopRootNaturalWineContent("sv").longDescription).toMatch(
       /skickas den hem till dig\.?$/,
     );

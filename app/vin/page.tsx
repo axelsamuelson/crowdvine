@@ -5,11 +5,14 @@ import {
   MainShopContent,
   shopSkeleton,
 } from "@/app/vin/components/main-shop-content";
-import { categoryPageTitle } from "@/lib/seo/category-page-title";
 import {
   defaultOpenGraphImages,
   pageTwitterCard,
 } from "@/lib/seo/default-social";
+import {
+  SV_SHOP_ROOT_DOCUMENT_TITLE,
+  SV_SHOP_ROOT_META_DESCRIPTION,
+} from "@/lib/shop/shop-root-natural-wine-content";
 import { getPublicSiteConfig } from "@/lib/site-config-server";
 import { PACT_PUBLIC_ORIGIN } from "@/lib/i18n/localized-routes";
 
@@ -20,16 +23,11 @@ export const revalidate = 300;
 export function generateMetadata(): Metadata {
   const config = getPublicSiteConfig();
   const pageUrl = `${PACT_PUBLIC_ORIGIN}/vin`;
-  // Strip suffix so root layout title.template does not double "| PACT Wines".
-  const title = categoryPageTitle(
-    "Naturvin online från små producenter i Frankrike | PACT Wines",
-    config.siteName,
-  );
-  const description =
-    "Naturvin online från små producenter i hela Frankrike. Vi samlar köpen på delade pallar från Languedoc och levererar inom Sverige.";
+  const title = SV_SHOP_ROOT_DOCUMENT_TITLE;
+  const description = SV_SHOP_ROOT_META_DESCRIPTION;
 
   return {
-    title,
+    title: { absolute: title },
     description,
     alternates: {
       canonical: pageUrl,

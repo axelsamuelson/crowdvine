@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { categoryPageRobots } from "@/lib/seo/noindex-robots";
-import { getShopRootNaturalWineContent } from "@/lib/shop/shop-root-natural-wine-content";
+import {
+  getShopRootNaturalWineContent,
+  SV_SHOP_ROOT_DOCUMENT_TITLE,
+  SV_SHOP_ROOT_META_DESCRIPTION,
+} from "@/lib/shop/shop-root-natural-wine-content";
 import { mergeWineCategoryContent } from "@/lib/wine-category-content";
 import {
   getCategoryUrlForGrape,
@@ -42,6 +46,16 @@ describe("Swedish shop keyword ownership", () => {
     expect(
       mergeWineCategoryContent(getWineCategorySv("biodynamiskt-vin")!).description,
     ).toContain("inte automatiskt naturvin");
+    expect(getShopRootNaturalWineContent("sv").h1).toBe("Köp naturvin online");
+    expect(getShopRootNaturalWineContent("sv").intro).toMatch(
+      /^Här kan du köpa naturvin online från små producenter/,
+    );
+    expect(SV_SHOP_ROOT_DOCUMENT_TITLE).toBe(
+      "Köp naturvin online från små producenter | PACT",
+    );
+    expect(SV_SHOP_ROOT_META_DESCRIPTION).toBe(
+      "Köp naturvin online från små producenter: rött, vitt, orange, rosé och pet nat. Hemleverans i hela Sverige.",
+    );
     expect(getShopRootNaturalWineContent("sv").intro).toContain(
       "Hemleverans i Stockholm och i resten av Sverige.",
     );
