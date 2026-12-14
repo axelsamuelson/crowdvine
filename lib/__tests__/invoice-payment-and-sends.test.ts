@@ -64,6 +64,7 @@ function saved(overrides: Partial<SavedInvoice> = {}): SavedInvoice {
     total_ore: 125000,
     discount_type: "percentage",
     discount_value: 0,
+    language: "sv",
     notes: null,
     created_via: "admin",
     created_at: "2026-12-01T10:00:00.000Z",

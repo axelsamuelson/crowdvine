@@ -2,6 +2,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadFifoVintages } from "@/lib/b2b/line-vintage";
 import { stockholmToday, type InvoiceSendStatus } from "@/lib/invoices/status";
 import { formatB2bLineDescription } from "@/lib/invoices/b2b-format";
+import {
+  parseInvoiceLanguage,
+  type InvoiceLanguage,
+} from "@/lib/invoices/document-copy";
 import { invoiceLockedMessage } from "@/lib/invoices/messages";
 import { syncLinkedB2bOrderFromInvoice } from "@/lib/invoices/sync-linked-b2b-order";
 import {
@@ -15,6 +19,7 @@ import { getInvoiceRecipient } from "@/lib/invoices/recipients";
 import {
   createInvoiceDraftSchema,
   updateInvoiceDraftSchema,
+  updateInvoiceLanguageSchema,
   zodMessage,
   type invoiceLineInputSchema,
 } from "@/lib/invoices/schemas";
@@ -78,6 +83,7 @@ export type SavedInvoice = {
   total_ore: number;
   discount_type: "percentage" | "amount";
   discount_value: number;
+  language: InvoiceLanguage;
   notes: string | null;
   created_via: "admin" | "mcp";
   created_at: string;
@@ -123,6 +129,7 @@ const INVOICE_SELECT = `
   total_ore,
   discount_type,
   discount_value,
+  language,
   notes,
   created_via,
   created_at,
@@ -314,6 +321,7 @@ export function parseSavedInvoice(value: unknown): SavedInvoice {
     total_ore: oreField(row.total_ore) ?? 0,
     discount_type: row.discount_type === "amount" ? "amount" : "percentage",
     discount_value: Number(row.discount_value) || 0,
+    language: parseInvoiceLanguage(row.language),
     notes: readNullableString(row, "notes"),
     created_via: parseCreatedVia(row.created_via),
     created_at: readString(row, "created_at"),
@@ -514,6 +522,7 @@ export async function createInvoiceDraft(
   const lines = await resolveLines(sb, body.lines);
   const discountType = body.discount_type ?? "percentage";
   const discountValue = body.discount_value ?? 0;
+  const language = body.language ?? "sv";
   const totals = totalsOf(lines, discountType, discountValue);
   const { data, error } = await sb
     .from("invoices")
@@ -525,6 +534,7 @@ export async function createInvoiceDraft(
       notes: body.notes ?? null,
       discount_type: discountType,
       discount_value: discountValue,
+      language,
       currency: "SEK",
       created_via: options.createdVia,
       created_by: options.createdBy,
@@ -565,6 +575,7 @@ export async function updateInvoiceDraft(
   if (body.notes !== undefined) patch.notes = body.notes;
   if (body.discount_type !== undefined) patch.discount_type = body.discount_type;
   if (body.discount_value !== undefined) patch.discount_value = body.discount_value;
+  if (body.language !== undefined) patch.language = body.language;
 
   if (body.lines) {
     const lines = await resolveLines(sb, body.lines);
@@ -617,6 +628,33 @@ export async function updateInvoiceDraft(
   const saved = await getInvoice(sb, body.invoice_id);
   if (!saved) throw new Error("Kunde inte läsa fakturan efter uppdatering");
   await syncLinkedB2bOrderFromInvoice(sb, saved);
+  return saved;
+}
+
+/** Updates document language on draft, issued or paid invoices (not void). */
+export async function updateInvoiceLanguage(
+  sb: SupabaseClient,
+  input: unknown,
+): Promise<SavedInvoice> {
+  const parsed = updateInvoiceLanguageSchema.safeParse(input);
+  if (!parsed.success) throw new Error(zodMessage(parsed.error));
+  const current = await getInvoice(sb, parsed.data.invoice_id);
+  if (!current) throw new Error("Fakturan hittades inte");
+  if (current.status === "void") {
+    throw new Error(
+      invoiceLockedMessage(current.invoice_number, current.status),
+    );
+  }
+  const { error } = await sb
+    .from("invoices")
+    .update({
+      language: parsed.data.language,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", parsed.data.invoice_id);
+  assertNoError(error);
+  const saved = await getInvoice(sb, parsed.data.invoice_id);
+  if (!saved) throw new Error("Kunde inte läsa fakturan efter uppdatering");
   return saved;
 }
 

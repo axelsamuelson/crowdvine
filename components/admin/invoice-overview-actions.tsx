@@ -23,6 +23,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Maximize2, Minimize2 } from "lucide-react";
 import { InvoiceDocumentPreview } from "@/components/admin/invoice-document-preview";
 import {
   deleteInvoiceDraftAction,
@@ -32,9 +33,11 @@ import {
   previewInvoiceSendAction,
   sendInvoiceAction,
   unmarkInvoicePaidAction,
+  updateInvoiceLanguageAction,
   voidInvoiceAction,
 } from "@/lib/actions/invoices";
 import type { SavedInvoice } from "@/lib/invoices/drafts";
+import type { InvoiceLanguage } from "@/lib/invoices/document-copy";
 import type { InvoiceEmailPreview } from "@/lib/invoices/send";
 import { sekToOre } from "@/lib/invoices/money";
 import { isPartialPayment, statusAfterPayment, stockholmToday } from "@/lib/invoices/status";
@@ -73,6 +76,7 @@ export function InvoiceOverviewActions({
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<"issue" | "void" | "delete" | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewFullscreen, setPreviewFullscreen] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
   const [sendOpen, setSendOpen] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
@@ -95,6 +99,21 @@ export function InvoiceOverviewActions({
       setBusy(false);
     }
   };
+
+  const setLanguage = (language: InvoiceLanguage) =>
+    run(async () => {
+      if (invoice.language === language) return;
+      const result = await updateInvoiceLanguageAction({
+        invoice_id: invoice.id,
+        language,
+      });
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      onUpdated(result.data);
+      toast.success(language === "en" ? "Invoice language set to English." : "Fakturans språk är svenska.");
+    });
 
   const downloadPdf = () =>
     run(async () => {
@@ -355,18 +374,70 @@ export function InvoiceOverviewActions({
         ) : null}
       </div>
 
-      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
-        <DialogContent className="flex max-h-[92vh] w-[min(960px,96vw)] max-w-none flex-col gap-4 overflow-hidden">
-          <DialogHeader>
-            <DialogTitle>Förhandsgranska faktura</DialogTitle>
-            <DialogDescription>
-              Samma layout som under Skapa faktura. PDF:en laddas ner från den här vyn.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            <InvoiceDocumentPreview invoice={invoice} invoiceRef={invoiceRef} />
+      <Dialog
+        open={previewOpen}
+        onOpenChange={(open) => {
+          setPreviewOpen(open);
+          if (!open) setPreviewFullscreen(false);
+        }}
+      >
+        <DialogContent
+          hideCloseButton={previewFullscreen}
+          className={cn(
+            "flex flex-col gap-0 overflow-hidden p-0",
+            previewFullscreen
+              ? "left-0 top-0 h-dvh w-screen max-w-none translate-x-0 translate-y-0 rounded-none border-0"
+              : "h-[min(92vh,920px)] w-[min(960px,96vw)] max-w-none",
+          )}
+        >
+          <div className="flex shrink-0 flex-wrap items-start justify-between gap-3 border-b border-border px-4 py-3 sm:px-6">
+            <DialogHeader className="space-y-1 text-left">
+              <DialogTitle>Förhandsgranska faktura</DialogTitle>
+              <DialogDescription>
+                Samma layout som under Skapa faktura. Välj språk för PDF och mejl.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                Språk
+                <select
+                  value={invoice.language}
+                  disabled={busy || invoice.status === "void"}
+                  onChange={(event) =>
+                    void setLanguage(event.target.value === "en" ? "en" : "sv")
+                  }
+                  className="min-h-[36px] rounded-md border border-input bg-background px-2 text-sm text-foreground"
+                >
+                  <option value="sv">Svenska</option>
+                  <option value="en">English</option>
+                </select>
+              </label>
+              <Button
+                type="button"
+                variant="outline"
+                className={cn(btn, ADMIN_OUTLINE_BUTTON_CLASS)}
+                onClick={() => setPreviewFullscreen((value) => !value)}
+              >
+                {previewFullscreen ? (
+                  <>
+                    <Minimize2 className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+                    Stäng helskärm
+                  </>
+                ) : (
+                  <>
+                    <Maximize2 className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+                    Helskärm
+                  </>
+                )}
+              </Button>
+            </div>
           </div>
-          <DialogFooter>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-muted/30 px-3 py-4 sm:px-6">
+            <div className="mx-auto max-w-[210mm]">
+              <InvoiceDocumentPreview invoice={invoice} invoiceRef={invoiceRef} />
+            </div>
+          </div>
+          <DialogFooter className="shrink-0 border-t border-border px-4 py-3 sm:px-6">
             <Button type="button" variant="outline" onClick={() => setPreviewOpen(false)}>
               Stäng
             </Button>

@@ -34,6 +34,7 @@ describe("invoice preview discount presentation", () => {
       total_ore: 1_789_094,
       discount_type: "percentage",
       discount_value: 5,
+      language: "sv",
       notes: "Priserna inkluderar 5 % rabatt.",
       created_via: "admin",
       created_at: "2026-12-01T10:00:00.000Z",

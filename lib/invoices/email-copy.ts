@@ -1,5 +1,9 @@
 import { escapeHtmlBasic } from "@/lib/email/escape-html";
-import { formatCurrency } from "@/lib/invoice-utils";
+import {
+  formatInvoiceCurrency,
+  invoiceDocumentCopy,
+  parseInvoiceLanguage,
+} from "@/lib/invoices/document-copy";
 import type { SavedInvoice } from "@/lib/invoices/drafts";
 import { formatStockholmDate, invoicePaymentReferenceLine } from "@/lib/invoices/status";
 
@@ -58,20 +62,26 @@ export function defaultInvoiceEmailText(invoice: SavedInvoice): string {
   if (!number) {
     throw new Error("Fakturan saknar fakturanummer");
   }
-  const amount = formatCurrency(invoice.total_ore / 100, invoice.currency || "SEK");
-  const reference = invoicePaymentReferenceLine(number) ?? "";
+  const language = parseInvoiceLanguage(invoice.language);
+  const t = invoiceDocumentCopy(language);
+  const amount = formatInvoiceCurrency(
+    invoice.total_ore / 100,
+    invoice.currency || "SEK",
+    language,
+  );
+  const reference = invoicePaymentReferenceLine(number, language) ?? "";
   const due = invoice.due_date
-    ? `Förfallodatum: ${formatStockholmDate(invoice.due_date)}.`
+    ? t.emailDue(formatStockholmDate(invoice.due_date))
     : null;
   return [
-    "Hej,",
+    t.emailGreeting,
     "",
-    `Bifogat finns faktura ${number} på ${amount}.`,
+    t.emailBody(number, amount),
     ...(due ? [due] : []),
     "",
     reference,
     "",
-    "Vänliga hälsningar",
+    t.emailSignOff,
     "Dirty Wine",
   ].join("\n");
 }
@@ -80,6 +90,9 @@ export function invoiceEmailHtml(text: string): string {
   return `<div style="font-family:sans-serif;font-size:14px;line-height:1.5;color:#111">${escapeHtmlBasic(text).replace(/\n/g, "<br>")}</div>`;
 }
 
-export function invoiceEmailSubject(invoiceNumber: string): string {
-  return `Faktura ${invoiceNumber.trim()}`;
+export function invoiceEmailSubject(
+  invoiceNumber: string,
+  language: "sv" | "en" = "sv",
+): string {
+  return invoiceDocumentCopy(language).emailSubject(invoiceNumber.trim());
 }

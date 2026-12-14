@@ -10,6 +10,7 @@ import {
   listInvoices,
   voidInvoice,
   updateInvoiceDraft,
+  updateInvoiceLanguage,
   type SavedInvoice,
 } from "@/lib/invoices/drafts";
 import { markInvoicePaidFromSek, unmarkInvoicePaid } from "@/lib/invoices/payment";
@@ -94,6 +95,20 @@ export async function updateInvoiceDraftAction(
   if (!gate.ok) return gate;
   try {
     const data = await updateInvoiceDraft(gate.sb, input);
+    revalidateInvoiceViews(data.id);
+    return { ok: true, data };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export async function updateInvoiceLanguageAction(
+  input: unknown,
+): Promise<InvoiceActionResult<SavedInvoice>> {
+  const gate = await adminGate();
+  if (!gate.ok) return gate;
+  try {
+    const data = await updateInvoiceLanguage(gate.sb, input);
     revalidateInvoiceViews(data.id);
     return { ok: true, data };
   } catch (error) {
