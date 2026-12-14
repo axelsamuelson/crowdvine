@@ -13,7 +13,6 @@ import {
 } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Package, Plus, Search } from "lucide-react";
-import { toast } from "sonner";
 import InvoiceGenerator from "@/components/admin/invoice-generator";
 import { InvoiceList } from "@/components/admin/invoice-list";
 import type { DirtyWineOrderRow } from "@/lib/types/dirty-wine-order";
@@ -41,36 +40,15 @@ export function DirtyWineContent({
   const [openInvoiceId, setOpenInvoiceId] = useState<string | null>(initialEditInvoiceId);
   const [openNonce, setOpenNonce] = useState(0);
 
-  const handleOfflineRowClick = useCallback(async (order: DirtyWineOrderRow) => {
-    if (order.type !== "offline") return;
-    let inv = order.invoiceData;
-    if (!inv) {
-      const res = await fetch(`/api/admin/bookings/dirty-wine-orders/${order.id}`);
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        toast.error(typeof data.error === "string" ? data.error : "Kunde inte läsa order.");
-        return;
-      }
-      inv = data.order?.invoiceData;
-      if (!inv) {
-        toast.error("Fakturadata saknas för denna order.");
-        return;
-      }
-    }
-    setEditingOrder({ ...order, invoiceData: inv });
-    setOpenInvoiceId(null);
-    setActiveTab("invoice");
-  }, []);
-
   const openOrder = useCallback(
     (order: DirtyWineOrderRow) => {
       if (order.invoiceId) {
         router.push(`/admin/invoices/${order.invoiceId}`);
         return;
       }
-      if (order.type === "offline") void handleOfflineRowClick(order);
+      if (order.type === "offline") router.push(`/admin/b2b-orders/${order.id}`);
     },
-    [handleOfflineRowClick, router],
+    [router],
   );
 
   const openNewInvoice = () => {
