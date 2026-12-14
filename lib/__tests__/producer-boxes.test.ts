@@ -421,6 +421,18 @@ describe("producer boxes", () => {
     expect(pageSrc).toMatch(/ProducerBoxCardC4b/);
     expect(pageSrc).toMatch(/ProducerBoxPackshot/);
     expect(pageSrc).toMatch(/ProducerBoxBottlesDisclosure/);
+    const packshotSrc = readFileSync(
+      resolve(
+        process.cwd(),
+        "components/producer-boxes/producer-box-packshot.tsx",
+      ),
+      "utf8",
+    );
+    expect(packshotSrc).toMatch(/object-cover/);
+    expect(packshotSrc).toMatch(/object-center/);
+    expect(packshotSrc).toMatch(/h-\[194px\]/);
+    expect(packshotSrc).toMatch(/md:h-\[170px\]/);
+    expect(packshotSrc).not.toMatch(/object-contain/);
     expect(pageSrc).toMatch(/producerBoxProfileCountsLine/);
     expect(pageSrc).toMatch(/b2cWholeKronorFromOre/);
     expect(pageSrc).toMatch(/grid-cols-1[^"]*md:grid-cols-2[^"]*lg:grid-cols-3/);

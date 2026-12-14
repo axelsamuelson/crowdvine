@@ -22,8 +22,12 @@ type Props = {
 };
 
 /**
- * C4b card image area: name + region over a tight single-row packshot of all
- * six bottles on #faf5ee. No per-bottle names or prices here.
+ * C4b card image area: name + region above a tight single-row packshot.
+ * Square packshot assets are shown in a tall frame with object-cover center
+ * so the bottle fills ~95% of the row height (sides of the 1:1 image crop).
+ *
+ * Mobile row height is capped so the first-card CTA stays above the 390×844
+ * fold (CTA bottom ≤ 834). Desktop targets ~170px bottles.
  */
 export function ProducerBoxPackshot({
   title,
@@ -50,8 +54,15 @@ export function ProducerBoxPackshot({
         ) : null}
       </div>
 
-      {/* Mobile ~150px packshot so first CTA clears the 390×844 fold; desktop ~170px. */}
-      <div className="relative z-0 flex h-[150px] items-end justify-center gap-0 px-2 pb-2 pt-1 md:h-[170px] md:px-2.5 md:pb-2.5 md:pt-2">
+      {/*
+        Tall frames + object-cover: square assets crop left/right, bottle fills height.
+        Mobile 194px (not 200): keeps first CTA bottom ≤ 834 on 390×844.
+        Desktop ~170px as in mockup.
+      */}
+      <div
+        className="relative z-0 flex h-[194px] items-stretch justify-center gap-0 px-1.5 pb-2 pt-0 md:h-[170px] md:px-2 md:pb-2.5"
+        data-producer-box-packshot-row
+      >
         {bottles.map((bottle, index) => {
           const image = bottle.product
             ? featuredImageForProduct(bottle.product)
@@ -61,15 +72,15 @@ export function ProducerBoxPackshot({
           return (
             <div
               key={bottle.key}
-              className="relative flex h-full min-w-0 flex-1 items-end justify-center"
+              className="relative h-full min-w-0 flex-1 overflow-hidden"
+              data-producer-box-packshot-bottle
             >
               <Image
                 src={src}
                 alt={bottle.alt}
-                width={image?.width || 300}
-                height={image?.height || 600}
+                fill
                 sizes="(max-width: 767px) 16vw, (max-width: 1023px) 8vw, 5vw"
-                className="max-h-full w-auto max-w-full object-contain object-bottom"
+                className="object-cover object-center"
                 quality={PLP_IMAGE_QUALITY}
                 priority={index < 6}
                 loading={index < 6 ? "eager" : "lazy"}
