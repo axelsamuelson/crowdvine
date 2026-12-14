@@ -347,7 +347,7 @@ export async function ProducerBoxesPage({ locale }: { locale: AppLocale }) {
               <article
                 key={box.definition.id}
                 id={`box-${box.definition.id}`}
-                className="flex scroll-mt-[72px] flex-col overflow-hidden rounded-md bg-white md:scroll-mt-[112px]"
+                className="flex scroll-mt-[72px] flex-col overflow-clip rounded-md bg-white md:scroll-mt-[112px]"
                 data-producer-box-card={box.definition.id}
               >
                 <ProducerBoxPackshot

@@ -50,7 +50,7 @@ export function ProducerBoxBottleListRow({
     >
       <Link
         href={href}
-        className="relative h-8 w-8 shrink-0 overflow-hidden bg-[#faf5ee]"
+        className="relative h-8 w-8 shrink-0 overflow-clip bg-[#faf5ee]"
         aria-hidden
         tabIndex={-1}
       >

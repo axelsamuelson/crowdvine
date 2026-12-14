@@ -296,7 +296,7 @@ export function ProducerBoxesStickyBuyBar({
         data-visible={shouldShow ? "true" : "false"}
       >
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium leading-5 text-foreground">
+          <p className="overflow-clip text-ellipsis whitespace-nowrap text-sm font-medium leading-5 text-foreground">
             {active.name}
           </p>
           <p className="text-xs leading-4 tabular-nums text-muted-foreground">

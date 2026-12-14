@@ -55,7 +55,7 @@ export function ProducerBoxBottlesDisclosure({
         </AccordionTrigger>
         <AccordionContent
           forceMount
-          className="data-[state=closed]:hidden"
+          className="overflow-clip data-[state=closed]:hidden"
           data-producer-box-bottles-panel=""
         >
           <div className="pt-3">{children}</div>
