@@ -10,6 +10,7 @@ import {
   changeSelectionIsComplete,
   changeSelectionRemaining,
   mergePrefillQuantities,
+  mixedCaseSheetCtaEnabled,
   partitionWinesForChangeSelection,
   preferredWineIdsFromSlots,
   quantitiesFromBoxSlots,
@@ -151,6 +152,32 @@ describe("producer-box change selection", () => {
     expect(changeSelectionIsComplete(5)).toBe(false);
     expect(changeSelectionRemaining(4)).toBe(2);
     expect(changeSelectionRemaining(6)).toBe(0);
+  });
+
+  it("PDP blandlåda: Direct sum at 6 matches cart money; CTA disabled under 6", () => {
+    const wines = MAS_SLOTS.map((s) => ({
+      id: s.wineId,
+      base_price_cents: s.priceCents,
+    }));
+    const quantities = quantitiesFromBoxSlots(MAS_SLOTS);
+    const sheetSum = sumChangeSelectionBoxPriceSek(wines, quantities, markup);
+    const cartSum = sumDirectBoxCartMoney(
+      slotsAsCartLines([...MAS_SLOTS]),
+      markup,
+    ).subtotalSek;
+    expect(sheetSum).toBe(cartSum);
+    expect(sheetSum).toBe(1134);
+
+    expect(mixedCaseSheetCtaEnabled(0)).toBe(false);
+    expect(mixedCaseSheetCtaEnabled(5)).toBe(false);
+    expect(mixedCaseSheetCtaEnabled(6)).toBe(true);
+
+    // Partial selection still uses Direct unit math (not catalog).
+    const partial = { fractale: 2, gemme: 0, kairos: 0, premices: 0, claparedes: 0, septentrion: 0 };
+    expect(sumChangeSelectionBoxPriceSek(wines, partial, markup)).toBe(
+      directBoxUnitPriceSek(b2cWholeKronorFromOre(20858), markup) * 2,
+    );
+    expect(mixedCaseSheetCtaEnabled(2)).toBe(false);
   });
 
   it("orders box wines first, then more-from extras", () => {

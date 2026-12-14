@@ -137,4 +137,9 @@ export function changeSelectionIsComplete(totalSelected: number): boolean {
   return totalSelected === PRODUCER_BOX_BOTTLE_COUNT;
 }
 
+/** Shared sheet footer gate for Ändra urval + PDP blandlåda. */
+export function mixedCaseSheetCtaEnabled(totalSelected: number): boolean {
+  return changeSelectionIsComplete(totalSelected);
+}
+
 export { DIRECT_BOX_PACK_BOTTLES, PRODUCER_BOX_BOTTLE_COUNT };

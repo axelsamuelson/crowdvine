@@ -57,13 +57,17 @@ import {
   ADD_TO_CART_FETCH_TIMEOUT_MS,
   fetchWithTimeout,
 } from "@/lib/cart/cart-merge-client";
-import { getDirectBoxPriceMarkupPercent } from "@/lib/commerce/direct-box-pricing";
+import {
+  directBoxShippingSek,
+  getDirectBoxPriceMarkupPercent,
+} from "@/lib/commerce/direct-box-pricing";
 import {
   changeSelectionBlocksPlus,
   changeSelectionIsComplete,
   changeSelectionRemaining,
   changeSelectionUnitPriceSek,
   mergePrefillQuantities,
+  mixedCaseSheetCtaEnabled,
   partitionWinesForChangeSelection,
   sumChangeSelectionBoxPriceSek,
 } from "@/lib/producer-boxes/change-selection";
@@ -571,12 +575,15 @@ export function AddToCartCase({
     });
   };
 
-  const changeSelectionBoxPriceSek = useMemo(() => {
-    if (!isChangeSelection) return 0;
-    return sumChangeSelectionBoxPriceSek(wines, quantities, markupPercent);
-  }, [isChangeSelection, markupPercent, quantities, wines]);
+  /** Direct box sum for sheet (Ändra urval + PDP blandlåda). */
+  const sheetBoxPriceSek = useMemo(
+    () => sumChangeSelectionBoxPriceSek(wines, quantities, markupPercent),
+    [markupPercent, quantities, wines],
+  );
 
-  const changeSelectionShippingSek = changeSelection?.shippingSek ?? 0;
+  const sheetShippingSek =
+    changeSelection?.shippingSek ??
+    directBoxShippingSek({ bottleCount: 6 }).shippingSek;
 
   const handleMainCta = () => {
     if (previewDisabled) return;
@@ -800,27 +807,24 @@ export function AddToCartCase({
     onCloseMixedCase: closeMixedCaseSheet,
     changeSelectionMode: isChangeSelection,
     preferredWineIds: changeSelection?.preferredWineIds ?? [],
-    shippingSek: changeSelectionShippingSek,
-    boxPriceSek: changeSelectionBoxPriceSek,
+    shippingSek: sheetShippingSek,
+    boxPriceSek: sheetBoxPriceSek,
     locale,
     markupPercent,
   };
 
   const detailUnitPrice = (wine: ProducerWineRow) =>
-    isChangeSelection
-      ? changeSelectionUnitPriceSek(wine.base_price_cents, markupPercent)
-      : undefined;
+    changeSelectionUnitPriceSek(wine.base_price_cents, markupPercent);
 
-  const changeSelectionComplete = changeSelectionIsComplete(totalSelected);
-  const footerCtaLabel = isChangeSelection
-    ? changeSelectionComplete
-      ? t("cart.changeSelectionAddWithPrice", {
-          price: formatSek(changeSelectionBoxPriceSek, { round: "round" }),
-        })
-      : t("cart.changeSelectionSelectMore", {
-          n: changeSelectionRemaining(totalSelected),
-        })
-    : t("cart.addMixedCase");
+  const sheetComplete = changeSelectionIsComplete(totalSelected);
+  const footerCtaLabel = sheetComplete
+    ? t("cart.changeSelectionAddWithPrice", {
+        price: formatSek(sheetBoxPriceSek, { round: "round" }),
+      })
+    : t("cart.changeSelectionSelectMore", {
+        n: changeSelectionRemaining(totalSelected),
+      });
+  const footerCtaEnabled = mixedCaseSheetCtaEnabled(totalSelected);
 
   const mixedCaseSheet = (
       <Sheet modal={false} open={sheetOpen} onOpenChange={handleSheetOpenChange}>
@@ -866,7 +870,7 @@ export function AddToCartCase({
                     bumpQty={bumpQty}
                     onBack={() => setDetailWineId(null)}
                     layout="desktop-split"
-                    stepperAppearance={isChangeSelection ? "light" : "dark"}
+                    stepperAppearance="light"
                     unitPriceSek={detailUnitPrice(detailWine)}
                   />
                 ) : (
@@ -922,7 +926,7 @@ export function AddToCartCase({
                             bumpQty={bumpQty}
                             onBack={() => setDetailWineId(null)}
                             layout="mobile-fullscreen"
-                            stepperAppearance={isChangeSelection ? "light" : "dark"}
+                            stepperAppearance="light"
                             unitPriceSek={detailUnitPrice(detailWine)}
                           />
                         </div>
@@ -947,13 +951,15 @@ export function AddToCartCase({
             <Button
               type="button"
               className={cn(
-                "w-full text-white",
-                isChangeSelection
-                  ? "h-12 rounded-md bg-[#0a0a0a] text-[15px] font-semibold leading-5 hover:bg-[#0a0a0a]/90 disabled:opacity-50"
-                  : "bg-black hover:bg-black/90",
+                "h-12 w-full rounded-md text-[15px] font-semibold leading-5",
+                footerCtaEnabled
+                  ? "bg-[#0a0a0a] text-white hover:bg-[#0a0a0a]/90"
+                  : isChangeSelection
+                    ? "bg-[#0a0a0a] text-white disabled:opacity-50"
+                    : "bg-[#e0e0e0] text-[#737373] hover:bg-[#e0e0e0] disabled:opacity-100",
               )}
               disabled={
-                totalSelected !== 6 || isBatchPending || loadingWines
+                !footerCtaEnabled || isBatchPending || loadingWines
               }
               onClick={handleConfirmMixed}
             >
@@ -1069,14 +1075,6 @@ function MixedCaseWineListPanel({
 }) {
   const { t } = useTranslations();
   const { formatSek } = useDisplayMoney();
-  const selectedCaseTotalCents = useMemo(
-    () =>
-      wines.reduce(
-        (sum, w) => sum + (quantities[w.id] ?? 0) * w.base_price_cents,
-        0,
-      ),
-    [wines, quantities],
-  );
 
   const { boxWines, moreWines } = useMemo(() => {
     if (!changeSelectionMode) {
@@ -1089,25 +1087,19 @@ function MixedCaseWineListPanel({
     const q = quantities[w.id] ?? 0;
     const soldOut = w.available_for_sale === false;
     const blockPlus = soldOut || q >= 6 || totalSelected >= 6;
-    const unitSek = changeSelectionMode
-      ? changeSelectionUnitPriceSek(w.base_price_cents, markupPercent)
-      : b2cWholeKronorFromOre(w.base_price_cents);
-    const typeLabel = changeSelectionMode
-      ? producerBoxWineTypeLabel(w.color, locale)
-      : null;
-    const selected = changeSelectionMode && q >= 1;
+    const unitSek = changeSelectionUnitPriceSek(
+      w.base_price_cents,
+      markupPercent,
+    );
+    const typeLabel = producerBoxWineTypeLabel(w.color, locale);
+    const selected = q >= 1;
 
     return (
       <li
         key={w.id}
         className={cn(
-          "flex items-stretch gap-2 rounded-md",
-          changeSelectionMode
-            ? cn(
-                "border",
-                selected ? "border-[#0a0a0a]" : "border-[#bdbdbd]",
-              )
-            : "rounded-lg border border-border",
+          "flex items-stretch gap-2 rounded-md border",
+          selected ? "border-[#0a0a0a]" : "border-[#bdbdbd]",
           soldOut && "opacity-60",
         )}
       >
@@ -1117,8 +1109,6 @@ function MixedCaseWineListPanel({
           className={cn(
             "flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-md px-2 py-2.5 text-left outline-none ring-offset-background transition-colors",
             "focus-visible:ring-2 focus-visible:ring-ring",
-            !changeSelectionMode &&
-              "hover:bg-[color:var(--color-background-secondary,hsl(var(--secondary)))]",
           )}
           aria-label={t("cart.wineDetailsOpenAria", {
             name: w.wine_name,
@@ -1152,24 +1142,20 @@ function MixedCaseWineListPanel({
             <p className="mt-0.5 text-xs leading-4 text-[#737373]">
               {soldOut ? (
                 t("product.outOfStock")
-              ) : changeSelectionMode ? (
+              ) : (
                 <>
                   {typeLabel ? `${typeLabel} · ` : null}
                   <ApproxShipToPrice sek={unitSek}>
                     {formatSek(unitSek, { round: "round" })}
                   </ApproxShipToPrice>
                 </>
-              ) : (
-                <ApproxShipToPrice sek={unitSek}>
-                  {formatSek(unitSek)}
-                </ApproxShipToPrice>
               )}
             </p>
           </div>
           <ChevronRight
             className={cn(
               "pointer-events-none size-5 shrink-0 text-[color:var(--color-text-secondary,hsl(var(--muted-foreground)))]",
-              changeSelectionMode && "hidden sm:block",
+              "hidden sm:block",
             )}
             aria-hidden
           />
@@ -1181,7 +1167,7 @@ function MixedCaseWineListPanel({
               quantity={q}
               blockPlus={blockPlus}
               onBump={bumpQty}
-              appearance={changeSelectionMode ? "light" : "dark"}
+              appearance="light"
             />
           ) : null}
         </div>
@@ -1234,7 +1220,7 @@ function MixedCaseWineListPanel({
       (locale === "en" ? "this producer" : "denna producent");
     const title = changeSelectionMode
       ? t("cart.changeSelectionTitle", { producer: producerFallback })
-      : t("cart.mixedCaseTitle");
+      : t("cart.mixedCaseTitle", { producer: producerFallback });
     const descriptionResolved = changeSelectionMode
       ? t("cart.changeSelectionDescription", {
           producer: producerFallback,
@@ -1247,7 +1233,6 @@ function MixedCaseWineListPanel({
     const totalInclLabel = formatSek(boxPriceSek + shippingSek, {
       round: "round",
     });
-    const catalogTotalSek = b2cWholeKronorFromOre(selectedCaseTotalCents);
     const priceLineTemplate = t("cart.changeSelectionPriceLine", {
       boxPrice: "{{BOX}}",
       totalPrice: "{{TOTAL}}",
@@ -1256,6 +1241,7 @@ function MixedCaseWineListPanel({
       priceLineTemplate.split("{{BOX}}");
     const [priceLineMid = "", priceLineAfter = ""] =
       priceLineRest.split("{{TOTAL}}");
+    const sheetComplete = changeSelectionIsComplete(totalSelected);
 
     return (
       <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
@@ -1292,7 +1278,7 @@ function MixedCaseWineListPanel({
           <p className="mt-3 text-sm font-semibold leading-5 tabular-nums">
             {t("cart.mixedCaseBottlesSelected", { n: totalSelected })}
           </p>
-          {changeSelectionMode ? (
+          {changeSelectionMode || sheetComplete ? (
             <p className="mt-1 text-sm leading-5 text-foreground">
               {priceLineBefore}
               <strong className="font-semibold tabular-nums">
@@ -1309,10 +1295,8 @@ function MixedCaseWineListPanel({
               {priceLineAfter}
             </p>
           ) : (
-            <p className="mt-1 text-sm text-muted-foreground">
-              {t("cart.mixedCaseTotal", {
-                price: formatSek(catalogTotalSek),
-              })}
+            <p className="mt-1 text-sm leading-5 text-muted-foreground">
+              {t("cart.mixedCaseSelectSix")}
             </p>
           )}
           {showTapRowHint ? (
