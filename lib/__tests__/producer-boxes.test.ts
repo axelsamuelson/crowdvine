@@ -415,6 +415,27 @@ describe("producer boxes", () => {
     expect(pageSrc).not.toMatch(/\bdelad pall\b/i);
   });
 
+  it("box bottle grid is 2 / md:3 / lg:6 with compact wine tiles", () => {
+    const pageSrc = readFileSync(
+      resolve(process.cwd(), "components/producer-boxes/producer-boxes-page.tsx"),
+      "utf8",
+    );
+    const tileSrc = readFileSync(
+      resolve(
+        process.cwd(),
+        "components/producer-boxes/producer-box-wine-tile.tsx",
+      ),
+      "utf8",
+    );
+    expect(pageSrc).toMatch(/grid-cols-2[^"]*md:grid-cols-3[^"]*lg:grid-cols-6/);
+    expect(pageSrc).toMatch(/ProducerBoxWineTile/);
+    expect(tileSrc).toMatch(/object-contain/);
+    expect(tileSrc).toMatch(/#faf5ee/);
+    expect(tileSrc).toMatch(/whitespace-nowrap/);
+    expect(tileSrc).toMatch(/line-clamp-2/);
+    expect(tileSrc).toMatch(/17vw/);
+  });
+
   it("redirects dirtywine and legacy box paths to pact producer-box landings", () => {
     expect(isProducerBoxesPath("/vin/naturvin-lada")).toBe(true);
     expect(isProducerBoxesPath("/wine/natural-wine-box")).toBe(true);

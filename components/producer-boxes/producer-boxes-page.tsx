@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
-import { ProductCard } from "@/app/vin/components/product-card";
 import { ShopBreadcrumb } from "@/app/vin/components/shop-breadcrumb";
 import { AddProducerBoxButton } from "@/components/producer-boxes/add-producer-box-button";
 import { ProducerBoxesFaq } from "@/components/producer-boxes/producer-boxes-faq";
@@ -10,6 +9,7 @@ import {
   ProducerBoxesStickyBuyBar,
   type ProducerBoxStickyEntry,
 } from "@/components/producer-boxes/producer-boxes-sticky-buy-bar";
+import { ProducerBoxWineTile } from "@/components/producer-boxes/producer-box-wine-tile";
 import { ProducerBoxesViewTracker } from "@/components/producer-boxes/producer-boxes-view-tracker";
 import { ApproxShipToPrice } from "@/components/product/approx-ship-to-price";
 import type { ProducerBoxAnalyticsLine } from "@/lib/analytics/producer-box-events";
@@ -198,13 +198,16 @@ function MissingBoxWine({
   note: string | null;
 }) {
   return (
-    <div className="relative z-10 w-full aspect-[3/4] bg-muted md:aspect-square">
-      <div className="absolute inset-0 px-3 py-3 md:px-4">
-        <p className="line-clamp-2 text-[8px] font-semibold uppercase leading-tight md:text-sm">
+    <div className="relative z-10 w-full aspect-[3/4] bg-[#faf5ee] md:aspect-square">
+      <div className="absolute inset-0 p-1.5 md:p-2">
+        <p
+          title={label}
+          className="line-clamp-2 text-[8px] font-semibold uppercase leading-tight md:text-[10px] lg:text-[9px]"
+        >
           {label}
         </p>
         {note ? (
-          <p className="mt-1 text-[7px] uppercase text-muted-foreground md:text-xs">
+          <p className="mt-1 text-[7px] uppercase text-muted-foreground md:text-[9px]">
             {note}
           </p>
         ) : null}
@@ -475,7 +478,8 @@ export async function ProducerBoxesPage({ locale }: { locale: AppLocale }) {
 
                 <div
                   id={`box-${box.definition.id}-flaskor`}
-                  className="scroll-mt-[72px] grid grid-cols-2 gap-0 md:scroll-mt-[112px] md:grid-cols-2 xl:grid-cols-3"
+                  className="scroll-mt-[72px] grid grid-cols-2 gap-0 md:scroll-mt-[112px] md:grid-cols-3 lg:grid-cols-6"
+                  data-producer-box-tile-grid
                 >
                   {box.slots.map((slot) => {
                     const product: Product | undefined = slot.wineId
@@ -498,7 +502,7 @@ export async function ProducerBoxesPage({ locale }: { locale: AppLocale }) {
                       );
                     }
                     return (
-                      <ProductCard
+                      <ProducerBoxWineTile
                         key={`${product.id}-${slot.quantity}`}
                         product={boxCardProduct(product, slot, markupPercent)}
                         index={index}
