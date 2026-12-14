@@ -402,17 +402,25 @@ describe("producer boxes", () => {
     ).resolves.toBeUndefined();
   });
 
-  it("box page wraps Direct display totals in ApproxShipToPrice for foreign ship-to", () => {
+  it("box page uses Direct display + C4b footer (ApproxShipToPrice on card amounts)", () => {
     const pageSrc = readFileSync(
       resolve(process.cwd(), "components/producer-boxes/producer-boxes-page.tsx"),
       "utf8",
     );
-    expect(pageSrc).toMatch(/ApproxShipToPrice/);
+    const c4bSrc = readFileSync(
+      resolve(
+        process.cwd(),
+        "components/producer-boxes/producer-box-card-c4b.tsx",
+      ),
+      "utf8",
+    );
     expect(pageSrc).toMatch(/resolveProducerBoxDirectDisplay/);
-    expect(pageSrc).toMatch(/ApproxShipToPrice sek=\{display\.boxPriceSek\}/);
-    expect(pageSrc).toMatch(/ApproxShipToPrice sek=\{display\.totalSek\}/);
+    expect(pageSrc).toMatch(/ProducerBoxCardC4b/);
     expect(pageSrc).not.toMatch(/box\.totalCents \/ 100/);
     expect(pageSrc).not.toMatch(/\bdelad pall\b/i);
+    expect(c4bSrc).toMatch(/ApproxShipToPrice sek=\{boxPriceSek\}/);
+    expect(c4bSrc).toMatch(/totalInclShippingLabel/);
+    expect(c4bSrc).not.toMatch(/bg-\[#e0e0e0\]/);
   });
 
   it("box bottle grid is 2 / md:3 / lg:6 with compact wine tiles", () => {

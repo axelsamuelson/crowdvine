@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { sumDirectBoxCartMoney } from "@/lib/commerce/direct-box-cart-subtotal";
 import {
   directBoxUnitPriceSek,
   getDirectBoxPriceMarkupPercent,
 } from "@/lib/commerce/direct-box-pricing";
 import { resolveCustomerShippingQuote } from "@/lib/customer-shipping-pricing";
 import type { CustomerShippingRateRow } from "@/lib/customer-shipping-pricing";
+import { customerShippingQuoteToSekMajor } from "@/lib/customer-shipping-pricing";
 import {
   producerBoxDirectTilePrices,
   resolveProducerBoxDirectDisplay,
@@ -34,6 +36,31 @@ const MAS_SLOTS = [
   { priceCents: 18900, quantity: 1 },
   { priceCents: 17700, quantity: 1 },
 ];
+
+/** Second box fixture (Château del Ranq-like catalog cents). */
+const RANQ_SLOTS = [
+  { priceCents: 20900, quantity: 1 },
+  { priceCents: 22900, quantity: 1 },
+  { priceCents: 21900, quantity: 1 },
+  { priceCents: 24900, quantity: 1 },
+  { priceCents: 25900, quantity: 1 },
+  { priceCents: 23900, quantity: 1 },
+];
+
+function slotsAsCartLines(
+  slots: readonly { priceCents: number; quantity: number }[],
+) {
+  return slots.map((slot, i) => {
+    const catalogUnitSek = slot.priceCents / 100;
+    return {
+      quantity: slot.quantity,
+      cost: {
+        totalAmount: { amount: String(catalogUnitSek * slot.quantity) },
+      },
+      merchandise: { id: `v-${i}` },
+    };
+  });
+}
 
 describe("resolveProducerBoxDirectDisplay (checkout parity)", () => {
   it("matches checkout Direct: +markup per bottle + resolveCustomerShippingQuote direct_box", () => {
@@ -125,5 +152,34 @@ describe("resolveProducerBoxDirectDisplay (checkout parity)", () => {
     });
     expect(display!.deliveryEta).toBe(directBoxDeliveryCopy("en"));
     expect(display!.deliveryEta).toMatch(/5–10/);
+  });
+
+  it("card total == checkout Direct total for Mas and Ranq (sumDirectBoxCartMoney)", () => {
+    const markup = getDirectBoxPriceMarkupPercent();
+    for (const slots of [MAS_SLOTS, RANQ_SLOTS]) {
+      const cartMoney = sumDirectBoxCartMoney(slotsAsCartLines(slots), markup);
+      const display = resolveProducerBoxDirectDisplay({
+        slots,
+        countryCode: "SE",
+        rates: [DIRECT_SE_149],
+        locale: "sv",
+        markupPercent: markup,
+      });
+      expect(display).not.toBeNull();
+      expect(display!.boxPriceSek).toBe(cartMoney.subtotalSek);
+
+      const shippingQuote = resolveCustomerShippingQuote({
+        channel: "direct_box",
+        countryCode: "SE",
+        bottleCount: 6,
+        productSubtotalGrossCents: Math.round(cartMoney.subtotalSek * 100),
+        rates: [DIRECT_SE_149],
+        allowLegacyFallback: false,
+      });
+      expect(shippingQuote.complete).toBe(true);
+      const shippingSek = customerShippingQuoteToSekMajor(shippingQuote);
+      expect(display!.shippingSek).toBe(shippingSek);
+      expect(display!.totalSek).toBe(cartMoney.subtotalSek + shippingSek);
+    }
   });
 });

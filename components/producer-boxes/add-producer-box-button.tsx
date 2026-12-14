@@ -120,7 +120,7 @@ export function AddProducerBoxButton({
         aria-describedby={disabled ? unavailableId : undefined}
         onClick={() => void onClick()}
         className={cn(
-          "mt-3 h-11 w-full rounded-md bg-[#0a0a0a] px-5 text-sm font-medium leading-5 text-white",
+          "mt-3.5 h-12 w-full rounded-md bg-[#0a0a0a] px-5 text-[15px] font-semibold leading-5 text-white",
           "hover:bg-[#0a0a0a]/90",
           "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0a0a0a]",
           "disabled:pointer-events-none disabled:opacity-50",
@@ -133,14 +133,14 @@ export function AddProducerBoxButton({
         <a
           href={secondaryLink.href}
           className={cn(
-            "mt-1 flex h-9 items-center justify-center text-sm leading-5 text-[#0a0a0a]",
+            "mt-2 flex items-center justify-center text-[13px] font-medium leading-5 text-foreground",
             "underline underline-offset-4 hover:decoration-2",
             "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0a0a0a]",
           )}
         >
           {secondaryLink.label}
           <span aria-hidden className="ml-1">
-            ↓
+            ⌄
           </span>
         </a>
       ) : null}
