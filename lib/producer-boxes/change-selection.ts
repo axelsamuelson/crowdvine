@@ -168,4 +168,9 @@ export function mixedCaseSheetCtaCopy(
   };
 }
 
+/** Header price line only at 6/6; nothing under “n/6 flaskor valda” when incomplete. */
+export function mixedCaseSheetShowsPriceLine(totalSelected: number): boolean {
+  return changeSelectionIsComplete(totalSelected);
+}
+
 export { DIRECT_BOX_PACK_BOTTLES, PRODUCER_BOX_BOTTLE_COUNT };

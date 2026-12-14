@@ -1274,7 +1274,7 @@ function MixedCaseWineListPanel({
           <p className="mt-3 text-sm font-semibold leading-5 tabular-nums">
             {t("cart.mixedCaseBottlesSelected", { n: totalSelected })}
           </p>
-          {changeSelectionMode || sheetComplete ? (
+          {sheetComplete ? (
             <p className="mt-1 text-sm leading-5 text-foreground">
               {priceLineBefore}
               <strong className="font-semibold tabular-nums">
@@ -1290,11 +1290,7 @@ function MixedCaseWineListPanel({
               </strong>
               {priceLineAfter}
             </p>
-          ) : (
-            <p className="mt-1 text-sm leading-5 text-muted-foreground">
-              {t("cart.mixedCaseSelectSix")}
-            </p>
-          )}
+          ) : null}
           {showTapRowHint ? (
             <p className="mt-2 text-xs text-muted-foreground" role="status">
               {t("cart.mixedCaseTapHint")}

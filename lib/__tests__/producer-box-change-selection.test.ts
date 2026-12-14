@@ -12,6 +12,7 @@ import {
   mergePrefillQuantities,
   mixedCaseSheetCtaCopy,
   mixedCaseSheetCtaEnabled,
+  mixedCaseSheetShowsPriceLine,
   partitionWinesForChangeSelection,
   preferredWineIdsFromSlots,
   quantitiesFromBoxSlots,
@@ -188,6 +189,13 @@ describe("producer-box change selection", () => {
     expect(mixedCaseSheetCtaEnabled(0)).toBe(false);
     expect(mixedCaseSheetCtaEnabled(4)).toBe(false);
     expect(mixedCaseSheetCtaEnabled(6)).toBe(true);
+  });
+
+  it("header price line only at 6/6 (no select-six under-header line when incomplete)", () => {
+    expect(mixedCaseSheetShowsPriceLine(0)).toBe(false);
+    expect(mixedCaseSheetShowsPriceLine(4)).toBe(false);
+    expect(mixedCaseSheetShowsPriceLine(5)).toBe(false);
+    expect(mixedCaseSheetShowsPriceLine(6)).toBe(true);
   });
 
   it("orders box wines first, then more-from extras", () => {
