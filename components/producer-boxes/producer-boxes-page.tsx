@@ -4,13 +4,24 @@ import type { ReactNode } from "react";
 import { ProductCard } from "@/app/vin/components/product-card";
 import { ShopBreadcrumb } from "@/app/vin/components/shop-breadcrumb";
 import { AddProducerBoxButton } from "@/components/producer-boxes/add-producer-box-button";
+import { ProducerBoxesFaq } from "@/components/producer-boxes/producer-boxes-faq";
+import { ProducerBoxesJumpNav } from "@/components/producer-boxes/producer-boxes-jump-nav";
+import {
+  ProducerBoxesStickyBuyBar,
+  type ProducerBoxStickyEntry,
+} from "@/components/producer-boxes/producer-boxes-sticky-buy-bar";
 import { ProducerBoxesViewTracker } from "@/components/producer-boxes/producer-boxes-view-tracker";
 import { ApproxShipToPrice } from "@/components/product/approx-ship-to-price";
 import type { ProducerBoxAnalyticsLine } from "@/lib/analytics/producer-box-events";
 import { PRODUCER_BOX_LIST_ID } from "@/lib/analytics/producer-box-events";
 import { GEO_COUNTRY_COOKIE } from "@/lib/analytics/visitor-identity";
 import { SHIP_TO_COOKIE } from "@/lib/checkout/ship-to-gate";
+import {
+  directBoxUnitPriceSek,
+  getDirectBoxPriceMarkupPercent,
+} from "@/lib/commerce/direct-box-pricing";
 import { fetchProductsData } from "@/lib/crowdvine/products-data";
+import { loadCustomerShippingRates } from "@/lib/customer-shipping-quote-server";
 import type { AppLocale } from "@/lib/i18n/locale";
 import { producerShopPagePath } from "@/lib/i18n/producer-shop-page";
 import { mapProductDataToShopProducts } from "@/lib/map-product-data-to-shop-product";
@@ -24,6 +35,7 @@ import {
   producerBoxesIntro,
   type ProducerBoxTextLink,
 } from "@/lib/producer-boxes/config";
+import { resolveProducerBoxDirectDisplay } from "@/lib/producer-boxes/direct-display-pricing";
 import { loadResolvedProducerBoxes } from "@/lib/producer-boxes/load";
 import {
   batchAddItems,
@@ -37,6 +49,7 @@ import { wineDisplayTitle } from "@/lib/wine-display-title";
 
 function analyticsLinesForBox(
   box: ResolvedProducerBox,
+  markupPercent: number,
 ): ProducerBoxAnalyticsLine[] | null {
   if (!box.purchasable) return null;
   const lines = box.slots.map((slot) => {
@@ -44,16 +57,17 @@ function analyticsLinesForBox(
       slot.wineName && slot.vintage
         ? wineDisplayTitle(slot.wineName, slot.vintage)
         : (slot.wineName ?? slot.wineId);
-    const priceSek =
+    const catalogSek =
       slot.priceCents != null && Number.isFinite(slot.priceCents)
         ? slot.priceCents / 100
         : 0;
+    const unitSek = directBoxUnitPriceSek(catalogSek, markupPercent);
     return {
       productId: slot.wineId,
       productName: catalogTitle,
       quantity: slot.quantity,
-      list_price: priceSek,
-      unit_price: priceSek,
+      list_price: unitSek,
+      unit_price: unitSek,
     };
   });
   if (lines.some((line) => !line.productId || line.quantity < 1)) return null;
@@ -69,7 +83,8 @@ function slotNote(
     wrongProducer: string;
   },
 ): string | null {
-  if (slot.status === "missing" || slot.status === "producer_missing") return copy.missing;
+  if (slot.status === "missing" || slot.status === "producer_missing")
+    return copy.missing;
   if (slot.status === "unpublished") return copy.unpublished;
   if (slot.status === "not_for_sale") return copy.notForSale;
   if (slot.status === "producer_mismatch") return copy.wrongProducer;
@@ -97,8 +112,8 @@ function boxCardProduct(product: Product, slot: ResolvedProducerBoxWine): Produc
   };
 }
 
-function formatSek(cents: number): string {
-  return formatPrice(cents / 100, "SEK", "sv-SE");
+function formatSek(amount: number): string {
+  return formatPrice(amount, "SEK", "sv-SE");
 }
 
 function LinkedCopy({
@@ -118,7 +133,7 @@ function LinkedCopy({
       <Link
         key={`${link.href}-${index}`}
         href={link.href}
-        className="text-stone-900 underline underline-offset-4"
+        className="text-foreground underline underline-offset-4"
       >
         {link.phrase}
       </Link>,
@@ -160,7 +175,11 @@ export async function ProducerBoxesPage({ locale }: { locale: AppLocale }) {
     normalizeCountryCode(jar.get(GEO_COUNTRY_COOKIE)?.value) ??
     "SE";
   const intro = producerBoxesIntro(locale, shipTo);
-  const loaded = await loadResolvedProducerBoxes();
+  const [loaded, rates] = await Promise.all([
+    loadResolvedProducerBoxes(),
+    loadCustomerShippingRates(),
+  ]);
+  const markupPercent = getDirectBoxPriceMarkupPercent();
   const jsonLd = buildProducerBoxesJsonLd(locale, loaded.boxes);
   const wineIds = loaded.boxes.flatMap((box) =>
     box.slots.flatMap((slot) => (slot.wineId ? [slot.wineId] : [])),
@@ -190,6 +209,47 @@ export async function ProducerBoxesPage({ locale }: { locale: AppLocale }) {
     ),
   ];
 
+  const displays = loaded.boxes.map((box) =>
+    resolveProducerBoxDirectDisplay({
+      slots: box.slots,
+      countryCode: shipTo,
+      rates,
+      locale,
+      markupPercent,
+    }),
+  );
+
+  const jumpChips = loaded.boxes.flatMap((box, i) => {
+    const display = displays[i];
+    if (!display) return [];
+    return [
+      {
+        id: box.definition.id,
+        label: box.definition.name[locale],
+        priceLabel: formatSek(display.boxPriceSek).replace(/\s*kr$/i, " kr"),
+      },
+    ];
+  });
+
+  const stickyBoxes: ProducerBoxStickyEntry[] = loaded.boxes.map((box, i) => {
+    const display = displays[i];
+    const totalLabel =
+      display?.totalSek != null
+        ? copy.totalInclShipping.replace("{total}", formatSek(display.totalSek))
+        : null;
+    return {
+      boxId: box.definition.id,
+      name: box.definition.name[locale],
+      totalLabel,
+      shippingFallbackLabel: copy.shippingInCheckout,
+      items: batchAddItems(box),
+      analyticsLines: analyticsLinesForBox(box, markupPercent),
+      purchasable: box.purchasable,
+    };
+  });
+
+  const trustItems = [copy.trustHome, copy.trustWithdrawal, copy.trustSeller];
+
   return (
     <>
       <ProducerBoxesViewTracker
@@ -210,98 +270,164 @@ export async function ProducerBoxesPage({ locale }: { locale: AppLocale }) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd.faq) }}
       />
-      <div className="p-sides py-8">
-        <div className="mb-8 max-w-2xl">
+      {/* pt-4 = 16px under header on mobile; md:pt-6 = 24px desktop */}
+      <div className="p-sides pb-8 pt-4 md:pt-6">
+        <div className="mb-4 max-w-2xl md:mb-6">
           {!PRODUCER_BOXES_PUBLISHED ? (
-            <p className="mb-6 text-sm text-stone-500">{copy.draft}</p>
+            <p className="mb-4 text-sm text-muted-foreground">{copy.draft}</p>
           ) : null}
-          <h1 className="mb-3 text-3xl font-medium tracking-[-0.02em] text-stone-900">{copy.h1}</h1>
-          <p className="leading-relaxed text-stone-600">
+
+          <ShopBreadcrumb
+            collections={[]}
+            breadcrumbLabel={copy.breadcrumb}
+            className="mb-2 md:mb-3"
+          />
+
+          <h1 className="text-[1.875rem] font-medium leading-9 tracking-[-0.02em] text-[#0a0a0a]">
+            {copy.h1}
+          </h1>
+
+          <p className="mt-3 max-w-2xl text-base font-normal leading-[1.625rem] text-[#0a0a0a]">
             <LinkedCopy text={intro} links={PRODUCER_BOXES_INTRO_LINKS[locale]} />
           </p>
+
+          <p className="mt-3 max-w-2xl text-[13px] leading-[18px] text-muted-foreground md:mt-4">
+            {trustItems.join(" · ")}
+          </p>
+
           {loaded.loadError ? (
-            <p className="mt-3 text-sm text-stone-600">{copy.loadError}</p>
+            <p className="mt-3 text-sm text-muted-foreground">{copy.loadError}</p>
           ) : null}
         </div>
 
-        <div className="mb-8 w-full pr-sides">
-          <div className="grid w-full grid-cols-3 items-center">
-            <ShopBreadcrumb
-              collections={[]}
-              breadcrumbLabel={copy.breadcrumb}
-              className="ml-1"
+        {jumpChips.length > 0 ? (
+          <div className="mb-6 md:mb-8">
+            <ProducerBoxesJumpNav
+              ariaLabel={copy.jumpNavLabel}
+              chips={jumpChips}
             />
           </div>
-        </div>
+        ) : null}
 
-        <h2 className="mb-8 text-2xl font-semibold text-stone-900">
+        <h2 className="mb-4 text-2xl font-semibold text-[#0a0a0a]">
           {copy.boxesHeading}
         </h2>
-        <div className="flex flex-col gap-16">
-          {loaded.boxes.map((box) => {
-            const producerLabel = box.producerName ?? box.definition.producerName;
+
+        <div className="flex flex-col gap-12 md:gap-16">
+          {loaded.boxes.map((box, boxIndex) => {
+            const producerLabel =
+              box.producerName ?? box.definition.producerName;
             const producerHref = box.producerFound
               ? producerShopPagePath(producerLabel, locale)
               : null;
             const items = batchAddItems(box);
             const contentsLine = producerBoxContentsLine(box.slots, locale);
+            const display = displays[boxIndex];
+            const boxName = box.definition.name[locale];
+
             return (
-              <section key={box.definition.id} id={`box-${box.definition.id}`}>
-                <div className="mb-8 flex w-full flex-col gap-y-3 bg-white p-4 md:grid md:grid-cols-2 md:rounded-md">
-                  <div className="col-span-1">
-                    <h3 className="text-2xl font-semibold text-stone-900">
-                      {box.definition.name[locale]}
+              <section
+                key={box.definition.id}
+                id={`box-${box.definition.id}`}
+                className="scroll-mt-[72px] md:scroll-mt-[112px]"
+              >
+                <div className="mb-8 flex w-full flex-col gap-y-3 rounded-md bg-white p-4 md:flex-row md:items-start md:gap-10 md:p-5 md:px-6">
+                  {/* Left: name / contents / producer / story (story desktop only) */}
+                  <div className="min-w-0 flex-1">
+                    <h3
+                      id={`box-${box.definition.id}-title`}
+                      tabIndex={-1}
+                      className="text-xl font-semibold leading-[1.625rem] text-[#0a0a0a] outline-none md:text-2xl md:leading-[1.875rem]"
+                    >
+                      {boxName}
                     </h3>
                     {contentsLine ? (
-                      <p className="mt-2 text-sm leading-relaxed text-stone-700">
+                      <p className="mt-2 text-sm leading-5 text-muted-foreground">
                         {contentsLine}
                       </p>
                     ) : null}
-                    <p className="mt-2 text-sm font-normal text-muted-foreground">
+                    <p className="mt-2 text-sm leading-5 text-muted-foreground">
                       {copy.producer}:{" "}
                       {producerHref ? (
-                        <Link
+                        <a
                           href={producerHref}
-                          className="text-stone-900 underline underline-offset-4 hover:text-stone-900"
+                          className="text-[#0a0a0a] underline underline-offset-4"
                         >
                           {producerLabel}
-                        </Link>
+                        </a>
                       ) : (
                         <span>
                           {producerLabel}. {copy.producerMissing}
                         </span>
                       )}
                     </p>
+                    <p className="mt-3 hidden text-sm leading-5 text-[#0a0a0a] md:block">
+                      {box.definition.story[locale]}
+                    </p>
                   </div>
-                  <p className="col-span-1 text-sm font-medium leading-relaxed text-stone-900">
-                    {box.definition.story[locale]}
-                  </p>
-                  <div className="col-span-1 flex items-end text-2xl font-semibold text-stone-900">
-                    {box.totalCents != null ? (
-                      <p>
-                        <ApproxShipToPrice sek={box.totalCents / 100}>
-                          {formatSek(box.totalCents)}
-                        </ApproxShipToPrice>
-                        <span className="mt-0.5 block text-xs font-normal text-stone-500">
-                          {copy.inclVat}
-                        </span>
-                      </p>
+
+                  {/* Right: price / total / CTA (360px desktop) */}
+                  <div className="w-full shrink-0 md:w-[360px]">
+                    {display ? (
+                      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                        <p className="text-2xl font-semibold leading-[1.875rem] tracking-[-0.01em] text-[#0a0a0a] tabular-nums md:text-[1.75rem] md:leading-[2.125rem]">
+                          <ApproxShipToPrice sek={display.boxPriceSek}>
+                            {formatSek(display.boxPriceSek)}
+                          </ApproxShipToPrice>
+                        </p>
+                        <p className="text-[13px] leading-[18px] text-muted-foreground">
+                          {copy.perBottleApprox.replace(
+                            "{price}",
+                            formatSek(display.perBottleApproxSek),
+                          )}
+                        </p>
+                      </div>
                     ) : null}
-                  </div>
-                  <div className="col-span-1 self-end">
+
+                    <div className="mt-2 rounded-md bg-[#e0e0e0] px-3 py-2.5">
+                      {display?.shippingComplete && display.totalSek != null ? (
+                        <div className="flex items-baseline justify-between gap-2">
+                          <p className="text-sm font-semibold leading-5 text-[#0a0a0a]">
+                            <ApproxShipToPrice sek={display.totalSek}>
+                              {copy.totalInclShipping.replace(
+                                "{total}",
+                                formatSek(display.totalSek),
+                              )}
+                            </ApproxShipToPrice>
+                          </p>
+                        </div>
+                      ) : (
+                        <p className="text-sm font-semibold leading-5 text-[#0a0a0a]">
+                          {copy.shippingInCheckout}
+                        </p>
+                      )}
+                      {display ? (
+                        <p className="mt-0.5 text-[13px] leading-[18px] text-muted-foreground">
+                          {display.deliveryEta}
+                        </p>
+                      ) : null}
+                    </div>
+
                     <AddProducerBoxButton
                       boxId={box.definition.id}
                       items={items}
-                      analyticsLines={analyticsLinesForBox(box)}
+                      analyticsLines={analyticsLinesForBox(box, markupPercent)}
                       label={copy.add}
                       pendingLabel={copy.adding}
                       addedLabel={copy.added}
                       unavailableLabel={copy.unavailable}
+                      secondaryLink={{
+                        href: `#box-${box.definition.id}-flaskor`,
+                        label: copy.seeBottles,
+                      }}
                     />
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-0 md:grid-cols-2 xl:grid-cols-3">
+                <div
+                  id={`box-${box.definition.id}-flaskor`}
+                  className="scroll-mt-[72px] grid grid-cols-2 gap-0 md:scroll-mt-[112px] md:grid-cols-2 xl:grid-cols-3"
+                >
                   {box.slots.map((slot) => {
                     const product: Product | undefined = slot.wineId
                       ? productById.get(slot.wineId)
@@ -336,24 +462,18 @@ export async function ProducerBoxesPage({ locale }: { locale: AppLocale }) {
           })}
         </div>
 
-        <section className="mt-16 max-w-2xl border-t border-stone-200 pt-10">
-          <h2 className="mb-6 text-2xl font-semibold text-stone-900">
-            {copy.faqHeading}
-          </h2>
-          <div className="flex flex-col gap-8">
-            {PRODUCER_BOXES_FAQ[locale].map((item) => (
-              <div key={item.question}>
-                <h3 className="text-lg font-semibold text-stone-900">
-                  {item.question}
-                </h3>
-                <p className="mt-2 leading-relaxed text-stone-600">
-                  <LinkedCopy text={item.answer} links={item.link ? [item.link] : []} />
-                </p>
-              </div>
-            ))}
-          </div>
-        </section>
+        <ProducerBoxesFaq
+          heading={copy.faqHeading}
+          items={PRODUCER_BOXES_FAQ[locale]}
+        />
       </div>
+
+      <ProducerBoxesStickyBuyBar
+        boxes={stickyBoxes}
+        addLabel={copy.stickyAdd}
+        pendingLabel={copy.adding}
+        unavailableLabel={copy.unavailable}
+      />
     </>
   );
 }

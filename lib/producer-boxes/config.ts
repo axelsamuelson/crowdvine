@@ -52,7 +52,7 @@ export const PRODUCER_BOXES_COPY = {
     boxesHeading: "Våra naturvinslådor",
     faqHeading: "Vanliga frågor",
     intro:
-      "En naturvinslåda hos PACT är en vinlåda med sex flaskor från samma producent i Languedoc. Du lär känna en gård på djupet, med flera viner från samma händer och samma jordar. Lådorna är sammansatta av oss. Priset visas i kronor inklusive moms. Vill du hellre välja enskilda flaskor hittar du hela utbudet i butiken. Nytt för naturvin? Läs först vad naturvin är.",
+      "En naturvinslåda med sex flaskor från samma producent i Languedoc, sammansatt av oss. Priset gäller hela lådan och visas i kronor inklusive moms.",
     draft:
       "Utkast. Sidan är inte publicerad. Texten ska läsas av Sofia (GC) innan publicering.",
     producer: "Producent",
@@ -61,6 +61,15 @@ export const PRODUCER_BOXES_COPY = {
     price: "Pris",
     total: "Summa",
     inclVat: "inkl. moms",
+    perBottleApprox: "ca {price}/flaska · inkl. moms",
+    totalInclShipping: "Totalt {total} inkl. frakt",
+    shippingInCheckout: "Frakt beräknas i kassan.",
+    seeBottles: "Se vilka flaskor som ingår",
+    jumpNavLabel: "Hoppa till låda",
+    stickyAdd: "Lägg lådan",
+    trustHome: "Levereras hem till dig",
+    trustWithdrawal: "14 dagars ångerrätt",
+    trustSeller: "Säljare: EURPACT OÜ",
     add: "Lägg lådan i varukorgen",
     adding: "Lägger i varukorgen",
     added: "Tillagd. Varukorgen visar flaskorna var för sig.",
@@ -81,7 +90,7 @@ export const PRODUCER_BOXES_COPY = {
     boxesHeading: "Our natural wine boxes",
     faqHeading: "Common questions",
     intro:
-      "A natural wine box at PACT is six bottles from the same producer in Languedoc. You get to know one farm in depth, with several wines from the same hands and the same soils. We put the boxes together. The price is shown in kronor including VAT. If you would rather pick single bottles, the full range is in the shop. New to natural wine? Read what natural wine is first.",
+      "A natural wine box with six bottles from one producer in Languedoc, put together by us. The price is for the whole box and is shown in kronor including VAT.",
     draft:
       "Draft. This page is not published. Sofia (GC) needs to read the copy before it goes live.",
     producer: "Producer",
@@ -90,6 +99,15 @@ export const PRODUCER_BOXES_COPY = {
     price: "Price",
     total: "Total",
     inclVat: "incl. VAT",
+    perBottleApprox: "approx. {price}/bottle · incl. VAT",
+    totalInclShipping: "Total {total} incl. shipping",
+    shippingInCheckout: "Shipping is calculated at checkout.",
+    seeBottles: "See which bottles are included",
+    jumpNavLabel: "Jump to box",
+    stickyAdd: "Add box",
+    trustHome: "Delivered to your door",
+    trustWithdrawal: "14-day right of withdrawal",
+    trustSeller: "Seller: EURPACT OÜ",
     add: "Add the box to the cart",
     adding: "Adding to cart",
     added: "Added. The cart lists the bottles individually.",
@@ -107,12 +125,12 @@ export const PRODUCER_BOXES_COPY = {
 /** Price sentence inside the intro; SE keeps kronor, others use display currency. */
 export const PRODUCER_BOXES_INTRO_PRICE_SHOWN = {
   sv: {
-    se: "Priset visas i kronor inklusive moms.",
+    se: "Priset gäller hela lådan och visas i kronor inklusive moms.",
     foreign:
       "Priset visas i {currency}, omräknat från kronor inklusive moms. Du betalar i SEK.",
   },
   en: {
-    se: "The price is shown in kronor including VAT.",
+    se: "The price is for the whole box and is shown in kronor including VAT.",
     foreign:
       "The price is shown in {currency}, converted from SEK including VAT. You pay in SEK.",
   },
@@ -149,18 +167,16 @@ export interface ProducerBoxFaqItem {
   link?: ProducerBoxTextLink;
 }
 
+/**
+ * Intro has no inline links (Margaux 2026-12-14): shop is in the breadcrumb
+ * `<a href="/vin">` / `/wine`; "vad naturvin är" lives in the FAQ answer.
+ */
 export const PRODUCER_BOXES_INTRO_LINKS: Record<
   AppLocale,
   readonly ProducerBoxTextLink[]
 > = {
-  sv: [
-    { phrase: "butiken", href: "/vin" },
-    { phrase: "vad naturvin är", href: "/guider/vad-ar-naturvin" },
-  ],
-  en: [
-    { phrase: "shop", href: "/wine" },
-    { phrase: "what natural wine is", href: "/guides/what-is-natural-wine" },
-  ],
+  sv: [],
+  en: [],
 };
 
 export const PRODUCER_BOXES_FAQ: Record<
