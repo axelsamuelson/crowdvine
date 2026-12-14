@@ -120,12 +120,17 @@ const dateSchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Datum ska vara YYYY-MM-DD");
 
+const discountTypeSchema = z.enum(["percentage", "amount"]).optional();
+const discountValueSchema = z.number().nonnegative("Rabatten kan inte vara negativ").optional();
+
 export const createInvoiceDraftSchema = z.object({
   recipient_id: z.string().uuid("Ogiltigt mottagar-id"),
   delivery_date: dateSchema.nullable().optional(),
   payment_terms_days: z.number().int().min(0).max(365).optional(),
   ship_to: shipToSchema.nullable().optional(),
   notes: optionalText.nullable().optional(),
+  discount_type: discountTypeSchema,
+  discount_value: discountValueSchema,
   lines: z.array(invoiceLineInputSchema).min(1, "Fakturan behöver minst en rad"),
 });
 
@@ -136,6 +141,8 @@ export const updateInvoiceDraftSchema = z.object({
   payment_terms_days: z.number().int().min(0).max(365).optional(),
   ship_to: shipToSchema.nullable().optional(),
   notes: optionalText.nullable().optional(),
+  discount_type: discountTypeSchema,
+  discount_value: discountValueSchema,
   lines: z.array(invoiceLineInputSchema).min(1, "Fakturan behöver minst en rad").optional(),
 });
 

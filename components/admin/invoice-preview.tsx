@@ -261,21 +261,33 @@ export function InvoicePreview({
 
       <div className="flex justify-end mb-8">
         <div className="w-full sm:w-80 min-w-[240px]">
+          {(() => {
+            const lineDiscount = calculateTotalItemDiscounts();
+            const invoiceDiscount = calculateDiscount();
+            const hasDiscount = lineDiscount > 0 || invoiceDiscount > 0;
+            const linesSubtotal = calculateSubtotal();
+            const afterDiscount = invoiceData.amountsOre
+              ? invoiceData.amountsOre.subtotal / 100
+              : calculateTaxableAmount();
+            const beforeDiscount = hasDiscount ? linesSubtotal : afterDiscount;
+            const discountLabel =
+              invoiceData.discountValue > 0 && invoiceData.discountType === "percentage"
+                ? `Rabatt (${invoiceData.discountValue}%)`
+                : "Rabatt";
+            return (
+              <>
           <div className="flex justify-between py-2 text-sm">
             <span className="text-black/80">Total exkl. moms</span>
             <span>
-              {formatCurrency(
-                invoiceData.amountsOre ? invoiceData.amountsOre.subtotal / 100 : calculateSubtotal(),
-                invoiceData.currency,
-              )}
+              {formatCurrency(beforeDiscount, invoiceData.currency)}
             </span>
           </div>
 
-          {(calculateTotalItemDiscounts() > 0 || calculateDiscount() > 0) && (
+          {hasDiscount && (
             <div className="flex justify-between py-2 text-sm text-black font-medium">
-              <span>Rabatt</span>
+              <span>{discountLabel}</span>
               <span>
-                -{formatCurrency(calculateTotalItemDiscounts() + calculateDiscount(), invoiceData.currency)}
+                -{formatCurrency(lineDiscount + invoiceDiscount, invoiceData.currency)}
               </span>
             </div>
           )}
@@ -283,14 +295,12 @@ export function InvoicePreview({
           <div className="flex justify-between py-2 text-sm">
             <span className="text-black/80">Total exkl. moms efter rabatt</span>
             <span>
-              {formatCurrency(
-                invoiceData.amountsOre
-                  ? invoiceData.amountsOre.subtotal / 100
-                  : calculateTaxableAmount(),
-                invoiceData.currency,
-              )}
+              {formatCurrency(afterDiscount, invoiceData.currency)}
             </span>
           </div>
+              </>
+            );
+          })()}
 
           {calculateShipping() > 0 && (
             <div className="flex justify-between py-2 text-sm">

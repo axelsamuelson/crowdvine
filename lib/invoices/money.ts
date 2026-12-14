@@ -45,3 +45,19 @@ export function vatOre(lineTotal: number, vatRate: number): number {
 export function sumOre(values: number[]): number {
   return values.reduce((sum, value) => sum + value, 0);
 }
+
+/** Invoice-level discount in öre. Amount discounts are SEK. */
+export function invoiceDiscountOre(
+  linesSubtotalOre: number,
+  discountType: "percentage" | "amount",
+  discountValue: number,
+): number {
+  if (!Number.isSafeInteger(linesSubtotalOre) || linesSubtotalOre <= 0) return 0;
+  if (!Number.isFinite(discountValue) || discountValue <= 0) return 0;
+  const discount =
+    discountType === "amount"
+      ? sekToOre(discountValue)
+      : Math.round((linesSubtotalOre * discountValue) / 100);
+  if (discount <= 0) return 0;
+  return Math.min(linesSubtotalOre, discount);
+}

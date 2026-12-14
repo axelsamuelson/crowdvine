@@ -89,6 +89,9 @@ export function savedInvoiceToInvoiceData(
     invoice.due_date ?? addDays(invoiceDate, invoice.payment_terms_days);
 
   const companyName = bill ? text(bill, "company_name") : live?.company_name ?? "";
+  const discountType = invoice.discount_type === "amount" ? "amount" : "percentage";
+  const discountValue = Number(invoice.discount_value) || 0;
+
   const items: LineItem[] = invoice.lines.map((line) => ({
     id: line.id,
     description: displayInvoiceLineDescription(line.description, line.vintage),
@@ -151,8 +154,8 @@ export function savedInvoiceToInvoiceData(
     taxRate,
     currency: invoice.currency || "SEK",
     footer: textOf(senderSource, "default_footer") || INVOICE_FOOTER_FALLBACK,
-    discountType: "percentage",
-    discountValue: 0,
+    discountType,
+    discountValue,
     applyInvoiceDiscountToDiscountedItems: true,
     amountsOre: {
       subtotal: invoice.subtotal_ore,

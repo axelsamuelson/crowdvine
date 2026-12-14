@@ -165,6 +165,25 @@ export function InvoiceOverview({ data }: { data: InvoiceOverviewData }) {
           </table>
         </div>
         <dl className="mt-4 ml-auto grid max-w-xs gap-1 text-sm">
+          {invoice.discount_value > 0 ? (
+            <Sum
+              label={
+                invoice.discount_type === "percentage"
+                  ? `Rabatt (${invoice.discount_value}%)`
+                  : "Rabatt"
+              }
+              value={`−${money(
+                invoice.discount_type === "percentage"
+                  ? Math.round(
+                      invoice.lines.reduce((sum, line) => sum + line.line_total_ore, 0) *
+                        invoice.discount_value /
+                        100,
+                    )
+                  : Math.round(invoice.discount_value * 100),
+                currency,
+              )}`}
+            />
+          ) : null}
           <Sum label="Exkl. moms" value={money(invoice.subtotal_ore, currency)} />
           <Sum label="Moms" value={money(invoice.vat_ore, currency)} />
           <Sum label="Totalt" value={money(invoice.total_ore, currency)} strong />

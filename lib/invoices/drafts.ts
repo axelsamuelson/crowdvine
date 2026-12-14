@@ -4,7 +4,13 @@ import { stockholmToday, type InvoiceSendStatus } from "@/lib/invoices/status";
 import { formatB2bLineDescription } from "@/lib/invoices/b2b-format";
 import { invoiceLockedMessage } from "@/lib/invoices/messages";
 import { syncLinkedB2bOrderFromInvoice } from "@/lib/invoices/sync-linked-b2b-order";
-import { lineTotalOre, sekToOre, sumOre, vatOre } from "@/lib/invoices/money";
+import {
+  invoiceDiscountOre,
+  lineTotalOre,
+  sekToOre,
+  sumOre,
+  vatOre,
+} from "@/lib/invoices/money";
 import { getInvoiceRecipient } from "@/lib/invoices/recipients";
 import {
   createInvoiceDraftSchema,
@@ -70,6 +76,8 @@ export type SavedInvoice = {
   subtotal_ore: number;
   vat_ore: number;
   total_ore: number;
+  discount_type: "percentage" | "amount";
+  discount_value: number;
   notes: string | null;
   created_via: "admin" | "mcp";
   created_at: string;
@@ -113,6 +121,8 @@ const INVOICE_SELECT = `
   subtotal_ore,
   vat_ore,
   total_ore,
+  discount_type,
+  discount_value,
   notes,
   created_via,
   created_at,
@@ -302,6 +312,8 @@ export function parseSavedInvoice(value: unknown): SavedInvoice {
     subtotal_ore: oreField(row.subtotal_ore) ?? 0,
     vat_ore: oreField(row.vat_ore) ?? 0,
     total_ore: oreField(row.total_ore) ?? 0,
+    discount_type: row.discount_type === "amount" ? "amount" : "percentage",
+    discount_value: Number(row.discount_value) || 0,
     notes: readNullableString(row, "notes"),
     created_via: parseCreatedVia(row.created_via),
     created_at: readString(row, "created_at"),
@@ -413,9 +425,19 @@ async function resolveLines(
   });
 }
 
-function totalsOf(lines: ResolvedLine[]): { subtotal_ore: number; vat_ore: number; total_ore: number } {
-  const subtotal = sumOre(lines.map((line) => line.line_total_ore));
-  const vat = sumOre(lines.map((line) => vatOre(line.line_total_ore, line.vat_rate)));
+function totalsOf(
+  lines: ResolvedLine[],
+  discountType: "percentage" | "amount" = "percentage",
+  discountValue = 0,
+): { subtotal_ore: number; vat_ore: number; total_ore: number } {
+  const linesSubtotal = sumOre(lines.map((line) => line.line_total_ore));
+  const vatFull = sumOre(lines.map((line) => vatOre(line.line_total_ore, line.vat_rate)));
+  const discount = invoiceDiscountOre(linesSubtotal, discountType, discountValue);
+  const subtotal = Math.max(0, linesSubtotal - discount);
+  const vat =
+    linesSubtotal > 0 && discount > 0
+      ? Math.round((vatFull * subtotal) / linesSubtotal)
+      : vatFull;
   return { subtotal_ore: subtotal, vat_ore: vat, total_ore: subtotal + vat };
 }
 
@@ -490,7 +512,9 @@ export async function createInvoiceDraft(
   const recipient = await getInvoiceRecipient(sb, body.recipient_id);
   if (!recipient) throw new Error("Fakturamottagaren hittades inte");
   const lines = await resolveLines(sb, body.lines);
-  const totals = totalsOf(lines);
+  const discountType = body.discount_type ?? "percentage";
+  const discountValue = body.discount_value ?? 0;
+  const totals = totalsOf(lines, discountType, discountValue);
   const { data, error } = await sb
     .from("invoices")
     .insert({
@@ -499,6 +523,8 @@ export async function createInvoiceDraft(
       payment_terms_days: body.payment_terms_days ?? 30,
       ship_to: body.ship_to ?? null,
       notes: body.notes ?? null,
+      discount_type: discountType,
+      discount_value: discountValue,
       currency: "SEK",
       created_via: options.createdVia,
       created_by: options.createdBy,
@@ -537,6 +563,8 @@ export async function updateInvoiceDraft(
   if (body.payment_terms_days !== undefined) patch.payment_terms_days = body.payment_terms_days;
   if (body.ship_to !== undefined) patch.ship_to = body.ship_to;
   if (body.notes !== undefined) patch.notes = body.notes;
+  if (body.discount_type !== undefined) patch.discount_type = body.discount_type;
+  if (body.discount_value !== undefined) patch.discount_value = body.discount_value;
 
   if (body.lines) {
     const lines = await resolveLines(sb, body.lines);
@@ -556,6 +584,36 @@ export async function updateInvoiceDraft(
 
   const { error } = await sb.from("invoices").update(patch).eq("id", body.invoice_id);
   assertNoError(error);
+
+  // Recompute totals after discount fields change, even when lines were not replaced.
+  if (body.discount_type !== undefined || body.discount_value !== undefined || body.lines) {
+    const current = await getInvoice(sb, body.invoice_id);
+    if (!current) throw new Error("Kunde inte läsa fakturan efter uppdatering");
+    const totals = totalsOf(
+      current.lines.map((line) => ({
+        wine_id: line.wine_id,
+        description: line.description,
+        vintage: line.vintage,
+        quantity: line.quantity,
+        unit_price_ore: line.unit_price_ore,
+        vat_rate: line.vat_rate,
+        line_total_ore: line.line_total_ore,
+      })),
+      current.discount_type,
+      current.discount_value,
+    );
+    const { error: totalsError } = await sb
+      .from("invoices")
+      .update({
+        subtotal_ore: totals.subtotal_ore,
+        vat_ore: totals.vat_ore,
+        total_ore: totals.total_ore,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", body.invoice_id);
+    assertNoError(totalsError);
+  }
+
   const saved = await getInvoice(sb, body.invoice_id);
   if (!saved) throw new Error("Kunde inte läsa fakturan efter uppdatering");
   await syncLinkedB2bOrderFromInvoice(sb, saved);

@@ -288,6 +288,8 @@ export default function InvoiceGenerator(props?: InvoiceGeneratorProps) {
       delivery_date: deliveryDate || null,
       payment_terms_days: paymentTermsDays,
       notes: invoiceData.notes.trim() || null,
+      discount_type: invoiceData.discountType,
+      discount_value: invoiceData.discountValue,
       ship_to: hasShip
         ? {
             name: invoiceData.shipToName ?? "",

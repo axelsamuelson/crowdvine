@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import html2canvas from "html2canvas";
+import { jsPDF } from "jspdf";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,9 +23,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { InvoiceDocumentPreview } from "@/components/admin/invoice-document-preview";
 import {
   deleteInvoiceDraftAction,
-  downloadInvoicePdfAction,
   issueInvoiceAction,
   markInvoicePaidAction,
   markInvoiceSentAction,
@@ -37,6 +39,11 @@ import type { InvoiceEmailPreview } from "@/lib/invoices/send";
 import { sekToOre } from "@/lib/invoices/money";
 import { isPartialPayment, statusAfterPayment, stockholmToday } from "@/lib/invoices/status";
 import { formatCurrency } from "@/lib/invoice-utils";
+import { appendCanvasToPdfAsA4Pages } from "@/lib/pdf-html2canvas-a4-multipage";
+import {
+  getHtml2CanvasPdfScale,
+  html2canvasPdfBaseOptions,
+} from "@/lib/pdf-html2canvas-capture";
 import { ADMIN_OUTLINE_BUTTON_CLASS, ADMIN_PAGE_PRIMARY_BUTTON_CLASS } from "@/lib/admin-form-styles";
 import { cn } from "@/lib/utils";
 
@@ -52,18 +59,6 @@ function parseSek(value: string): number {
   return amount;
 }
 
-function downloadBase64(filename: string, pdfBase64: string) {
-  const binary = atob(pdfBase64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
-  const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
-}
-
 export function InvoiceOverviewActions({
   invoice,
   onUpdated,
@@ -74,8 +69,10 @@ export function InvoiceOverviewActions({
   const router = useRouter();
   const today = stockholmToday();
   const partial = isPartialPayment(invoice);
+  const invoiceRef = useRef<HTMLDivElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<"issue" | "void" | "delete" | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
   const [sendOpen, setSendOpen] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
@@ -101,12 +98,40 @@ export function InvoiceOverviewActions({
 
   const downloadPdf = () =>
     run(async () => {
-      const result = await downloadInvoicePdfAction(invoice.id);
-      if (!result.ok) {
-        toast.error(result.error);
+      const wasOpen = previewOpen;
+      if (!wasOpen) {
+        setPreviewOpen(true);
+        await new Promise<void>((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+        });
+        // Give sender defaults / logo a beat to land.
+        await new Promise((resolve) => setTimeout(resolve, 400));
+      }
+      const el = invoiceRef.current;
+      if (!el) {
+        toast.error("Kunde inte skapa PDF. Öppna förhandsgranskningen och försök igen.");
         return;
       }
-      downloadBase64(result.data.filename, result.data.pdf_base64);
+      try {
+        const canvas = await html2canvas(el, {
+          ...html2canvasPdfBaseOptions,
+          scale: getHtml2CanvasPdfScale(el),
+        });
+        const pdf = new jsPDF({
+          orientation: "portrait",
+          unit: "mm",
+          format: "a4",
+          compress: true,
+        });
+        appendCanvasToPdfAsA4Pages(pdf, canvas);
+        const safeNumber = (invoice.invoice_number || "faktura").replace(/[^\w.-]+/g, "_");
+        pdf.save(`invoice-${safeNumber}.pdf`);
+      } catch (error) {
+        console.error("PDF export failed:", error);
+        toast.error("Kunde inte skapa PDF");
+      } finally {
+        if (!wasOpen) setPreviewOpen(false);
+      }
     });
 
   const issue = () =>
@@ -245,6 +270,15 @@ export function InvoiceOverviewActions({
   return (
     <>
       <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          className={cn(btn, ADMIN_OUTLINE_BUTTON_CLASS)}
+          onClick={() => setPreviewOpen(true)}
+          disabled={busy}
+        >
+          Förhandsgranska
+        </Button>
         {invoice.status === "draft" ? (
           <>
             <Button type="button" className={cn(btn, ADMIN_PAGE_PRIMARY_BUTTON_CLASS)} onClick={() => router.push(`/admin/b2b-orders?edit=${invoice.id}`)}>
@@ -320,6 +354,33 @@ export function InvoiceOverviewActions({
           </Button>
         ) : null}
       </div>
+
+      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+        <DialogContent className="flex max-h-[92vh] w-[min(960px,96vw)] max-w-none flex-col gap-4 overflow-hidden">
+          <DialogHeader>
+            <DialogTitle>Förhandsgranska faktura</DialogTitle>
+            <DialogDescription>
+              Samma layout som under Skapa faktura. PDF:en laddas ner från den här vyn.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <InvoiceDocumentPreview invoice={invoice} invoiceRef={invoiceRef} />
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setPreviewOpen(false)}>
+              Stäng
+            </Button>
+            <Button
+              type="button"
+              className={ADMIN_PAGE_PRIMARY_BUTTON_CLASS}
+              onClick={() => void downloadPdf()}
+              disabled={busy}
+            >
+              Ladda ner PDF
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <AlertDialog open={confirm !== null} onOpenChange={(open) => !open && setConfirm(null)}>
         <AlertDialogContent>
