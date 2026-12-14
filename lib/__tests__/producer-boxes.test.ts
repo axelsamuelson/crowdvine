@@ -487,10 +487,14 @@ describe("producer boxes", () => {
       "utf8",
     );
     expect(pageSrc).toMatch(/ProducerBoxBottleListRow/);
+    expect(pageSrc).toMatch(/ProducerBoxChangeSelection/);
     expect(pageSrc).toMatch(/data-producer-box-bottle-list/);
     expect(pageSrc).toMatch(/producerBoxWineTypeLabel/);
     expect(pageSrc).toMatch(/productPublicPath|locale=\{locale\}/);
     expect(pageSrc).not.toMatch(/ProducerBoxWineTile|data-producer-box-tile-grid/);
+    expect(PRODUCER_BOXES_COPY.sv.changeSelection).toBe("Ändra urval");
+    expect(PRODUCER_BOXES_COPY.en.changeSelection).toBe("Change selection");
+    expect(PRODUCER_BOXES_COPY.sv.changeSelectionAria).toContain("{producer}");
     expect(disclosureSrc).toMatch(/forceMount/);
     expect(disclosureSrc).toMatch(/data-\[state=closed\]:hidden/);
     // AccordionContent must put className on the Content node (has data-state).
