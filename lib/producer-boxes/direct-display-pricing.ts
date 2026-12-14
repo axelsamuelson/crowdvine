@@ -16,7 +16,7 @@ import type { AppLocale } from "@/lib/i18n/locale";
 
 export type ProducerBoxCatalogSlot = {
   /** Catalog/pallet unit price in öre (gross), before direct markup. */
-  priceCents: number | null | undefined;
+  priceCents?: number | null;
   quantity: number;
 };
 
