@@ -23,21 +23,22 @@ function assertNoError(error: { message: string } | null): void {
 }
 
 /**
- * Rebuild the dirty_wine_orders row that points at this invoice.
- * Draft edits refresh items, line text, amountsOre, total_cents and the customer.
- * Issuing does the same from the issued invoice, then sets order_id to YYYY-NNN.
- * Issued, paid and void invoices are left alone unless this is the issue step.
+ * Rebuild items, line text, amountsOre, total_cents and the customer on the
+ * linked order. Does not change order status or order_id.
+ * Draft edits use the draft invoice. Issue refreshes content once the pallet
+ * split is stored. Paid, void and invoice sends do not call this.
  */
 export async function syncLinkedB2bOrderFromInvoice(
   sb: SupabaseClient,
   invoice: SavedInvoice,
-  options?: { assignIssuedOrderId?: boolean },
+  options?: { refreshIssuedContent?: boolean },
 ): Promise<void> {
-  const assignIssuedOrderId = options?.assignIssuedOrderId === true;
-  if (assignIssuedOrderId && invoice.status === "draft") {
-    throw new Error("Fakturan är fortfarande ett utkast");
+  const refreshIssued = options?.refreshIssuedContent === true;
+  if (refreshIssued) {
+    if (invoice.status !== "issued") return;
+  } else if (invoice.status !== "draft") {
+    return;
   }
-  if (!assignIssuedOrderId && invoice.status !== "draft") return;
 
   const { data, error } = await sb
     .from("dirty_wine_orders")
@@ -54,14 +55,11 @@ export async function syncLinkedB2bOrderFromInvoice(
   const currentOrderId = readString(row, "order_id") || draftB2bOrderId(invoice.id);
   if (UNTOUCHED_ORDER_IDS.has(currentOrderId)) return;
 
-  const issuedNumber = assignIssuedOrderId ? invoice.invoice_number?.trim() ?? "" : "";
-  if (assignIssuedOrderId && !issuedNumber) {
-    throw new Error("Utfärdad faktura saknar fakturanummer");
-  }
-
   const sender = invoice.sender_snapshot ? null : await loadInvoiceSenderDefaults(sb);
   const built = await buildB2bOrderInvoiceData(sb, invoice, sender);
-  const invoiceNumber = issuedNumber || currentOrderId;
+  const invoiceNumber = refreshIssued
+    ? invoice.invoice_number?.trim() || currentOrderId
+    : currentOrderId;
   const previous = asRecord(row.invoice_data);
   const invoiceData: InvoiceData = {
     ...(previous ? (previous as unknown as InvoiceData) : built),
@@ -69,7 +67,7 @@ export async function syncLinkedB2bOrderFromInvoice(
     invoiceNumber,
   };
   // Drafts have no invoice date yet. Keep the order's own date, reference and footer.
-  if (!assignIssuedOrderId && previous) {
+  if (!refreshIssued && previous) {
     const date = previous.date;
     const dueDate = previous.dueDate;
     const reference = previous.reference;
@@ -90,12 +88,4 @@ export async function syncLinkedB2bOrderFromInvoice(
     })
     .eq("id", orderRowId);
   assertNoError(contentError);
-
-  if (!issuedNumber) return;
-
-  const { error: numberError } = await sb
-    .from("dirty_wine_orders")
-    .update({ order_id: issuedNumber })
-    .eq("id", orderRowId);
-  assertNoError(numberError);
 }

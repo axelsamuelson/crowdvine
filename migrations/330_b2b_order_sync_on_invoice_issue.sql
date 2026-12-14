@@ -1,6 +1,9 @@
--- Stop issue_invoice from copying only the new number onto a linked order.
--- Line splits and totals are final here. The app rebuilds dirty_wine_orders
--- from that invoice and only then sets order_id to YYYY-NNN.
+-- issue_invoice order, after the app has rebuilt the linked order from the draft:
+--   1. assign YYYY-NNN and copy it onto dirty_wine_orders.order_id
+--   2. allocate pallet stock and split lines
+--   3. set status issued
+-- A stock shortage still raises before the number is consumed. INV-5488 and
+-- INV-6213 keep their order_id. Paid and invoice_sends do not rebuild the order.
 
 CREATE OR REPLACE FUNCTION issue_invoice(p_invoice_id uuid)
 RETURNS jsonb
@@ -164,6 +167,29 @@ BEGIN
     RAISE EXCEPTION 'Otillräckligt B2B-lager: %', array_to_string(v_shortages, ', ');
   END IF;
 
+  v_today := (now() AT TIME ZONE 'Europe/Stockholm')::date;
+  v_year := EXTRACT(YEAR FROM v_today)::int;
+
+  INSERT INTO invoice_number_counters (year, last_number)
+  VALUES (v_year, 0)
+  ON CONFLICT (year) DO NOTHING;
+
+  SELECT last_number INTO v_n
+  FROM invoice_number_counters
+  WHERE year = v_year
+  FOR UPDATE;
+
+  v_n := v_n + 1;
+
+  UPDATE invoice_number_counters
+  SET last_number = v_n
+  WHERE year = v_year;
+
+  UPDATE dirty_wine_orders
+  SET order_id = v_year::text || '-' || lpad(v_n::text, 3, '0')
+  WHERE invoice_id = p_invoice_id
+    AND order_id NOT IN ('INV-5488', 'INV-6213');
+
   UPDATE b2b_pallet_shipment_items i
   SET quantity_sold = i.quantity_sold + a.qty
   FROM (
@@ -271,24 +297,6 @@ BEGIN
     RAISE EXCEPTION 'Avsändaruppgifter saknas';
   END IF;
 
-  v_today := (now() AT TIME ZONE 'Europe/Stockholm')::date;
-  v_year := EXTRACT(YEAR FROM v_today)::int;
-
-  INSERT INTO invoice_number_counters (year, last_number)
-  VALUES (v_year, 0)
-  ON CONFLICT (year) DO NOTHING;
-
-  SELECT last_number INTO v_n
-  FROM invoice_number_counters
-  WHERE year = v_year
-  FOR UPDATE;
-
-  v_n := v_n + 1;
-
-  UPDATE invoice_number_counters
-  SET last_number = v_n
-  WHERE year = v_year;
-
   UPDATE invoices
   SET
     invoice_number = v_year::text || '-' || lpad(v_n::text, 3, '0'),
@@ -338,15 +346,12 @@ BEGIN
   WHERE id = p_invoice_id
   RETURNING * INTO v_inv;
 
-  -- The app rebuilds the linked order from this issued invoice, then sets
-  -- order_id to the new number. INV-5488 and INV-6213 stay untouched there.
-
   RETURN to_jsonb(v_inv);
 END;
 $$;
 
 COMMENT ON FUNCTION issue_invoice(uuid) IS
-  'Assigns the next YYYY-NNN and allocates B2B pallet stock FIFO. The app rebuilds a linked order from the issued invoice before setting order_id. Fails without consuming a number when stock is short.';
+  'Assigns YYYY-NNN and copies it to the linked order, then allocates B2B pallet stock FIFO and sets status issued. Fails without consuming a number when stock is short. The app rebuilds order lines before this call and refreshes them after the pallet split. Paid and sends do not rebuild the order.';
 
 REVOKE ALL ON FUNCTION issue_invoice(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION issue_invoice(uuid) TO service_role;

@@ -504,12 +504,16 @@ export async function issueInvoice(
   sb: SupabaseClient,
   invoiceId: string,
 ): Promise<SavedInvoice> {
-  await requireDraft(sb, invoiceId);
+  const draft = await requireDraft(sb, invoiceId);
+  // a. Rebuild the linked order from the invoice before a number is assigned.
+  await syncLinkedB2bOrderFromInvoice(sb, draft);
+  // b–d live in issue_invoice: number and order_id, then pallet stock, then status issued.
   const { error } = await sb.rpc("issue_invoice", { p_invoice_id: invoiceId });
   assertNoError(error);
   const saved = await getInvoice(sb, invoiceId);
   if (!saved) throw new Error("Kunde inte läsa fakturan efter utfärdande");
-  await syncLinkedB2bOrderFromInvoice(sb, saved, { assignIssuedOrderId: true });
+  // Pallet allocation can split lines. Refresh content only; leave order_id and status.
+  await syncLinkedB2bOrderFromInvoice(sb, saved, { refreshIssuedContent: true });
 
   try {
     const {

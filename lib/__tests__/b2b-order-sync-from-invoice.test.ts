@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
@@ -234,6 +235,24 @@ function makeSb(options: {
   } as unknown as SupabaseClient;
 }
 
+describe("migration 330 issue order", () => {
+  it("assigns the number and order_id before pallet stock and status issued", () => {
+    const sql = readFileSync(
+      new URL("../../migrations/330_b2b_order_sync_on_invoice_issue.sql", import.meta.url),
+      "utf8",
+    );
+    const orderId = sql.indexOf("UPDATE dirty_wine_orders");
+    const stock = sql.indexOf("UPDATE b2b_pallet_shipment_items");
+    const status = sql.indexOf("status = 'issued'");
+    expect(orderId).toBeGreaterThan(0);
+    expect(stock).toBeGreaterThan(orderId);
+    expect(status).toBeGreaterThan(stock);
+    const shortage = sql.indexOf("Otillräckligt B2B-lager");
+    expect(shortage).toBeGreaterThan(0);
+    expect(shortage).toBeLessThan(orderId);
+  });
+});
+
 describe("linked B2B order sync", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -301,8 +320,9 @@ describe("linked B2B order sync", () => {
     expect(payload.total_cents).not.toBe(94500);
   });
 
-  it("rebuilds the order from the issued invoice before assigning the serial number", async () => {
+  it("rebuilds the draft order before issue_invoice, then refreshes split lines without touching order_id", async () => {
     const updates: OrderUpdate[] = [];
+    const steps: string[] = [];
     let invoiceReads = 0;
     const issuedDescription = formatB2bLineDescription("Gemme", "2022", "Peira Levada");
     const sb = makeSb({
@@ -345,29 +365,42 @@ describe("linked B2B order sync", () => {
         };
       },
       order: () => ({ data: staleOrder(), error: null }),
-      onOrderUpdate: (update) => updates.push(update),
+      onOrderUpdate: (update) => {
+        steps.push("order");
+        updates.push(update);
+      },
+      onRpc: (fn) => {
+        if (fn === "issue_invoice") steps.push("issue_invoice");
+      },
     });
 
     await issueInvoice(sb, INVOICE_ID);
 
+    expect(steps).toEqual(["order", "issue_invoice", "order"]);
     expect(updates).toHaveLength(2);
     expect(updates[0]?.payload).not.toHaveProperty("order_id");
-    expect(updates[0]?.payload.total_cents).toBe(NEW_TOTALS.total);
-    const invoiceData = updates[0]?.payload.invoice_data as {
+    expect(updates[0]?.payload).not.toHaveProperty("status");
+    expect(updates[0]?.payload.total_cents).toBe(94500);
+    const draftData = updates[0]?.payload.invoice_data as {
+      items: Array<{ description: string; price: number }>;
+    };
+    expect(draftData.items[0]?.description).toBe("Gemme 2023 – Peira Levada");
+    expect(draftData.items[0]?.price).toBe(126);
+
+    expect(updates[1]?.payload).not.toHaveProperty("order_id");
+    expect(updates[1]?.payload).not.toHaveProperty("status");
+    expect(updates[1]?.payload.total_cents).toBe(NEW_TOTALS.total);
+    const issuedData = updates[1]?.payload.invoice_data as {
       invoiceNumber: string;
       date: string;
       items: Array<{ description: string; price: number }>;
       amountsOre: { total: number };
     };
-    expect(invoiceData.invoiceNumber).toBe("2026-042");
-    expect(invoiceData.date).toBe("2026-12-14");
-    expect(invoiceData.items[0]?.description).toBe(issuedDescription);
-    expect(invoiceData.items[0]?.price).toBe(121);
-    expect(invoiceData.amountsOre.total).toBe(NEW_TOTALS.total);
-    expect(updates[1]).toEqual({
-      id: ORDER_ROW_ID,
-      payload: { order_id: "2026-042" },
-    });
+    expect(issuedData.invoiceNumber).toBe("2026-042");
+    expect(issuedData.date).toBe("2026-12-14");
+    expect(issuedData.items[0]?.description).toBe(issuedDescription);
+    expect(issuedData.items[0]?.price).toBe(121);
+    expect(issuedData.amountsOre.total).toBe(NEW_TOTALS.total);
   });
 
   it("does not change the order once the invoice is issued", async () => {
