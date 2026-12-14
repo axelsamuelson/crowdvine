@@ -8,9 +8,12 @@ import { decideDualAxis } from "@/lib/analytics/v2/reports/dual-axis";
 import {
   REPORT_DATE_ERROR,
   areReportDatesReady,
+  clampReportDateToEarliest,
+  commitReportDateInput,
   isValidReportDateInput,
   reportDateFieldError,
 } from "@/lib/analytics/v2/reports/date-validation";
+import { ANALYTICS_V2_EARLIEST } from "@/lib/analytics/v2/filters";
 import {
   ADMIN_NAV_HIDDEN_KEY,
   ADMIN_REPORT_PANEL_HIDDEN_KEY,
@@ -209,6 +212,44 @@ describe("date validation", () => {
     expect(isValidReportDateInput("2026-08-07")).toBe(true);
     expect(areReportDatesReady("2026-08-07", "2026-12-09")).toBe(true);
     expect(areReportDatesReady("2026-12-09", "2026-08-07")).toBe(false);
+  });
+
+  it("clampReportDateToEarliest: before / equal / after min", () => {
+    expect(clampReportDateToEarliest("2026-01-01")).toBe(ANALYTICS_V2_EARLIEST);
+    expect(clampReportDateToEarliest("2026-08-06")).toBe(ANALYTICS_V2_EARLIEST);
+    expect(clampReportDateToEarliest(ANALYTICS_V2_EARLIEST)).toBe(
+      ANALYTICS_V2_EARLIEST,
+    );
+    expect(clampReportDateToEarliest("2026-12-09")).toBe("2026-12-09");
+  });
+
+  it("commitReportDateInput clamps before-min and errors on invalid format", () => {
+    expect(commitReportDateInput("2026-01-01")).toEqual({
+      ok: true,
+      value: ANALYTICS_V2_EARLIEST,
+    });
+    expect(commitReportDateInput(ANALYTICS_V2_EARLIEST)).toEqual({
+      ok: true,
+      value: ANALYTICS_V2_EARLIEST,
+    });
+    expect(commitReportDateInput("2026-12-09")).toEqual({
+      ok: true,
+      value: "2026-12-09",
+    });
+    expect(commitReportDateInput("2026-13-01")).toEqual({
+      ok: false,
+      error: REPORT_DATE_ERROR,
+    });
+    expect(commitReportDateInput("2026-08-0")).toEqual({
+      ok: false,
+      error: REPORT_DATE_ERROR,
+    });
+    expect(commitReportDateInput("not-a-date")).toEqual({
+      ok: false,
+      error: REPORT_DATE_ERROR,
+    });
+    // No error for before-min (clamped) — field error helper agrees
+    expect(reportDateFieldError("2026-01-01")).toBeNull();
   });
 });
 
