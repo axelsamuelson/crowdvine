@@ -43,8 +43,8 @@ import {
   type ResolvedProducerBoxWine,
 } from "@/lib/producer-boxes/match";
 import { buildProducerBoxesJsonLd } from "@/lib/producer-boxes/metadata";
+import { formatMoney } from "@/lib/shopping-context/format";
 import type { Product } from "@/lib/shopify/types";
-import { formatPrice } from "@/lib/shopify/utils";
 import { wineDisplayTitle } from "@/lib/wine-display-title";
 
 function analyticsLinesForBox(
@@ -91,7 +91,15 @@ function slotNote(
   return null;
 }
 
-function boxCardProduct(product: Product, slot: ResolvedProducerBoxWine): Product {
+/**
+ * ProductCard tile for a box slot: Direct unit×qty (same `directBoxUnitPriceSek`
+ * as checkout/card) so visible tile prices sum to the box card total.
+ */
+function boxCardProduct(
+  product: Product,
+  slot: ResolvedProducerBoxWine,
+  markupPercent: number,
+): Product {
   const catalogTitle =
     slot.wineName && slot.vintage
       ? wineDisplayTitle(slot.wineName, slot.vintage)
@@ -102,6 +110,19 @@ function boxCardProduct(product: Product, slot: ResolvedProducerBoxWine): Produc
     ...image,
     altText: catalogTitle,
   });
+
+  const catalogUnitSek =
+    slot.priceCents != null && Number.isFinite(slot.priceCents)
+      ? Math.round(Number(slot.priceCents)) / 100
+      : Number(product.priceRange?.minVariantPrice?.amount ?? 0);
+  const unitSek = directBoxUnitPriceSek(catalogUnitSek, markupPercent);
+  const qty = Math.max(1, Math.floor(slot.quantity) || 1);
+  // Line total on the tile so Σ tiles === card (qty>1 slots still one tile).
+  const lineSek = unitSek * qty;
+  const amount = String(lineSek);
+  const currencyCode =
+    product.priceRange?.minVariantPrice?.currencyCode ?? "SEK";
+
   return {
     ...product,
     title,
@@ -109,11 +130,36 @@ function boxCardProduct(product: Product, slot: ResolvedProducerBoxWine): Produc
       ? withAlt(product.featuredImage)
       : product.featuredImage,
     images: product.images.map((image) => withAlt(image)),
+    priceRange: {
+      ...product.priceRange,
+      minVariantPrice: { amount, currencyCode },
+      maxVariantPrice: {
+        ...(product.priceRange?.maxVariantPrice ?? {
+          amount,
+          currencyCode,
+        }),
+        amount,
+        currencyCode,
+      },
+    },
+    priceBreakdown: product.priceBreakdown
+      ? {
+          ...product.priceBreakdown,
+          basePriceCents: Math.round(lineSek * 100),
+        }
+      : {
+          costAmount: 0,
+          exchangeRate: 1,
+          alcoholTaxCents: 0,
+          marginPercentage: 0,
+          basePriceCents: Math.round(lineSek * 100),
+        },
   };
 }
 
-function formatSek(amount: number): string {
-  return formatPrice(amount, "SEK", "sv-SE");
+/** Same formatter as EN/SV PLP/PDP (`formatMoney` → "1 131 SEK" / "1 131 kr"). */
+function formatPageMoney(amount: number, locale: AppLocale): string {
+  return formatMoney(amount, "SEK", locale, { round: "round" });
 }
 
 function LinkedCopy({
@@ -226,7 +272,7 @@ export async function ProducerBoxesPage({ locale }: { locale: AppLocale }) {
       {
         id: box.definition.id,
         label: box.definition.name[locale],
-        priceLabel: formatSek(display.boxPriceSek).replace(/\s*kr$/i, " kr"),
+        priceLabel: formatPageMoney(display.boxPriceSek, locale),
       },
     ];
   });
@@ -235,7 +281,10 @@ export async function ProducerBoxesPage({ locale }: { locale: AppLocale }) {
     const display = displays[i];
     const totalLabel =
       display?.totalSek != null
-        ? copy.totalInclShipping.replace("{total}", formatSek(display.totalSek))
+        ? copy.totalInclShipping.replace(
+            "{total}",
+            formatPageMoney(display.totalSek, locale),
+          )
         : null;
     return {
       boxId: box.definition.id,
@@ -372,13 +421,13 @@ export async function ProducerBoxesPage({ locale }: { locale: AppLocale }) {
                       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                         <p className="text-2xl font-semibold leading-[1.875rem] tracking-[-0.01em] text-[#0a0a0a] tabular-nums md:text-[1.75rem] md:leading-[2.125rem]">
                           <ApproxShipToPrice sek={display.boxPriceSek}>
-                            {formatSek(display.boxPriceSek)}
+                            {formatPageMoney(display.boxPriceSek, locale)}
                           </ApproxShipToPrice>
                         </p>
                         <p className="text-[13px] leading-[18px] text-muted-foreground">
                           {copy.perBottleApprox.replace(
                             "{price}",
-                            formatSek(display.perBottleApproxSek),
+                            formatPageMoney(display.perBottleApproxSek, locale),
                           )}
                         </p>
                       </div>
@@ -391,7 +440,7 @@ export async function ProducerBoxesPage({ locale }: { locale: AppLocale }) {
                             <ApproxShipToPrice sek={display.totalSek}>
                               {copy.totalInclShipping.replace(
                                 "{total}",
-                                formatSek(display.totalSek),
+                                formatPageMoney(display.totalSek, locale),
                               )}
                             </ApproxShipToPrice>
                           </p>
@@ -451,7 +500,7 @@ export async function ProducerBoxesPage({ locale }: { locale: AppLocale }) {
                     return (
                       <ProductCard
                         key={`${product.id}-${slot.quantity}`}
-                        product={boxCardProduct(product, slot)}
+                        product={boxCardProduct(product, slot, markupPercent)}
                         index={index}
                       />
                     );

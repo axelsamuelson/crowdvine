@@ -270,7 +270,9 @@ export function ProducerBoxesStickyBuyBar({
     <div
       className={cn(
         "pointer-events-none fixed inset-x-0 bottom-0 z-40 md:hidden",
-        "px-4 pb-[max(1rem,env(safe-area-inset-bottom))]",
+        "border-t border-[#bdbdbd] bg-white",
+        "pb-[env(safe-area-inset-bottom,0px)]",
+        "shadow-none",
         !shouldShow && "invisible",
       )}
       aria-hidden={!shouldShow}
@@ -278,9 +280,8 @@ export function ProducerBoxesStickyBuyBar({
     >
       <div
         className={cn(
-          "pointer-events-auto mx-auto flex max-w-lg items-center gap-3",
-          "min-h-14 rounded-md border-t border-border bg-background",
-          "px-3 py-2",
+          "pointer-events-auto mx-auto flex w-full max-w-lg items-center gap-3",
+          "min-h-14 bg-white px-4 py-2",
           "font-sans",
           reduced
             ? shouldShow

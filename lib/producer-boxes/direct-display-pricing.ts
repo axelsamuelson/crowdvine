@@ -20,9 +20,21 @@ export type ProducerBoxCatalogSlot = {
   quantity: number;
 };
 
+export type ProducerBoxDirectTilePrice = {
+  /** Catalog/pallet unit before markup (SEK major). */
+  catalogUnitSek: number;
+  /** Marked-up unit via `directBoxUnitPriceSek` (whole kronor). */
+  unitSek: number;
+  quantity: number;
+  /** Line contribution = unitSek × quantity (matches checkout/card). */
+  lineSek: number;
+};
+
 export type ProducerBoxDirectDisplay = {
   /** Marked-up box price in SEK major (whole kronor sum of per-bottle rounds). */
   boxPriceSek: number;
+  /** Per-slot Direct tile prices; sum of `lineSek` === `boxPriceSek`. */
+  tilePrices: ProducerBoxDirectTilePrice[];
   /** Approx per bottle = Math.round(boxPriceSek / 6). */
   perBottleApproxSek: number;
   /** Direct shipping SEK major when quote complete; else null. */
@@ -36,8 +48,39 @@ export type ProducerBoxDirectDisplay = {
 };
 
 /**
+ * Per-slot Direct unit/line prices — same `directBoxUnitPriceSek` as checkout.
+ * Returns null when any slot lacks a usable catalog price.
+ */
+export function producerBoxDirectTilePrices(
+  slots: readonly ProducerBoxCatalogSlot[],
+  markupPercent: number = getDirectBoxPriceMarkupPercent(),
+): ProducerBoxDirectTilePrice[] | null {
+  const tiles: ProducerBoxDirectTilePrice[] = [];
+  for (const slot of slots) {
+    if (
+      slot.priceCents == null ||
+      !Number.isFinite(slot.priceCents) ||
+      slot.priceCents < 0
+    ) {
+      return null;
+    }
+    const catalogUnitSek = Math.round(Number(slot.priceCents)) / 100;
+    const quantity = Math.max(0, Math.floor(slot.quantity) || 0);
+    const unitSek = directBoxUnitPriceSek(catalogUnitSek, markupPercent);
+    tiles.push({
+      catalogUnitSek,
+      unitSek,
+      quantity,
+      lineSek: unitSek * quantity,
+    });
+  }
+  return tiles;
+}
+
+/**
  * Pure display resolver — same commercial rules as checkout Direct.
  * Pass rate rows from `loadCustomerShippingRates()` on the server.
+ * Card total is always the sum of rounded per-bottle Direct prices (tile lines).
  */
 export function resolveProducerBoxDirectDisplay(input: {
   slots: readonly ProducerBoxCatalogSlot[];
@@ -53,24 +96,11 @@ export function resolveProducerBoxDirectDisplay(input: {
     0,
   );
   if (bottles !== PRODUCER_BOX_BOTTLE_COUNT) return null;
-  if (
-    input.slots.some(
-      (slot) =>
-        slot.priceCents == null ||
-        !Number.isFinite(slot.priceCents) ||
-        slot.priceCents < 0,
-    )
-  ) {
-    return null;
-  }
 
-  let boxPriceSek = 0;
-  for (const slot of input.slots) {
-    const catalogUnitSek = Math.round(Number(slot.priceCents)) / 100;
-    const qty = Math.max(0, Math.floor(slot.quantity) || 0);
-    const unitSek = directBoxUnitPriceSek(catalogUnitSek, markupPercent);
-    boxPriceSek += unitSek * qty;
-  }
+  const tilePrices = producerBoxDirectTilePrices(input.slots, markupPercent);
+  if (!tilePrices) return null;
+
+  const boxPriceSek = tilePrices.reduce((sum, tile) => sum + tile.lineSek, 0);
 
   const quote = resolveCustomerShippingQuote({
     channel: "direct_box",
@@ -91,6 +121,7 @@ export function resolveProducerBoxDirectDisplay(input: {
 
   return {
     boxPriceSek,
+    tilePrices,
     perBottleApproxSek: Math.round(boxPriceSek / PRODUCER_BOX_BOTTLE_COUNT),
     shippingSek,
     totalSek,

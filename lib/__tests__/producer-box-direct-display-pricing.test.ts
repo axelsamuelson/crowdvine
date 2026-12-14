@@ -5,7 +5,10 @@ import {
 } from "@/lib/commerce/direct-box-pricing";
 import { resolveCustomerShippingQuote } from "@/lib/customer-shipping-pricing";
 import type { CustomerShippingRateRow } from "@/lib/customer-shipping-pricing";
-import { resolveProducerBoxDirectDisplay } from "@/lib/producer-boxes/direct-display-pricing";
+import {
+  producerBoxDirectTilePrices,
+  resolveProducerBoxDirectDisplay,
+} from "@/lib/producer-boxes/direct-display-pricing";
 import { directBoxDeliveryCopy } from "@/lib/checkout/shared-pallet-close-delivery-copy";
 
 const DIRECT_SE_149: CustomerShippingRateRow = {
@@ -68,6 +71,22 @@ describe("resolveProducerBoxDirectDisplay (checkout parity)", () => {
     expect(display!.deliveryEta).toBe(directBoxDeliveryCopy("sv"));
     // No hardcoded 5% literal in the resolved path — markup comes from helper.
     expect(display!.markupPercent).toBe(markup);
+
+    // Tile line prices (same directBoxUnitPriceSek) sum to card == checkout box.
+    const tiles = producerBoxDirectTilePrices(MAS_SLOTS, markup);
+    expect(tiles).not.toBeNull();
+    expect(tiles!).toHaveLength(6);
+    const tileSum = tiles!.reduce((sum, tile) => sum + tile.lineSek, 0);
+    expect(tiles!.map((t) => t.unitSek)).toEqual(
+      MAS_SLOTS.map((s) =>
+        directBoxUnitPriceSek(s.priceCents / 100, markup),
+      ),
+    );
+    expect(tileSum).toBe(expectedBox);
+    expect(tileSum).toBe(display!.boxPriceSek);
+    expect(display!.tilePrices.map((t) => t.lineSek)).toEqual(
+      tiles!.map((t) => t.lineSek),
+    );
   });
 
   it("falls back when direct_box rate missing (Frakt beräknas i kassan.)", () => {
