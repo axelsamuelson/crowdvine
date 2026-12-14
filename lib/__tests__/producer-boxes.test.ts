@@ -438,7 +438,7 @@ describe("producer boxes", () => {
     );
     expect(packshotSrc).toMatch(/object-cover/);
     expect(packshotSrc).toMatch(/object-center/);
-    expect(packshotSrc).toMatch(/h-\[194px\]/);
+    expect(packshotSrc).toMatch(/h-\[178px\]/);
     expect(packshotSrc).toMatch(/md:h-\[170px\]/);
     expect(packshotSrc).not.toMatch(/object-contain/);
     expect(pageSrc).toMatch(/producerBoxProfileCountsParts/);

@@ -26,8 +26,8 @@ type Props = {
  * Square packshot assets are shown in a tall frame with object-cover center
  * so the bottle fills ~95% of the row height (sides of the 1:1 image crop).
  *
- * Mobile row height is capped so the first-card CTA stays above the 390×844
- * fold (CTA bottom ≤ 834). Desktop targets ~170px bottles.
+ * Mobile row height is capped (178px) so the first-card CTA stays above the
+ * 390×844 fold (CTA bottom ≤ 834) even when the profile wraps. Desktop ~170px.
  */
 export function ProducerBoxPackshot({
   title,
@@ -56,11 +56,11 @@ export function ProducerBoxPackshot({
 
       {/*
         Tall frames + object-cover: square assets crop left/right, bottle fills height.
-        Mobile 194px (not 200): keeps first CTA bottom ≤ 834 on 390×844.
-        Desktop ~170px as in mockup.
+        Mobile 178px: profile may wrap to two nowrap lines at 390; keeps
+        first CTA bottom ≤ 834 on 390×844. Desktop ~170px as in mockup.
       */}
       <div
-        className="relative z-0 flex h-[194px] items-stretch justify-center gap-0 px-1.5 pb-2 pt-0 md:h-[170px] md:px-2 md:pb-2.5"
+        className="relative z-0 flex h-[178px] items-stretch justify-center gap-0 px-1.5 pb-2 pt-0 md:h-[170px] md:px-2 md:pb-2.5"
         data-producer-box-packshot-row
       >
         {bottles.map((bottle, index) => {
