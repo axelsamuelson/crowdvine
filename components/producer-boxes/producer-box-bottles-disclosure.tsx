@@ -18,7 +18,8 @@ type Props = {
 
 /**
  * "Se flaskorna ⌄" disclosure under the card CTA.
- * forceMount keeps producer links + bottle tiles in SSR HTML for SEO.
+ * forceMount keeps producer links + bottle tiles in SSR HTML for SEO;
+ * data-[state=closed]:hidden hides them visually when closed.
  */
 export function ProducerBoxBottlesDisclosure({
   boxId,
@@ -36,23 +37,26 @@ export function ProducerBoxBottlesDisclosure({
       <AccordionItem value="bottles" className="border-none">
         <AccordionTrigger
           className={cn(
-            "mt-2 justify-center gap-1 py-0 text-[13px] font-medium leading-5 text-foreground",
+            "group mt-2 justify-center gap-1 py-0 text-[13px] font-medium leading-5 text-foreground",
             "underline underline-offset-4 hover:decoration-2 hover:no-underline",
+            // Hide default lucide chevron; we render ⌄ and rotate it when open.
             "[&>svg]:hidden",
           )}
         >
           {label}
-          <span aria-hidden className="ml-1 no-underline">
+          <span
+            aria-hidden
+            className="ml-1 inline-block no-underline transition-transform duration-200 group-data-[state=open]:rotate-180"
+          >
             ⌄
           </span>
         </AccordionTrigger>
         <AccordionContent
           forceMount
-          className={cn(
-            "pb-0 pt-3 data-[state=closed]:hidden",
-          )}
+          className="data-[state=closed]:hidden"
+          data-producer-box-bottles-panel=""
         >
-          {children}
+          <div className="pt-3">{children}</div>
         </AccordionContent>
       </AccordionItem>
     </Accordion>

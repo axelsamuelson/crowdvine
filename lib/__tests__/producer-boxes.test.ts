@@ -464,9 +464,18 @@ describe("producer boxes", () => {
       ),
       "utf8",
     );
+    const accordionSrc = readFileSync(
+      resolve(process.cwd(), "components/ui/accordion.tsx"),
+      "utf8",
+    );
     expect(pageSrc).toMatch(/ProducerBoxWineTile/);
     expect(pageSrc).toMatch(/data-producer-box-tile-grid/);
     expect(disclosureSrc).toMatch(/forceMount/);
+    expect(disclosureSrc).toMatch(/data-\[state=closed\]:hidden/);
+    // AccordionContent must put className on the Content node (has data-state).
+    expect(accordionSrc).toMatch(
+      /AccordionPrimitive\.Content[\s\S]*?className=\{cn\([\s\S]*?className/,
+    );
     expect(tileSrc).toMatch(/object-contain/);
     expect(tileSrc).toMatch(/#faf5ee/);
     expect(tileSrc).toMatch(/whitespace-nowrap/);
