@@ -154,7 +154,7 @@ export async function ProductPdpLayout({
           <div className="col-span-5 flex min-h-max min-w-0 flex-col max-md:col-span-full max-md:px-sides max-md:pt-5 md:pl-sides md:pt-[calc(var(--top-spacing)+1.5rem)] 2xl:col-span-4" data-testid="pdp-buy-column-slot">
             <div className="col-span-full">
               <ProductBreadcrumbs
-                title={product.title}
+                locale={locale}
                 producerName={product.producerName}
                 producerDisplayName={product.producerDisplayName}
                 productType={product.productType}

@@ -46,16 +46,33 @@ describe("breadcrumb header gap (md+)", () => {
     expect(shopCrumb).not.toMatch(/truncate/);
   });
 
-  it("PDP + guide breadcrumbs truncate last crumb on md+ only", () => {
+  it("PDP breadcrumbs omit wine title and stay one line at all breakpoints", () => {
     const pdp = read("components/product/product-breadcrumbs.tsx");
     const guides = read("lib/guides/guide-breadcrumbs.tsx");
 
-    expect(pdp).toMatch(/md:flex-nowrap md:whitespace-nowrap/);
-    expect(pdp).toMatch(/md:truncate/);
-    expect(pdp).toMatch(/title=\{title\}/);
+    expect(pdp).toMatch(/flex-nowrap whitespace-nowrap/);
+    expect(pdp).not.toMatch(/md:flex-nowrap md:whitespace-nowrap/);
+    expect(pdp).toMatch(/shrink-0/);
+    expect(pdp).toMatch(/min-w-0/);
+    expect(pdp).toMatch(
+      /min-w-0 overflow-clip text-ellipsis whitespace-nowrap/,
+    );
+    expect(pdp).not.toMatch(/\btruncate\b/);
+    expect(pdp).not.toMatch(/overflow-hidden/);
+    expect(pdp).not.toMatch(/BreadcrumbPage/);
+    expect(pdp).not.toMatch(/title=\{title\}/);
     expect(pdp).toMatch(/mb-4/);
     expect(pdp).toMatch(/md:mb-8/);
+    // Guides keep the previous md+ truncate pattern (unchanged by this PR).
     expect(guides).toMatch(/md:flex-nowrap md:whitespace-nowrap/);
     expect(guides).toMatch(/md:truncate/);
+  });
+
+  it("PDP BreadcrumbList JSON-LD still includes the wine as the last ListItem", () => {
+    const pdpPage = read("lib/i18n/pdp-page.tsx");
+
+    expect(pdpPage).toMatch(/"@type": "BreadcrumbList"/);
+    expect(pdpPage).toMatch(/name: product\.title/);
+    expect(pdpPage).toMatch(/position: 3/);
   });
 });
