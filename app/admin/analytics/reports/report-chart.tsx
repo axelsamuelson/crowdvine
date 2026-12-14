@@ -127,8 +127,8 @@ export function ReportChartView({
     <div className="space-y-2">
       {truncationBanner}
       <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-[#1F1F23] dark:bg-[#0F0F12]">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 flex-wrap items-center gap-3 text-sm">
+        <div className="mb-3 flex items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
             <span className="text-xs font-medium text-gray-500 dark:text-zinc-400">
               {captionMode === "first"
                 ? "Grafen visar första måttet:"
@@ -162,7 +162,7 @@ export function ReportChartView({
             ) : null}
           </div>
           {showLineBarToggle && onChartTypeChange && !isHorizontalBar ? (
-            <div className="inline-flex h-8 overflow-hidden rounded-md border border-gray-200 text-xs dark:border-[#1F1F23]">
+            <div className="inline-flex h-8 shrink-0 overflow-hidden rounded-md border border-gray-200 text-xs dark:border-[#1F1F23]">
               <button
                 type="button"
                 className={
@@ -334,7 +334,7 @@ export function ReportChartView({
                   return (
                     <Line
                       key={s.key}
-                      type="monotone"
+                      type="monotoneX"
                       dataKey={s.key}
                       name={s.key}
                       stroke={color}

@@ -328,7 +328,7 @@ export function ReportBuilder({
       </Button>
       <Button
         size="sm"
-        className={ADMIN_PAGE_PRIMARY_BUTTON_CLASS}
+        className={`${ADMIN_PAGE_PRIMARY_BUTTON_CLASS} disabled:bg-gray-900 disabled:opacity-50 disabled:text-white dark:disabled:bg-zinc-50 dark:disabled:text-zinc-900`}
         onClick={() => void save(false)}
         disabled={saving || (!dirty && !!reportId)}
       >

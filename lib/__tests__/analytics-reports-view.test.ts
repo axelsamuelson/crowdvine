@@ -19,6 +19,8 @@ import {
 } from "@/lib/admin/panel-visibility";
 import {
   buildChart,
+  dimensionValueLabel,
+  formatReportMonthLabel,
   processReportQuery,
   type ReportRpcRow,
 } from "@/lib/analytics/v2/reports/query";
@@ -177,6 +179,21 @@ describe("decideDualAxis", () => {
     expect(chart.series.find((s) => s.key === "purchase_value_net_sek")?.yAxisId).toBe(
       "right",
     );
+    expect(chart.points[0]?.label).toBe("okt 2026");
+  });
+});
+
+describe("dimensionValueLabel month / week", () => {
+  it("formats month keys as lower-case sv abbreviations", () => {
+    expect(formatReportMonthLabel("2026-10")).toBe("okt 2026");
+    expect(formatReportMonthLabel("2026-01")).toBe("jan 2026");
+    expect(dimensionValueLabel("month", "2026-10")).toBe("okt 2026");
+    expect(dimensionValueLabel("month", "2026-12-01")).toBe("dec 2026");
+  });
+
+  it("keeps week bucket dates as-is", () => {
+    expect(dimensionValueLabel("week", "2026-10-05")).toBe("2026-10-05");
+    expect(dimensionValueLabel("day", "2026-10-05")).toBe("2026-10-05");
   });
 });
 

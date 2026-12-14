@@ -154,139 +154,150 @@ export function ReportConfigBar({
           onOpenPanel={() => onDataPanelOpenChange(true)}
         />
 
-        <div className="flex flex-wrap items-end gap-2">
-          <div className="flex flex-col gap-1">
-            <Label
-              htmlFor="report-date-from"
-              className="text-xs text-gray-500 dark:text-zinc-400"
-            >
-              Från
-            </Label>
-            <input
-              id="report-date-from"
-              className={`${selectClass} font-mono tabular-nums ${
-                fromError ? "border-red-300 ring-1 ring-red-200" : ""
-              }`}
-              value={fromDraft}
-              onChange={(e) => {
-                setFromDraft(e.target.value);
-                setFromError(null);
-              }}
-              onBlur={commitFrom}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") commitFrom();
-              }}
-              placeholder="ÅÅÅÅ-MM-DD"
-              aria-invalid={!!fromError}
-            />
-            {fromError ? (
-              <span className="max-w-[200px] text-xs text-red-700 dark:text-red-400">
-                {fromError}
-              </span>
-            ) : null}
-          </div>
+        {/*
+          Desktop (sm+): one control row — Från, Till, Snabbval, Jämför, Filter.
+          Mobile (390): Från|Till full width, Snabbval|Jämför, Filter below.
+        */}
+        <div className="space-y-2">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-nowrap sm:items-end sm:gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:contents">
+              <div className="flex min-w-0 flex-col gap-1 sm:w-[140px] sm:shrink-0">
+                <Label
+                  htmlFor="report-date-from"
+                  className="text-xs text-gray-500 dark:text-zinc-400"
+                >
+                  Från
+                </Label>
+                <input
+                  id="report-date-from"
+                  className={`${selectClass} w-full font-sans tabular-nums ${
+                    fromError ? "border-red-300 ring-1 ring-red-200" : ""
+                  }`}
+                  value={fromDraft}
+                  onChange={(e) => {
+                    setFromDraft(e.target.value);
+                    setFromError(null);
+                  }}
+                  onBlur={commitFrom}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") commitFrom();
+                  }}
+                  placeholder="ÅÅÅÅ-MM-DD"
+                  aria-invalid={!!fromError}
+                />
+                {fromError ? (
+                  <span className="text-xs text-red-700 dark:text-red-400">
+                    {fromError}
+                  </span>
+                ) : null}
+              </div>
 
-          <div className="flex flex-col gap-1">
-            <Label
-              htmlFor="report-date-to"
-              className="text-xs text-gray-500 dark:text-zinc-400"
-            >
-              Till
-            </Label>
-            <input
-              id="report-date-to"
-              className={`${selectClass} font-mono tabular-nums ${
-                toError ? "border-red-300 ring-1 ring-red-200" : ""
-              }`}
-              value={toDraft}
-              onChange={(e) => {
-                setToDraft(e.target.value);
-                setToError(null);
-              }}
-              onBlur={commitTo}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") commitTo();
-              }}
-              placeholder="ÅÅÅÅ-MM-DD"
-              aria-invalid={!!toError}
-            />
-            {toError ? (
-              <span className="max-w-[200px] text-xs text-red-700 dark:text-red-400">
-                {toError}
-              </span>
-            ) : null}
-          </div>
+              <div className="flex min-w-0 flex-col gap-1 sm:w-[140px] sm:shrink-0">
+                <Label
+                  htmlFor="report-date-to"
+                  className="text-xs text-gray-500 dark:text-zinc-400"
+                >
+                  Till
+                </Label>
+                <input
+                  id="report-date-to"
+                  className={`${selectClass} w-full font-sans tabular-nums ${
+                    toError ? "border-red-300 ring-1 ring-red-200" : ""
+                  }`}
+                  value={toDraft}
+                  onChange={(e) => {
+                    setToDraft(e.target.value);
+                    setToError(null);
+                  }}
+                  onBlur={commitTo}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") commitTo();
+                  }}
+                  placeholder="ÅÅÅÅ-MM-DD"
+                  aria-invalid={!!toError}
+                />
+                {toError ? (
+                  <span className="text-xs text-red-700 dark:text-red-400">
+                    {toError}
+                  </span>
+                ) : null}
+              </div>
+            </div>
 
-          <label className="flex flex-col gap-1 text-xs text-gray-500">
-            Snabbval
-            <select
-              className={selectClass}
-              value={config.datePreset}
-              onChange={(e) => {
-                const v = e.target.value as
-                  | "last_28"
-                  | "last_30"
-                  | "since_earliest"
-                  | "custom";
-                if (v === "custom") return;
-                applyPreset(v);
-              }}
-            >
-              <option value="last_28">Senaste 28 dagarna</option>
-              <option value="last_30">Senaste 30 dagarna</option>
-              <option value="since_earliest">Sedan 2026-08-07</option>
-              <option value="custom">Eget intervall</option>
-            </select>
-          </label>
+            <div className="grid grid-cols-2 gap-2 sm:contents">
+              <label className="flex min-w-0 flex-col gap-1 text-xs text-gray-500 sm:shrink-0">
+                Snabbval
+                <select
+                  className={`${selectClass} w-full sm:w-auto`}
+                  value={config.datePreset}
+                  onChange={(e) => {
+                    const v = e.target.value as
+                      | "last_28"
+                      | "last_30"
+                      | "since_earliest"
+                      | "custom";
+                    if (v === "custom") return;
+                    applyPreset(v);
+                  }}
+                >
+                  <option value="last_28">Senaste 28 dagarna</option>
+                  <option value="last_30">Senaste 30 dagarna</option>
+                  <option value="since_earliest">Sedan 2026-08-07</option>
+                  <option value="custom">Eget intervall</option>
+                </select>
+              </label>
 
-          <button
-            type="button"
-            disabled
-            className="inline-flex h-9 items-center gap-2 rounded-md border border-gray-200 bg-white px-3 text-sm text-gray-400 dark:border-[#1F1F23] dark:bg-[#0F0F12]"
-            title="Jämförelse kommer i fas 2"
-          >
-            Jämför: ingen
-            <span className="inline-flex rounded-md bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium text-gray-500 dark:bg-zinc-800 dark:text-zinc-400">
-              Fas 2
-            </span>
-          </button>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className={`${ADMIN_REPORTS_OUTLINE_BUTTON_CLASS} h-9`}
-            onClick={() => setFilterOpen(true)}
-          >
-            <Filter className="size-3.5" strokeWidth={2} aria-hidden />
-            Filter{filterCount > 0 ? ` (${filterCount})` : ""}
-          </Button>
-
-          {chips.map((chip) => (
-            <span
-              key={chip.key}
-              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-gray-200 bg-gray-50 px-3 text-sm dark:border-[#1F1F23] dark:bg-zinc-900/70"
-            >
-              {chip.label}
               <button
                 type="button"
-                className="text-gray-500 hover:text-gray-900 dark:hover:text-white"
-                aria-label={`Ta bort ${chip.label}`}
-                onClick={chip.clear}
+                disabled
+                className="inline-flex h-9 w-full items-center justify-center gap-2 self-end rounded-md border border-gray-200 bg-white px-3 text-sm text-gray-400 sm:w-auto sm:justify-start dark:border-[#1F1F23] dark:bg-[#0F0F12]"
+                title="Jämförelse kommer i fas 2"
               >
-                <X className="h-3.5 w-3.5" aria-hidden />
+                Jämför: ingen
+                <span className="inline-flex rounded-md bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium text-gray-500 dark:bg-zinc-800 dark:text-zinc-400">
+                  Fas 2
+                </span>
               </button>
-            </span>
-          ))}
+            </div>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className={`${ADMIN_REPORTS_OUTLINE_BUTTON_CLASS} h-9 w-full shrink-0 sm:w-auto`}
+              onClick={() => setFilterOpen(true)}
+            >
+              <Filter className="size-3.5" strokeWidth={2} aria-hidden />
+              Filter{filterCount > 0 ? ` (${filterCount})` : ""}
+            </Button>
+          </div>
 
           {chips.length > 0 ? (
-            <button
-              type="button"
-              className="h-9 text-xs text-gray-600 underline dark:text-zinc-400"
-              onClick={clearAllFilters}
-            >
-              Rensa alla
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {chips.map((chip) => (
+                <span
+                  key={chip.key}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-md border border-gray-200 bg-gray-50 px-3 text-sm dark:border-[#1F1F23] dark:bg-zinc-900/70"
+                >
+                  {chip.label}
+                  <button
+                    type="button"
+                    className="text-gray-500 hover:text-gray-900 dark:hover:text-white"
+                    aria-label={`Ta bort ${chip.label}`}
+                    onClick={chip.clear}
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden />
+                  </button>
+                </span>
+              ))}
+              <button
+                type="button"
+                className="h-9 text-xs text-gray-600 underline dark:text-zinc-400"
+                onClick={clearAllFilters}
+              >
+                Rensa alla
+              </button>
+            </div>
           ) : null}
         </div>
       </div>

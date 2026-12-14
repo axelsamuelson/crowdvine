@@ -102,7 +102,7 @@ export function ReportTable({
   return (
     <div className="space-y-2">
       <TruncationBanner truncated={truncated} totalRows={totalRows} />
-      <ScrollTable minWidth="640px">
+      <ScrollTable minWidth="640px" edgeFade={false}>
         <thead>
           <tr className="border-b border-gray-200 dark:border-[#1F1F23]">
             {columns.map((col, i) => {
@@ -112,10 +112,17 @@ export function ReportTable({
                 (col.metric != null && sortKey === col.metric);
               const starred =
                 col.metric != null && isNonAdditiveMetric(col.metric);
+              const isLast = i === columns.length - 1;
+              const pad =
+                i === 0
+                  ? `${stickyFirstTh} pl-4`
+                  : isLast
+                    ? "py-2 pl-3 pr-4"
+                    : "px-3 py-2";
               return (
                 <th
                   key={col.key}
-                  className={`${i === 0 ? `${stickyFirstTh} pl-4` : "px-3 py-2"} text-xs font-medium text-gray-600 dark:text-zinc-400 ${
+                  className={`${pad} text-xs font-medium text-gray-600 dark:text-zinc-400 ${
                     col.kind === "metric" ? "text-right" : "text-left"
                   }`}
                 >
@@ -162,6 +169,7 @@ export function ReportTable({
           {showTotals ? (
             <tr className="border-b border-gray-200 bg-gray-50 font-medium text-gray-900 dark:border-[#1F1F23] dark:bg-zinc-900/50 dark:text-white">
               {columns.map((col, i) => {
+                const isLast = i === columns.length - 1;
                 if (col.kind === "dimension") {
                   return (
                     <td
@@ -169,7 +177,9 @@ export function ReportTable({
                       className={
                         i === 0
                           ? "sticky left-0 z-10 bg-gray-50 py-2 pl-4 pr-3 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.12)] dark:bg-zinc-900/50"
-                          : "bg-gray-50 px-3 py-2 dark:bg-zinc-900/50"
+                          : isLast
+                            ? "bg-gray-50 py-2 pl-3 pr-4 dark:bg-zinc-900/50"
+                            : "bg-gray-50 px-3 py-2 dark:bg-zinc-900/50"
                       }
                     >
                       {i === 0 ? (
@@ -203,7 +213,9 @@ export function ReportTable({
                 return (
                   <td
                     key={col.key}
-                    className="bg-gray-50 px-3 py-2 text-right tabular-nums dark:bg-zinc-900/50"
+                    className={`${
+                      isLast ? "py-2 pl-3 pr-4" : "px-3 py-2"
+                    } bg-gray-50 text-right tabular-nums dark:bg-zinc-900/50`}
                   >
                     {formatCell(col, typeof v === "number" ? v : null)}
                   </td>
@@ -224,6 +236,7 @@ export function ReportTable({
                 }`}
               >
                 {columns.map((col, i) => {
+                  const isLast = i === columns.length - 1;
                   if (col.kind === "dimension") {
                     const dimIdx = col.key === "d1" ? 0 : 1;
                     const dim = dimensions[dimIdx]!;
@@ -232,10 +245,16 @@ export function ReportTable({
                       dimIdx === 0
                         ? partialPeriodLabel(dim, raw, from, to)
                         : null;
+                    const dimPad =
+                      i === 0
+                        ? `${stickyFirstTd} pl-4`
+                        : isLast
+                          ? "py-2 pl-3 pr-4"
+                          : "px-3 py-2";
                     return (
                       <td
                         key={col.key}
-                        className={`${i === 0 ? `${stickyFirstTd} pl-4` : "px-3 py-2"} whitespace-nowrap tabular-nums ${lowNNumberClass(low)}`}
+                        className={`${dimPad} whitespace-nowrap tabular-nums ${lowNNumberClass(low)}`}
                       >
                         {dimensionValueLabel(dim, raw)}
                         {partial ? (
@@ -255,7 +274,9 @@ export function ReportTable({
                   return (
                     <td
                       key={col.key}
-                      className={`px-3 py-2 text-right tabular-nums ${lowNNumberClass(low)}`}
+                      className={`${
+                        isLast ? "py-2 pl-3 pr-4" : "px-3 py-2"
+                      } text-right tabular-nums ${lowNNumberClass(low)}`}
                     >
                       {formatCell(col, typeof v === "number" ? v : null)}
                     </td>
