@@ -37,10 +37,10 @@ describe("plp commerce box touch helpers", () => {
     ).toBe(true);
   });
 
-  it("intercepts only the first tap on touch UI", () => {
+  it("never intercepts card taps (single tap navigates to PDP)", () => {
     expect(
       shouldInterceptPlpCardTap({ isTouchUi: true, isRevealed: false }),
-    ).toBe(true);
+    ).toBe(false);
     expect(
       shouldInterceptPlpCardTap({ isTouchUi: true, isRevealed: true }),
     ).toBe(false);
