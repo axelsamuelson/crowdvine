@@ -78,7 +78,7 @@ export async function renderGuideHubPage(locale: AppLocale) {
         }}
       />
 
-      <div className="pt-top-spacing pb-16">
+      <div className="pt-top-spacing pb-16 md:pt-[calc(var(--top-spacing)+1.5rem)]">
         <div className="px-sides">
           <GuideBreadcrumbs
             crumbs={[

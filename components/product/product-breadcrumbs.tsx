@@ -47,10 +47,10 @@ export function ProductBreadcrumbs({
   return (
     <Breadcrumb
       data-testid="product-breadcrumbs"
-      className={cn("col-span-full mb-4 md:mb-8", className)}
+      className={cn("col-span-full mb-4 min-w-0 md:mb-8", className)}
     >
-      <BreadcrumbList>
-        <BreadcrumbItem>
+      <BreadcrumbList className="md:flex-nowrap md:whitespace-nowrap">
+        <BreadcrumbItem className="md:shrink-0">
           <BreadcrumbLink asChild>
             <Link href={shopPath} prefetch>
               {t("nav.shopAll")}
@@ -60,8 +60,8 @@ export function ProductBreadcrumbs({
 
         {productType === "wine-box" ? (
           <>
-            <BreadcrumbSeparator />
-            <BreadcrumbItem>
+            <BreadcrumbSeparator className="md:shrink-0" />
+            <BreadcrumbItem className="md:shrink-0">
               <BreadcrumbLink asChild>
                 <Link href={producerBoxesPath(context.locale)} prefetch>
                   {t("product.wineBoxes")}
@@ -71,8 +71,8 @@ export function ProductBreadcrumbs({
           </>
         ) : producer ? (
           <>
-            <BreadcrumbSeparator />
-            <BreadcrumbItem>
+            <BreadcrumbSeparator className="md:shrink-0" />
+            <BreadcrumbItem className="md:shrink-0">
               <BreadcrumbLink asChild>
                 <Link
                   href={producerShopPathFromName(producer, context.locale)}
@@ -87,9 +87,11 @@ export function ProductBreadcrumbs({
           </>
         ) : null}
 
-        <BreadcrumbSeparator />
-        <BreadcrumbItem>
-          <BreadcrumbPage>{title}</BreadcrumbPage>
+        <BreadcrumbSeparator className="md:shrink-0" />
+        <BreadcrumbItem className="md:min-w-0">
+          <BreadcrumbPage className="md:truncate" title={title}>
+            {title}
+          </BreadcrumbPage>
         </BreadcrumbItem>
       </BreadcrumbList>
     </Breadcrumb>

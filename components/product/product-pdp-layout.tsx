@@ -151,7 +151,7 @@ export async function ProductPdpLayout({
           </div>
 
           {/* Buy column scrolls normally — not sticky (§9b). Map lives here under fact boxes. */}
-          <div className="col-span-5 flex min-h-max flex-col max-md:col-span-full max-md:px-sides max-md:pt-5 md:pl-sides md:pt-top-spacing 2xl:col-span-4" data-testid="pdp-buy-column-slot">
+          <div className="col-span-5 flex min-h-max min-w-0 flex-col max-md:col-span-full max-md:px-sides max-md:pt-5 md:pl-sides md:pt-[calc(var(--top-spacing)+1.5rem)] 2xl:col-span-4" data-testid="pdp-buy-column-slot">
             <div className="col-span-full">
               <ProductBreadcrumbs
                 title={product.title}
