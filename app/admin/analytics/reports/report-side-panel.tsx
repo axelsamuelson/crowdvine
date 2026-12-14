@@ -107,7 +107,7 @@ export function ReportSidePanel({
   return (
     <aside className="sticky top-0 flex h-[calc(100dvh-4rem)] w-[320px] shrink-0 flex-col overflow-y-auto border-l border-gray-200 bg-white dark:border-[#1F1F23] dark:bg-[#0F0F12]">
       <Tabs defaultValue="data" className="flex min-h-0 flex-1 flex-col">
-        <div className="flex items-center gap-3 border-b border-gray-200 pl-2 pr-3 dark:border-[#1F1F23]">
+        <div className="flex items-center gap-4 border-b border-gray-200 pl-2 pr-3 dark:border-[#1F1F23]">
           <TabsList className="h-auto min-w-0 flex-1 justify-start gap-0 rounded-none border-0 bg-transparent p-0">
             {(
               [
@@ -128,7 +128,7 @@ export function ReportSidePanel({
           </TabsList>
           <button
             type="button"
-            className={`${PANEL_TOGGLE_CLASS} shrink-0`}
+            className={`${PANEL_TOGGLE_CLASS} ml-1 shrink-0`}
             aria-label="Dölj inställningar"
             title="Dölj inställningar"
             onClick={onHide}
