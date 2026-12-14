@@ -38,7 +38,7 @@ export function ProducerBoxPackshot({
   return (
     <div
       className={cn(
-        "relative w-full overflow-hidden bg-[#faf5ee]",
+        "relative w-full overflow-clip bg-[#faf5ee]",
         className,
       )}
       data-producer-box-packshot
@@ -72,7 +72,7 @@ export function ProducerBoxPackshot({
           return (
             <div
               key={bottle.key}
-              className="relative h-full min-w-0 flex-1 overflow-hidden"
+              className="relative h-full min-w-0 flex-1 overflow-clip"
               data-producer-box-packshot-bottle
             >
               <Image

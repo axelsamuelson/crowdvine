@@ -64,7 +64,7 @@ export function ProducerBoxesFaq({
             <AccordionContent
               forceMount
               className={cn(
-                "text-sm leading-relaxed text-muted-foreground",
+                "overflow-clip text-sm leading-relaxed text-muted-foreground",
                 "data-[state=closed]:hidden",
               )}
             >
