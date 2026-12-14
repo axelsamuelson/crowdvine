@@ -115,6 +115,29 @@ export function invoiceDisplayStatus(invoice: InvoiceStatusFields, today: string
   return "Utfärdad";
 }
 
+/** Overview badge. A sent issued invoice reads Skickad until it is overdue, partial or paid. */
+export function invoiceBadgeLabel(
+  invoice: InvoiceStatusFields,
+  sends: InvoiceSendFields[],
+  today: string,
+): string {
+  const base = invoiceDisplayStatus(invoice, today);
+  if (base === "Utfärdad" && invoiceWasSent(sends)) return "Skickad";
+  return base;
+}
+
+/** Days until the due date, or days since it passed. */
+export function dueDateDistanceLabel(dueDate: string | null, today: string): string | null {
+  const days = daysSinceDue(dueDate, today);
+  if (days == null) return null;
+  if (days > 0) {
+    return days === 1 ? "1 dag sedan förfallodatum" : `${days} dagar sedan förfallodatum`;
+  }
+  if (days === 0) return "Förfaller i dag";
+  const until = -days;
+  return until === 1 ? "1 dag till förfallodatum" : `${until} dagar till förfallodatum`;
+}
+
 /** Status stored on dirty_wine_orders for a linked invoice. */
 export function invoiceOrderStatusLabel(
   status: InvoiceStatus,

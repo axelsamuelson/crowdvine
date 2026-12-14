@@ -29,7 +29,7 @@ export async function GET() {
     const { data: rows, error } = await sb
       .from("dirty_wine_orders")
       .select(
-        "id, order_type, order_id, order_date, customer_name, customer_email, total_cents, status, created_at, invoice_data",
+        "id, order_type, order_id, order_date, customer_name, customer_email, total_cents, status, created_at, invoice_id, invoice_data",
       )
       .order("created_at", { ascending: false });
 

@@ -10,6 +10,8 @@ import {
   verifyResendWebhook,
 } from "@/lib/email/resend-webhook";
 import {
+  dueDateDistanceLabel,
+  invoiceBadgeLabel,
   invoiceDisplayStatus,
   invoiceMatchesAdminFilter,
   invoiceOrderStatusLabel,
@@ -131,6 +133,19 @@ describe("invoice payment status", () => {
     expect(invoiceMatchesAdminFilter(partialOverdue, "overdue", TODAY)).toBe(true);
     expect(invoiceDisplayStatus(partialOverdue, TODAY)).toBe("Förfallen · Delvis betald");
     expect(invoiceMatchesAdminFilter({ ...partialOverdue, status: "paid" }, "overdue", TODAY)).toBe(false);
+  });
+
+  it("labels a sent issued invoice as Skickad and counts days until due", () => {
+    const row = invoice();
+    const sent = [{ sent_at: "2026-12-14T12:00:00.000Z", sent_to: ["a@b.se"], status: "sent" as const }];
+    expect(invoiceBadgeLabel(row, [], TODAY)).toBe("Utfärdad");
+    expect(invoiceBadgeLabel(row, sent, TODAY)).toBe("Skickad");
+    expect(invoiceBadgeLabel(invoice({ status: "paid" }), sent, TODAY)).toBe("Betald");
+    expect(dueDateDistanceLabel("2026-12-20", TODAY)).toBe("6 dagar till förfallodatum");
+    expect(dueDateDistanceLabel("2026-12-15", TODAY)).toBe("1 dag till förfallodatum");
+    expect(dueDateDistanceLabel(TODAY, TODAY)).toBe("Förfaller i dag");
+    expect(dueDateDistanceLabel("2026-12-13", TODAY)).toBe("1 dag sedan förfallodatum");
+    expect(dueDateDistanceLabel("2026-12-01", TODAY)).toBe("13 dagar sedan förfallodatum");
   });
 
   it("rejects a zero payment when the invoice has a total", () => {

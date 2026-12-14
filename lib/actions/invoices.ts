@@ -19,6 +19,8 @@ import {
   sendInvoice,
   type InvoiceEmailPreview,
 } from "@/lib/invoices/send";
+import { invoiceEmailAttachment, renderInvoicePdf } from "@/lib/invoices/pdf";
+import { loadInvoiceSenderDefaults } from "@/lib/invoices/sender";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 
 export type InvoiceActionResult<T> =
@@ -27,6 +29,12 @@ export type InvoiceActionResult<T> =
 
 function fail(error: unknown): { ok: false; error: string } {
   return { ok: false, error: error instanceof Error ? error.message : "Okänt fel" };
+}
+
+function revalidateInvoiceViews(invoiceId?: string) {
+  revalidatePath("/admin/bookings/dirty-wine");
+  revalidatePath("/admin/b2b-orders");
+  if (invoiceId) revalidatePath(`/admin/invoices/${invoiceId}`);
 }
 
 async function adminGate(): Promise<
@@ -72,7 +80,7 @@ export async function saveInvoiceDraftAction(
       createdVia: "admin",
       createdBy: gate.adminId,
     });
-    revalidatePath("/admin/bookings/dirty-wine");
+    revalidateInvoiceViews(data.id);
     return { ok: true, data };
   } catch (error) {
     return fail(error);
@@ -86,7 +94,7 @@ export async function updateInvoiceDraftAction(
   if (!gate.ok) return gate;
   try {
     const data = await updateInvoiceDraft(gate.sb, input);
-    revalidatePath("/admin/bookings/dirty-wine");
+    revalidateInvoiceViews(data.id);
     return { ok: true, data };
   } catch (error) {
     return fail(error);
@@ -100,7 +108,7 @@ export async function issueInvoiceAction(
   if (!gate.ok) return gate;
   try {
     const data = await issueInvoice(gate.sb, invoiceId);
-    revalidatePath("/admin/bookings/dirty-wine");
+    revalidateInvoiceViews(data.id);
     return { ok: true, data };
   } catch (error) {
     return fail(error);
@@ -114,7 +122,7 @@ export async function voidInvoiceAction(
   if (!gate.ok) return gate;
   try {
     const data = await voidInvoice(gate.sb, invoiceId);
-    revalidatePath("/admin/bookings/dirty-wine");
+    revalidateInvoiceViews(data.id);
     return { ok: true, data };
   } catch (error) {
     return fail(error);
@@ -138,7 +146,7 @@ export async function markInvoicePaidAction(input: {
       reference: input.reference,
       note: input.note,
     });
-    revalidatePath("/admin/bookings/dirty-wine");
+    revalidateInvoiceViews(data.id);
     return { ok: true, data };
   } catch (error) {
     return fail(error);
@@ -152,7 +160,7 @@ export async function unmarkInvoicePaidAction(
   if (!gate.ok) return gate;
   try {
     const data = await unmarkInvoicePaid(gate.sb, invoiceId);
-    revalidatePath("/admin/bookings/dirty-wine");
+    revalidateInvoiceViews(data.id);
     return { ok: true, data };
   } catch (error) {
     return fail(error);
@@ -186,7 +194,7 @@ export async function sendInvoiceAction(input: {
       cc: input.cc,
       message: input.message,
     });
-    revalidatePath("/admin/bookings/dirty-wine");
+    revalidateInvoiceViews(data.id);
     return { ok: true, data };
   } catch (error) {
     return fail(error);
@@ -206,8 +214,25 @@ export async function markInvoiceSentAction(input: {
       sentAt: input.sentAt,
       sentTo: input.sentTo,
     });
-    revalidatePath("/admin/bookings/dirty-wine");
+    revalidateInvoiceViews(data.id);
     return { ok: true, data };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export async function downloadInvoicePdfAction(
+  invoiceId: string,
+): Promise<InvoiceActionResult<{ filename: string; pdf_base64: string }>> {
+  const gate = await adminGate();
+  if (!gate.ok) return gate;
+  try {
+    const invoice = await getInvoice(gate.sb, invoiceId);
+    if (!invoice) return { ok: false, error: "Fakturan hittades inte" };
+    const sender = invoice.sender_snapshot ? null : await loadInvoiceSenderDefaults(gate.sb);
+    const pdf = renderInvoicePdf(invoice, sender);
+    const attachment = invoiceEmailAttachment(invoice, pdf, sender);
+    return { ok: true, data: { filename: attachment.filename, pdf_base64: attachment.pdf_base64 } };
   } catch (error) {
     return fail(error);
   }
@@ -220,7 +245,7 @@ export async function deleteInvoiceDraftAction(
   if (!gate.ok) return gate;
   try {
     await deleteInvoiceDraft(gate.sb, invoiceId);
-    revalidatePath("/admin/bookings/dirty-wine");
+    revalidateInvoiceViews(invoiceId);
     return { ok: true, data: { id: invoiceId } };
   } catch (error) {
     return fail(error);

@@ -1,12 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { listSavedInvoicesAction } from "@/lib/actions/invoices";
 import type { SavedInvoice } from "@/lib/invoices/drafts";
 import {
   daysSinceDue,
   formatStockholmDate,
-  invoiceDisplayStatus,
+  invoiceBadgeLabel,
   invoiceMatchesAdminFilter,
   invoiceSendIsLate,
   latestInvoiceSend,
@@ -33,7 +35,8 @@ function sendLabel(invoice: SavedInvoice): string {
   return `Skickad ${when} till ${who}`;
 }
 
-export function InvoiceList({ onOpen }: { onOpen: (invoiceId: string) => void }) {
+export function InvoiceList() {
+  const router = useRouter();
   const [invoices, setInvoices] = useState<SavedInvoice[]>([]);
   const [filter, setFilter] = useState<InvoiceAdminFilter>("unpaid");
   const [loading, setLoading] = useState(true);
@@ -115,22 +118,30 @@ export function InvoiceList({ onOpen }: { onOpen: (invoiceId: string) => void })
                 return (
                   <tr
                     key={invoice.id}
+                    role="link"
+                    tabIndex={0}
+                    onClick={() => router.push(`/admin/invoices/${invoice.id}`)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        router.push(`/admin/invoices/${invoice.id}`);
+                      }
+                    }}
                     className={cn(
-                      "border-b border-gray-100 last:border-0 dark:border-zinc-800",
+                      "cursor-pointer border-b border-gray-100 last:border-0 hover:bg-gray-50 dark:border-zinc-800 dark:hover:bg-zinc-800/60",
                       late && "bg-amber-50 dark:bg-amber-950/30",
                     )}
                   >
                     <td className="p-3">
-                      <button
-                        type="button"
-                        className="min-h-[44px] text-left text-sm font-medium underline-offset-2 hover:underline"
-                        onClick={() => onOpen(invoice.id)}
+                      <Link
+                        href={`/admin/invoices/${invoice.id}`}
+                        className="inline-flex min-h-[44px] items-center text-left text-sm font-medium underline-offset-2 hover:underline"
                       >
                         {invoice.invoice_number ?? "Utkast"}
-                      </button>
+                      </Link>
                     </td>
                     <td className="p-3 text-sm">{invoice.recipient?.company_name || "—"}</td>
-                    <td className="p-3 text-sm">{invoiceDisplayStatus(invoice, today)}</td>
+                    <td className="p-3 text-sm">{invoiceBadgeLabel(invoice, invoice.sends, today)}</td>
                     <td className="p-3 text-right text-sm">
                       {formatCurrency(invoice.total_ore / 100, invoice.currency || "SEK")}
                     </td>

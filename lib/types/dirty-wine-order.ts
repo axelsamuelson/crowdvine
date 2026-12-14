@@ -12,6 +12,8 @@ export interface DirtyWineOrderRow {
   totalCents: number;
   status: string;
   createdAt: string;
+  /** Set when the order was created from an invoice. */
+  invoiceId?: string | null;
   /** Full invoice payload when loaded from API (list or detail). */
   invoiceData?: InvoiceData;
 }

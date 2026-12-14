@@ -8,11 +8,17 @@ export const metadata = {
     "B2B orders from dirtywine.se, offline orders and invoice generator",
 };
 
-export default async function B2bOrdersPage() {
+export default async function B2bOrdersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string; edit?: string; order?: string }>;
+}) {
   const admin = await getCurrentAdmin();
   if (!admin) {
     redirect("/admin-auth/login");
   }
+  const params = await searchParams;
+  const tab = params.tab === "invoices" || params.tab === "invoice" || params.tab === "orders" ? params.tab : "orders";
 
   return (
     <div className="space-y-6">
@@ -23,7 +29,11 @@ export default async function B2bOrdersPage() {
         </p>
       </div>
 
-      <DirtyWineContent />
+      <DirtyWineContent
+        initialTab={tab}
+        initialEditInvoiceId={params.edit ?? null}
+        highlightOrderId={params.order ?? null}
+      />
     </div>
   );
 }
