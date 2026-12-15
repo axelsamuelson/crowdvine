@@ -137,12 +137,12 @@ export function systembolagetProductUrl(productNumber: string): string {
  *
  * `image_url` from the API / `systembolaget_guide_wines` is a bare CDN path
  * (no extension). That bare URL **404s**. The CDN only serves sized assets as
- * `{id}_{size}.png` (100 | 200 | 400). Do not "simplify" this back to the bare
- * path or to query params — both fail.
+ * `{id}_{size}.png` (100 | 200 | 300 | 400). Do not "simplify" this back to the bare
+ * path or to query params — both fail. Size 240 does not exist on the CDN.
  */
 export function systembolagetImageUrl(
   baseUrl: string | null,
-  size: 100 | 200 | 400 = 200,
+  size: 100 | 200 | 300 | 400 = 200,
 ): string | null {
   if (!baseUrl) return null;
   const base = baseUrl.trim().replace(/\/+$/, "");

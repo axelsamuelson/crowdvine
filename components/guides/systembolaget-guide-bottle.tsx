@@ -26,9 +26,9 @@ const FRAME = {
     img: "relative z-10 h-[244px] w-auto object-contain md:h-[290px]",
     placeholder: "absolute inset-0 mx-auto h-[244px] w-[130px] md:h-[290px] md:w-[155px]",
   },
-  /** Compact table thumb: 64px mobile / 80px desktop (~40% larger than prior 58px). */
+  /** Compact table thumb: 64px mobile / 80px desktop; CDN size 300 (sharper on retina; 240 404s). */
   table: {
-    size: 240 as const,
+    size: 300 as const,
     wrap: "relative flex h-16 w-[38px] shrink-0 items-center justify-center overflow-clip rounded-md bg-[#faf5ee] md:h-20 md:w-[47px]",
     img: "relative z-10 h-full w-full object-contain",
     placeholder: "absolute inset-0 h-full w-full",
