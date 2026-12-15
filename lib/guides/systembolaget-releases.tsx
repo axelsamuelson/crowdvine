@@ -117,41 +117,46 @@ function WineRows({
   locale,
   showScores,
   startIndex,
+  showColumnHeader = false,
 }: {
   wines: readonly SystembolagetGuideWineWithScores[];
   locale: AppLocale;
   showScores: boolean;
   startIndex: number;
+  /** Column labels once, in the first Nya box only (mockup). */
+  showColumnHeader?: boolean;
 }) {
   const cols = { showRank: false as const, showScores };
 
   return (
     <div className={systembolagetGuideTableShellClassName("mt-4")}>
-      {showScores ? (
-        <div
-          className={systembolagetGuideTableHeaderClassName(cols)}
-          aria-hidden
-        >
-          <span>{locale === "sv" ? "Vin" : "Wine"}</span>
-          <span>{locale === "sv" ? "Stil · Region" : "Style · Region"}</span>
-          <span>{locale === "sv" ? "Pris" : "Price"}</span>
-          <span>Taste</span>
-          <span>Value</span>
-          <span>Heritage</span>
-          <span>Totalt</span>
-          <span />
-        </div>
-      ) : (
-        <div
-          className={systembolagetGuideTableHeaderClassName(cols)}
-          aria-hidden
-        >
-          <span>{locale === "sv" ? "Vin" : "Wine"}</span>
-          <span>{locale === "sv" ? "Stil · Region" : "Style · Region"}</span>
-          <span>{locale === "sv" ? "Pris" : "Price"}</span>
-          <span />
-        </div>
-      )}
+      {showColumnHeader ? (
+        showScores ? (
+          <div
+            className={systembolagetGuideTableHeaderClassName(cols)}
+            aria-hidden
+          >
+            <span>{locale === "sv" ? "Vin" : "Wine"}</span>
+            <span>{locale === "sv" ? "Stil · Region" : "Style · Region"}</span>
+            <span>{locale === "sv" ? "Pris" : "Price"}</span>
+            <span>Taste</span>
+            <span>Value</span>
+            <span>Heritage</span>
+            <span>Totalt</span>
+            <span />
+          </div>
+        ) : (
+          <div
+            className={systembolagetGuideTableHeaderClassName(cols)}
+            aria-hidden
+          >
+            <span>{locale === "sv" ? "Vin" : "Wine"}</span>
+            <span>{locale === "sv" ? "Stil · Region" : "Style · Region"}</span>
+            <span>{locale === "sv" ? "Pris" : "Price"}</span>
+            <span />
+          </div>
+        )
+      ) : null}
       <ol className="list-none p-0">
         {wines.map((wine, index) => (
           <li key={wine.id}>
@@ -281,6 +286,13 @@ export async function renderSystembolagetReleasesPage(
   );
 
   let rowIndex = 0;
+  /** Column header only in the first Nya box (mockup). */
+  let columnHeaderPending = true;
+  const takeColumnHeader = () => {
+    if (!columnHeaderPending) return false;
+    columnHeaderPending = false;
+    return true;
+  };
   const isEmpty =
     calendar.upcoming.length === 0 &&
     calendar.recentByWeek.length === 0 &&
@@ -379,6 +391,7 @@ export async function renderSystembolagetReleasesPage(
                       locale={locale}
                       showScores={showScores}
                       startIndex={start}
+                      showColumnHeader={takeColumnHeader()}
                     />
                   </section>
                 );
@@ -402,6 +415,7 @@ export async function renderSystembolagetReleasesPage(
                       locale={locale}
                       showScores={showScores}
                       startIndex={start}
+                      showColumnHeader={takeColumnHeader()}
                     />
                   </section>
                 );
@@ -425,6 +439,7 @@ export async function renderSystembolagetReleasesPage(
                     locale={locale}
                     showScores={showScores}
                     startIndex={rowIndex}
+                    showColumnHeader={takeColumnHeader()}
                   />
                 </section>
               ) : null}
@@ -445,6 +460,7 @@ export async function renderSystembolagetReleasesPage(
                     locale={locale}
                     showScores={showScores}
                     startIndex={rowIndex + calendar.older.length}
+                    showColumnHeader={takeColumnHeader()}
                   />
                 </section>
               ) : null}

@@ -202,7 +202,7 @@ export function SystembolagetRankedCard({
             </p>
           ) : null}
 
-          <div className="mt-5 flex flex-col items-stretch gap-2 md:mt-auto md:items-start md:pt-6">
+          <div className="mt-5 flex flex-col items-center gap-2 md:mt-auto md:items-start md:pt-6">
             <a
               href={url}
               target="_blank"
@@ -217,7 +217,11 @@ export function SystembolagetRankedCard({
               {cta}
             </a>
             {pact ? (
-              <SystembolagetPactLink link={pact} locale={locale} />
+              <SystembolagetPactLink
+                link={pact}
+                locale={locale}
+                className="justify-center text-center md:justify-start md:text-left"
+              />
             ) : null}
           </div>
         </div>

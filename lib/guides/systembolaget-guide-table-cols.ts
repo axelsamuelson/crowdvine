@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * Shared desktop grid for ranked 21+ and Nya compact rows.
- * Stil · Region is wide enough that volumes like "750 ml" do not wrap.
+ * Stil · Region uses minmax(0, …) so long regions wrap instead of overlapping Pris.
  */
 export function systembolagetGuideTableCols({
   showRank,
@@ -13,12 +13,12 @@ export function systembolagetGuideTableCols({
 }): string {
   if (showScores) {
     return showRank
-      ? "md:grid-cols-[48px_minmax(0,1.4fr)_220px_64px_72px_72px_72px_68px_24px]"
-      : "md:grid-cols-[minmax(0,1.6fr)_220px_64px_72px_72px_72px_68px_24px]";
+      ? "md:grid-cols-[48px_minmax(0,1.4fr)_minmax(0,1.15fr)_72px_72px_72px_72px_68px_24px]"
+      : "md:grid-cols-[minmax(0,1.6fr)_minmax(0,1.15fr)_72px_72px_72px_72px_68px_24px]";
   }
   return showRank
-    ? "md:grid-cols-[48px_minmax(0,1fr)_220px_64px_24px]"
-    : "md:grid-cols-[minmax(0,1fr)_220px_64px_24px]";
+    ? "md:grid-cols-[48px_minmax(0,1.4fr)_minmax(0,1.15fr)_72px_24px]"
+    : "md:grid-cols-[minmax(0,1.6fr)_minmax(0,1.15fr)_72px_24px]";
 }
 
 /** Header + row shell: white surface on gray page (popover token = white). */

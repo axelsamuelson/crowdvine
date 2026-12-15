@@ -9,7 +9,8 @@ import { cn } from "@/lib/utils";
 
 /**
  * Secondary PACT link under the Systembolaget CTA / in table rows.
- * Same tab. Arrow bound with NBSP so it never wraps alone.
+ * Same tab. Label includes NBSP before → so the arrow never wraps alone.
+ * Default left-aligned (table / desktop cards); pass className to center on mobile cards.
  */
 export function SystembolagetPactLink({
   link,

@@ -104,13 +104,9 @@ export function SystembolagetGuideTableRow({
     .filter(Boolean)
     .join(" · ");
 
-  const desktopRegion = [
-    origin,
-    wine.vintage != null ? String(wine.vintage) : null,
-    volume,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const vintageLabel =
+    wine.vintage != null ? String(wine.vintage) : null;
+  const vintageVolume = [vintageLabel, volume].filter(Boolean).join(" · ");
 
   return (
     <div
@@ -227,14 +223,15 @@ export function SystembolagetGuideTableRow({
           </div>
         </div>
 
-        <div className="min-w-0 text-sm text-muted-foreground">
+        <div className="min-w-0 overflow-hidden text-sm text-muted-foreground">
           <p className="text-foreground">{styleDisplay}</p>
-          {desktopRegion ? (
-            <p className="whitespace-nowrap">{desktopRegion}</p>
+          {origin ? <p className="break-words">{origin}</p> : null}
+          {vintageVolume ? (
+            <p className="whitespace-nowrap">{vintageVolume}</p>
           ) : null}
         </div>
 
-        <p className="text-sm font-medium tabular-nums text-foreground">
+        <p className="whitespace-nowrap text-sm font-medium tabular-nums text-foreground">
           {price ?? "–"}
         </p>
 
