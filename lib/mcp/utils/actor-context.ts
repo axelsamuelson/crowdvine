@@ -14,6 +14,11 @@ export type McpActor = {
   agentName: string | null;
   /** Platform of the per-agent key (grok, claude, cursor, …), else null. */
   agentPlatform: string | null;
+  /**
+   * Shared platform key: the caller names the agent per write (validated
+   * against ops_agents), and `label` is updated to agent:<key>/<agent>.
+   */
+  sharedKey?: boolean;
 };
 
 const storage = new AsyncLocalStorage<McpActor>();
