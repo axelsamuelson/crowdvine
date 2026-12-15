@@ -274,6 +274,10 @@ BEGIN
   ON CONFLICT (external_id) DO NOTHING;
 
   RETURN NEW;
+EXCEPTION WHEN OTHERS THEN
+  -- PACT NS must never block an answer in Fråga Axel. Log and keep the answer.
+  RAISE WARNING 'ns_on_approval_answered failed for %: %', NEW.id, SQLERRM;
+  RETURN NEW;
 END;
 $$;
 
