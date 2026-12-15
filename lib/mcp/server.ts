@@ -14,6 +14,7 @@ import { registerSystembolagetTools } from "./tools/systembolaget";
 import { registerTop100Tools } from "./tools/top-100";
 import { registerInvoiceTools } from "./tools/invoices";
 import { registerDeliveryNoteTools } from "./tools/delivery-notes";
+import { registerNsTools } from "./tools/ns";
 
 export type CreatePactMcpServerOptions = {
   /**
@@ -21,22 +22,48 @@ export type CreatePactMcpServerOptions = {
    * `tools/list` then exposes only those tools.
    */
   toolAllowlist?: ReadonlySet<string>;
+  /**
+   * When set, only tools for which this returns true are registered
+   * (per-agent PACT NS keys). `tools/list` then exposes only those tools.
+   */
+  toolFilter?: (toolName: string) => boolean;
 };
+
+/** Wrap a server so registerTool skips tools the filter rejects. */
+function withToolFilter(
+  server: McpServer,
+  filter: (toolName: string) => boolean,
+): McpServer {
+  return new Proxy(server, {
+    get(target, prop, receiver) {
+      if (prop === "registerTool") {
+        return (name: string, ...rest: unknown[]) =>
+          filter(name)
+            ? (target.registerTool as (...a: unknown[]) => unknown)(name, ...rest)
+            : undefined;
+      }
+      const value = Reflect.get(target, prop, receiver);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+}
 
 export function createPactMcpServer(
   opts?: CreatePactMcpServerOptions,
 ): McpServer {
   const allowlist = opts?.toolAllowlist;
   const sb = getMcpSupabase();
-  const server = new McpServer({
+  const base = new McpServer({
     name: "pact-okr",
     version: "1.0.0",
   });
 
   if (allowlist) {
-    registerGscTools(server, { allowlist });
-    return server;
+    registerGscTools(base, { allowlist });
+    return base;
   }
+
+  const server = opts?.toolFilter ? withToolFilter(base, opts.toolFilter) : base;
 
   registerGoalTools(server, sb);
   registerObjectiveTools(server, sb);
@@ -54,6 +81,8 @@ export function createPactMcpServer(
   // mark_invoice_paid / unmark_invoice_paid record payment. Void stays in admin.
   registerInvoiceTools(server, sb);
   registerDeliveryNoteTools(server, sb);
+  // PACT NS (Nerve System): shared knowledge, Fråga Axel and the agent log.
+  registerNsTools(server, sb);
 
-  return server;
+  return base;
 }
