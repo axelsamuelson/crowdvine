@@ -299,19 +299,29 @@ describe("PACT NS over HTTP with an agent key", () => {
     Object.assign(process.env, envSnapshot);
   });
 
-  function post(body: unknown, bearer = key) {
+  function post(body: unknown, bearer = key, extraHeaders: Record<string, string> = {}) {
+    const auth: Record<string, string> = bearer ? { authorization: `Bearer ${bearer}` } : {};
     return handleMcpRequest(
       new Request("http://localhost/api/mcp", {
         method: "POST",
         headers: {
           "content-type": "application/json",
           accept: "application/json, text/event-stream",
-          authorization: `Bearer ${bearer}`,
+          ...auth,
+          ...extraHeaders,
         },
         body: JSON.stringify(body),
       }),
     );
   }
+
+  it("accepts the agent key in X-API-Key when Authorization is not sent (Grok)", async () => {
+    const list = { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} };
+    expect((await post(list, "", { "x-api-key": key })).status).toBe(200);
+    expect((await post(list, "", { "x-pact-agent-key": `Bearer ${key}` })).status).toBe(200);
+    // Only agent keys are accepted outside Authorization.
+    expect((await post(list, "", { "x-api-key": "full-key-not-used-here" })).status).toBe(401);
+  });
 
   it("lists only the tools the key's scopes allow", async () => {
     const res = await post({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} });

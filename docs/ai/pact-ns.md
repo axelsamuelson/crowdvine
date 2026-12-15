@@ -60,6 +60,8 @@ pnpm tsx scripts/ns-agent-key.ts list
 pnpm tsx scripts/ns-agent-key.ts revoke --id <uuid>
 ```
 
+**Headers.** Send the key as `Authorization: Bearer pns_…`. Clients that reserve `Authorization` for their own OAuth flow and do not forward it (Grok) can send `X-API-Key: pns_…` (or `X-PACT-Agent-Key`) instead. Only agent keys are accepted in those headers.
+
 **Shared platform key.** Grok uses one MCP connection for all its bots, so Grok has one shared key (`--shared`, agent name `Grok`). With a shared key every write must name the bot in `source_agent`; the server accepts only names registered in `ops_agents` and always uses the key's platform. The audit actor becomes `agent:Grok/<bot>`. A Grok bot cannot write as Axel or Claude, but Grok bots can in principle write as each other; per-bot keys remain available if a platform supports one connection per bot.
 
 ```bash
