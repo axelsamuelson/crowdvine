@@ -8,6 +8,7 @@ describe("systembolagetImageUrl", () => {
 
   it("appends _{size}.png when the stored CDN path has no extension", () => {
     expect(systembolagetImageUrl(bare, 400)).toBe(`${bare}_400.png`);
+    expect(systembolagetImageUrl(bare, 300)).toBe(`${bare}_300.png`);
     expect(systembolagetImageUrl(bare, 200)).toBe(`${bare}_200.png`);
   });
 

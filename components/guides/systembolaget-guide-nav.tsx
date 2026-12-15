@@ -107,7 +107,7 @@ export function SystembolagetGuideNav({
       <nav
         ref={navRef}
         aria-label={label}
-        className="sticky top-top-spacing z-30 -mx-6 mt-6 border-b border-border bg-background"
+        className="sticky top-top-spacing z-30 -mx-4 mt-6 border-b border-border bg-background md:-mx-8"
       >
         <div className="relative">
           <div

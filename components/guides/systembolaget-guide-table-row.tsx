@@ -1,0 +1,270 @@
+import { SystembolagetAvailabilityLabel } from "@/components/guides/systembolaget-availability-label";
+import { SystembolagetGuideBottle } from "@/components/guides/systembolaget-guide-bottle";
+import { SystembolagetPactLink } from "@/components/guides/systembolaget-pact-link";
+import {
+  SystembolagetScoreInline,
+  SystembolagetScoreTotalPill,
+} from "@/components/guides/systembolaget-score-boxes";
+import {
+  formatGuidePrice,
+  formatGuideVolumeMl,
+  guideWineStyleLabel,
+} from "@/lib/guides/systembolaget-guide-labels";
+import { systembolagetGuideTableCols } from "@/lib/guides/systembolaget-guide-table-cols";
+import { wineNameParts } from "@/lib/guides/systembolaget-wine-name";
+import type { SystembolagetGuideWineWithScores } from "@/lib/systembolaget/attach-guide-scores";
+import { hasCompleteGuideScores } from "@/lib/systembolaget/guide-scores";
+import { pactLinkForProduct } from "@/lib/systembolaget/guide-pact-links";
+import {
+  limitedAvailabilityLabel,
+  systembolagetProductUrl,
+} from "@/lib/systembolaget/guide-wines";
+import type { AppLocale } from "@/lib/i18n/locale";
+import { cn } from "@/lib/utils";
+
+function localizePlaceName(name: string, locale: AppLocale): string {
+  if (locale === "sv") return name;
+  const map: Record<string, string> = {
+    Österrike: "Austria",
+    Sydafrika: "South Africa",
+    Italien: "Italy",
+    Frankrike: "France",
+    Spanien: "Spain",
+    Tyskland: "Germany",
+    Portugal: "Portugal",
+    Georgien: "Georgia",
+    Grekland: "Greece",
+    Ungern: "Hungary",
+    Slovenien: "Slovenia",
+    Kroatien: "Croatia",
+    Australien: "Australia",
+    "Nya Zeeland": "New Zealand",
+    USA: "USA",
+    Chile: "Chile",
+    Argentina: "Argentina",
+  };
+  return map[name] ?? name;
+}
+
+function isOrderAssortment(text: string | null | undefined): boolean {
+  const raw = text?.trim();
+  if (!raw) return false;
+  return raw.toLocaleLowerCase("sv-SE").startsWith("ordervar");
+}
+
+/**
+ * Compact row for ranked places 21+ and for the Nya guide.
+ * Two separate links (no nested anchors): Systembolaget covers the row;
+ * PACT sits in the text column aligned with the wine name.
+ */
+export function SystembolagetGuideTableRow({
+  wine,
+  locale,
+  showScores,
+  rank,
+  showRank = true,
+  priority = false,
+  className,
+}: {
+  wine: SystembolagetGuideWineWithScores;
+  locale: AppLocale;
+  showScores: boolean;
+  rank?: number;
+  showRank?: boolean;
+  priority?: boolean;
+  className?: string;
+}) {
+  const { producer, secondary } = wineNameParts(wine);
+  const price = formatGuidePrice(wine.price);
+  const styleDisplay =
+    guideWineStyleLabel(wine, locale) || (locale === "sv" ? "Vin" : "Wine");
+  const rawOrigin =
+    wine.origin_level_1?.trim() || wine.country?.trim() || null;
+  const origin = rawOrigin ? localizePlaceName(rawOrigin, locale) : null;
+  const volume = formatGuideVolumeMl(wine.volume);
+  const limited = limitedAvailabilityLabel(wine.availability_state, locale);
+  const orderLabel = isOrderAssortment(wine.assortment_text)
+    ? locale === "sv"
+      ? "Ordervara"
+      : "Order range"
+    : null;
+  const url = systembolagetProductUrl(wine.product_number);
+  const pact = pactLinkForProduct(wine.product_number);
+  const scoresVisible = showScores && hasCompleteGuideScores(wine.scores);
+  const scoresMissing = showScores && !scoresVisible;
+  const listName = secondary ? `${producer} ${secondary}` : producer;
+  const ariaRank =
+    showRank && rank != null
+      ? locale === "sv"
+        ? `Plats ${rank}: ${listName}`
+        : `Place ${rank}: ${listName}`
+      : listName;
+
+  const mobileMeta = [styleDisplay, price, wine.vintage != null ? String(wine.vintage) : null]
+    .filter(Boolean)
+    .join(" · ");
+
+  const desktopRegion = [
+    origin,
+    wine.vintage != null ? String(wine.vintage) : null,
+    volume,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  return (
+    <div
+      className={cn(
+        "relative border-b border-muted last:border-b-0",
+        "md:hover:bg-background",
+        className,
+      )}
+    >
+      <a
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer nofollow"
+        aria-label={ariaRank}
+        className={cn(
+          "absolute inset-0 z-0 rounded-md",
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2",
+        )}
+      />
+
+      {/* Mobile */}
+      <div className="relative z-[1] flex items-center gap-3 px-3 py-3 pointer-events-none md:hidden">
+        {showRank && rank != null ? (
+          <span className="w-6 shrink-0 text-[22px] font-semibold tabular-nums leading-none text-foreground">
+            {rank}
+          </span>
+        ) : null}
+        <SystembolagetGuideBottle wine={wine} frame="table" priority={priority} />
+        <div className="min-w-0 flex-1">
+          <p className="text-xs text-muted-foreground">{producer}</p>
+          <p className="text-[14.5px] font-semibold leading-snug text-foreground">
+            {secondary ?? producer}
+          </p>
+          <p className="mt-0.5 text-xs text-muted-foreground">{mobileMeta}</p>
+          {scoresVisible && wine.scores ? (
+            <SystembolagetScoreInline scores={wine.scores} className="mt-1" />
+          ) : null}
+          {(limited || orderLabel) && (
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {orderLabel ? (
+                <SystembolagetAvailabilityLabel>
+                  {orderLabel}
+                </SystembolagetAvailabilityLabel>
+              ) : null}
+              {limited ? (
+                <SystembolagetAvailabilityLabel>
+                  {limited}
+                </SystembolagetAvailabilityLabel>
+              ) : null}
+            </div>
+          )}
+          {pact ? (
+            <div className="pointer-events-auto mt-1.5">
+              <SystembolagetPactLink
+                link={pact}
+                locale={locale}
+                className="min-h-0 py-1 text-[13px]"
+              />
+            </div>
+          ) : null}
+        </div>
+        {showScores ? (
+          <SystembolagetScoreTotalPill
+            total={wine.scores?.total ?? null}
+            locale={locale}
+            missing={scoresMissing || wine.scores?.total == null}
+          />
+        ) : null}
+      </div>
+
+      {/* Desktop */}
+      <div
+        className={cn(
+          "relative z-[1] hidden items-center gap-3 px-4 py-3 pointer-events-none md:grid",
+          systembolagetGuideTableCols({ showRank, showScores }),
+        )}
+      >
+        {showRank && rank != null ? (
+          <span className="text-lg font-semibold tabular-nums text-foreground">
+            {rank}
+          </span>
+        ) : null}
+
+        <div className="flex min-w-0 items-center gap-3">
+          <SystembolagetGuideBottle wine={wine} frame="table" priority={priority} />
+          <div className="min-w-0">
+            <p className="text-xs text-muted-foreground">{producer}</p>
+            <p className="text-sm font-semibold leading-snug text-foreground">
+              {secondary ?? producer}
+            </p>
+            {orderLabel || limited ? (
+              <div className="mt-1 flex flex-wrap gap-1.5">
+                {orderLabel ? (
+                  <SystembolagetAvailabilityLabel>
+                    {orderLabel}
+                  </SystembolagetAvailabilityLabel>
+                ) : null}
+                {limited ? (
+                  <SystembolagetAvailabilityLabel>
+                    {limited}
+                  </SystembolagetAvailabilityLabel>
+                ) : null}
+              </div>
+            ) : null}
+            {pact ? (
+              <div className="pointer-events-auto mt-1">
+                <SystembolagetPactLink
+                  link={pact}
+                  locale={locale}
+                  className="min-h-0 whitespace-nowrap py-0.5 text-[13px]"
+                />
+              </div>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="min-w-0 text-sm text-muted-foreground">
+          <p className="text-foreground">{styleDisplay}</p>
+          {desktopRegion ? (
+            <p className="break-words">{desktopRegion}</p>
+          ) : null}
+        </div>
+
+        <p className="whitespace-nowrap text-sm font-medium tabular-nums text-foreground">
+          {price ?? "–"}
+        </p>
+
+        {showScores ? (
+          <>
+            <p className="text-[17px] font-semibold tabular-nums text-foreground">
+              {scoresVisible ? wine.scores!.taste : "–"}
+            </p>
+            <p className="text-[17px] font-semibold tabular-nums text-foreground">
+              {scoresVisible ? wine.scores!.value : "–"}
+            </p>
+            <p className="text-[17px] font-semibold tabular-nums text-foreground">
+              {scoresVisible ? wine.scores!.heritage : "–"}
+            </p>
+            <SystembolagetScoreTotalPill
+              total={wine.scores?.total ?? null}
+              locale={locale}
+              missing={!scoresVisible}
+              className="justify-self-start"
+            />
+          </>
+        ) : null}
+
+        <span
+          aria-hidden
+          className="text-sm text-muted-foreground"
+        >
+          ↗
+        </span>
+      </div>
+    </div>
+  );
+}
