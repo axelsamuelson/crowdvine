@@ -331,6 +331,23 @@ describe("PACT NS over HTTP with an agent key", () => {
     expect(names).toEqual(new Set([...NS_READ_TOOLS, ...NS_WRITE_TOOLS]));
   });
 
+  it("sends the PACT NS routine as server instructions on initialize", async () => {
+    const res = await post({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: {
+        protocolVersion: "2025-03-26",
+        capabilities: {},
+        clientInfo: { name: "test", version: "1" },
+      },
+    });
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as { result: { instructions?: string } };
+    expect(json.result.instructions).toContain("get_area_brief");
+    expect(json.result.instructions).toContain("source_agent");
+  });
+
   it("returns 403 for tools outside the key's scopes", async () => {
     const res = await post({
       jsonrpc: "2.0",
