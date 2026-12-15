@@ -116,9 +116,9 @@ export function SystembolagetRankedCard({
   return (
     <article
       className={cn(
-        "group relative rounded-md bg-card",
+        "group relative rounded-md bg-popover",
         "md:transition-[box-shadow] md:duration-150",
-        "md:hover:shadow-[inset_0_0_0_1px_#0a0a0a]",
+        "md:hover:shadow-[inset_0_0_0_1px_hsl(var(--foreground))]",
       )}
     >
       <div className="grid md:grid-cols-[268px_minmax(0,1fr)]">
@@ -202,13 +202,13 @@ export function SystembolagetRankedCard({
             </p>
           ) : null}
 
-          <div className="mt-5 flex flex-col gap-2 md:mt-auto md:pt-6">
+          <div className="mt-5 flex flex-col items-stretch gap-2 md:mt-auto md:items-start md:pt-6">
             <a
               href={url}
               target="_blank"
               rel="noopener noreferrer nofollow"
               className={cn(
-                "inline-flex h-12 w-full items-center justify-center rounded-md border border-foreground bg-card px-4 text-[14.5px] font-medium text-foreground md:w-[220px] md:justify-center",
+                "inline-flex h-12 w-full items-center justify-center rounded-md border border-foreground bg-popover px-4 text-[14.5px] font-medium text-foreground md:w-[220px]",
                 "transition-colors duration-150",
                 "group-hover:bg-foreground group-hover:text-background",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2",
@@ -217,12 +217,7 @@ export function SystembolagetRankedCard({
               {cta}
             </a>
             {pact ? (
-              <SystembolagetPactLink
-                link={pact}
-                locale={locale}
-                align="center"
-                className="md:justify-start md:text-left"
-              />
+              <SystembolagetPactLink link={pact} locale={locale} />
             ) : null}
           </div>
         </div>

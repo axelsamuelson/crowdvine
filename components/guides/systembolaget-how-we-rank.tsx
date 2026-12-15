@@ -40,7 +40,7 @@ const COPY = {
 export function SystembolagetHowWeRank({ locale }: { locale: AppLocale }) {
   return (
     <section
-      className="mt-8 rounded-md border border-border bg-card p-4 md:p-5"
+      className="mt-8 rounded-md border border-border bg-popover p-4 md:p-5"
       aria-labelledby="how-we-rank-heading"
     >
       <h2

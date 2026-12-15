@@ -43,7 +43,7 @@ export function cardStyleBadge(
   return label.toLocaleUpperCase(locale === "sv" ? "sv-SE" : "en-GB");
 }
 
-/** Always show volume including 750 ml (spec §3). */
+/** Always show volume including 750 ml (spec §3). NBSP keeps number + unit together. */
 export function formatGuideVolumeMl(
   volumeMl: number | null | undefined,
 ): string | null {
@@ -51,9 +51,9 @@ export function formatGuideVolumeMl(
     return null;
   }
   const ml = Math.round(volumeMl);
-  if (ml === 1000) return "1 liter";
-  if (ml >= 1000 && ml % 1000 === 0) return `${ml / 1000} liter`;
-  return `${ml} ml`;
+  if (ml === 1000) return "1\u00a0liter";
+  if (ml >= 1000 && ml % 1000 === 0) return `${ml / 1000}\u00a0liter`;
+  return `${ml}\u00a0ml`;
 }
 
 export function formatGuidePrice(price: number | null | undefined): string | null {

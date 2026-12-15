@@ -29,6 +29,10 @@ import {
   groupNewGuideWines,
 } from "@/lib/guides/systembolaget-release-groups";
 import {
+  systembolagetGuideTableHeaderClassName,
+  systembolagetGuideTableShellClassName,
+} from "@/lib/guides/systembolaget-guide-table-cols";
+import {
   articlePath,
   articleVisibleForLocale,
   isGuideArticlePublished,
@@ -119,20 +123,49 @@ function WineRows({
   showScores: boolean;
   startIndex: number;
 }) {
+  const cols = { showRank: false as const, showScores };
+
   return (
-    <ol className="mt-4 list-none overflow-clip rounded-md bg-card p-0">
-      {wines.map((wine, index) => (
-        <li key={wine.id}>
-          <SystembolagetGuideTableRow
-            wine={wine}
-            locale={locale}
-            showScores={showScores}
-            showRank={false}
-            priority={startIndex + index < 3}
-          />
-        </li>
-      ))}
-    </ol>
+    <div className={systembolagetGuideTableShellClassName("mt-4")}>
+      {showScores ? (
+        <div
+          className={systembolagetGuideTableHeaderClassName(cols)}
+          aria-hidden
+        >
+          <span>{locale === "sv" ? "Vin" : "Wine"}</span>
+          <span>{locale === "sv" ? "Stil · Region" : "Style · Region"}</span>
+          <span>{locale === "sv" ? "Pris" : "Price"}</span>
+          <span>Taste</span>
+          <span>Value</span>
+          <span>Heritage</span>
+          <span>Totalt</span>
+          <span />
+        </div>
+      ) : (
+        <div
+          className={systembolagetGuideTableHeaderClassName(cols)}
+          aria-hidden
+        >
+          <span>{locale === "sv" ? "Vin" : "Wine"}</span>
+          <span>{locale === "sv" ? "Stil · Region" : "Style · Region"}</span>
+          <span>{locale === "sv" ? "Pris" : "Price"}</span>
+          <span />
+        </div>
+      )}
+      <ol className="list-none p-0">
+        {wines.map((wine, index) => (
+          <li key={wine.id}>
+            <SystembolagetGuideTableRow
+              wine={wine}
+              locale={locale}
+              showScores={showScores}
+              showRank={false}
+              priority={startIndex + index < 3}
+            />
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 

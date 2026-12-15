@@ -50,7 +50,7 @@ export function SystembolagetScoreBoxes({
           </span>
         ) : null}
       </div>
-      <div className="grid grid-cols-4 gap-px overflow-clip rounded-md border border-[#e0e0e0] bg-[#e0e0e0]">
+      <div className="grid grid-cols-4 gap-px overflow-clip rounded-md border border-muted bg-muted">
         {cells.map((cell) => (
           <div
             key={cell.key}
@@ -58,7 +58,7 @@ export function SystembolagetScoreBoxes({
               "flex flex-col items-center justify-center px-1 py-2.5 text-center",
               cell.inverted
                 ? "bg-foreground text-background"
-                : "bg-[#f0f0f0] text-foreground",
+                : "bg-background text-foreground",
             )}
           >
             <span
@@ -104,7 +104,7 @@ export function SystembolagetScoreTotalPill({
       className={cn(
         "flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-md md:h-9 md:w-14",
         empty
-          ? "bg-[#e0e0e0] text-foreground"
+          ? "bg-muted text-foreground"
           : "bg-foreground text-background",
         className,
       )}

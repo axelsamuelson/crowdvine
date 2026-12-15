@@ -10,6 +10,7 @@ import {
   formatGuideVolumeMl,
   guideWineStyleLabel,
 } from "@/lib/guides/systembolaget-guide-labels";
+import { systembolagetGuideTableCols } from "@/lib/guides/systembolaget-guide-table-cols";
 import { wineNameParts } from "@/lib/guides/systembolaget-wine-name";
 import type { SystembolagetGuideWineWithScores } from "@/lib/systembolaget/attach-guide-scores";
 import { hasCompleteGuideScores } from "@/lib/systembolaget/guide-scores";
@@ -114,8 +115,8 @@ export function SystembolagetGuideTableRow({
   return (
     <div
       className={cn(
-        "relative border-b border-[#e0e0e0] last:border-b-0",
-        "md:hover:bg-[#f0f0f0]",
+        "relative border-b border-muted last:border-b-0",
+        "md:hover:bg-background",
         className,
       )}
     >
@@ -184,13 +185,7 @@ export function SystembolagetGuideTableRow({
       <div
         className={cn(
           "relative z-[1] hidden items-center gap-3 px-4 py-3 pointer-events-none md:grid",
-          showRank
-            ? "md:grid-cols-[48px_minmax(0,1.4fr)_170px_64px_72px_72px_72px_68px_24px]"
-            : "md:grid-cols-[minmax(0,1.6fr)_200px_64px_72px_72px_72px_68px_24px]",
-          !showScores &&
-            (showRank
-              ? "md:grid-cols-[48px_minmax(0,1fr)_170px_64px_24px]"
-              : "md:grid-cols-[minmax(0,1fr)_200px_64px_24px]"),
+          systembolagetGuideTableCols({ showRank, showScores }),
         )}
       >
         {showRank && rank != null ? (
@@ -232,9 +227,11 @@ export function SystembolagetGuideTableRow({
           </div>
         </div>
 
-        <div className="text-sm text-muted-foreground">
+        <div className="min-w-0 text-sm text-muted-foreground">
           <p className="text-foreground">{styleDisplay}</p>
-          {desktopRegion ? <p>{desktopRegion}</p> : null}
+          {desktopRegion ? (
+            <p className="whitespace-nowrap">{desktopRegion}</p>
+          ) : null}
         </div>
 
         <p className="text-sm font-medium tabular-nums text-foreground">

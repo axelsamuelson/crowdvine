@@ -42,7 +42,7 @@ const FRAME = {
 
 /**
  * Bottle on #faf5ee. Card frame for ranked 1–20; table/thumb for compact rows.
- * Placeholder outline uses border stroke colour (#bdbdbd via muted).
+ * Placeholder outline uses the border token (~#bdbdbd).
  */
 export function SystembolagetGuideBottle({
   wine,
@@ -66,7 +66,7 @@ export function SystembolagetGuideBottle({
   return (
     <div className={cn(conf.wrap, className)}>
       <SystembolagetBottlePlaceholder
-        className={cn(conf.placeholder, "text-[#bdbdbd]")}
+        className={cn(conf.placeholder, "text-border")}
       />
       {showPhoto ? (
         <Image

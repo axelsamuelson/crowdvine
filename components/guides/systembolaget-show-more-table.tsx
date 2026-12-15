@@ -3,6 +3,10 @@
 import { useState } from "react";
 
 import { SystembolagetGuideTableRow } from "@/components/guides/systembolaget-guide-table-row";
+import {
+  systembolagetGuideTableHeaderClassName,
+  systembolagetGuideTableShellClassName,
+} from "@/lib/guides/systembolaget-guide-table-cols";
 import type { SystembolagetGuideWineWithScores } from "@/lib/systembolaget/attach-guide-scores";
 import type { AppLocale } from "@/lib/i18n/locale";
 
@@ -31,6 +35,7 @@ export function SystembolagetShowMoreTable({
   const showingEnd = startRank - 1 + visibleCount;
   const showingStart = startRank;
   const hasMore = visibleCount < total;
+  const cols = { showRank: true, showScores };
 
   return (
     <div>
@@ -40,10 +45,10 @@ export function SystembolagetShowMoreTable({
         </p>
       ) : null}
 
-      <div className="overflow-clip rounded-md bg-card">
+      <div className={systembolagetGuideTableShellClassName()}>
         {showScores ? (
           <div
-            className="hidden border-b border-[#e0e0e0] px-4 py-2 text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted-foreground md:grid md:grid-cols-[48px_minmax(0,1.4fr)_170px_64px_72px_72px_72px_68px_24px] md:gap-3"
+            className={systembolagetGuideTableHeaderClassName(cols)}
             aria-hidden
           >
             <span>{locale === "sv" ? "Plats" : "Place"}</span>
@@ -58,7 +63,7 @@ export function SystembolagetShowMoreTable({
           </div>
         ) : (
           <div
-            className="hidden border-b border-[#e0e0e0] px-4 py-2 text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted-foreground md:grid md:grid-cols-[48px_minmax(0,1fr)_170px_64px_24px] md:gap-3"
+            className={systembolagetGuideTableHeaderClassName(cols)}
             aria-hidden
           >
             <span>{locale === "sv" ? "Plats" : "Place"}</span>
@@ -74,7 +79,7 @@ export function SystembolagetShowMoreTable({
             const rank = startRank + index;
             const hidden = index >= visibleCount;
             return (
-              <li key={wine.id} hidden={hidden} className={hidden ? undefined : undefined}>
+              <li key={wine.id} hidden={hidden}>
                 <SystembolagetGuideTableRow
                   wine={wine}
                   locale={locale}
@@ -92,7 +97,7 @@ export function SystembolagetShowMoreTable({
         {hasMore ? (
           <button
             type="button"
-            className="inline-flex h-12 min-w-[12rem] items-center justify-center rounded-md border border-foreground bg-card px-5 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2"
+            className="inline-flex h-12 min-w-[12rem] items-center justify-center rounded-md border border-foreground bg-popover px-5 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2"
             onClick={() =>
               setVisibleCount((current) =>
                 Math.min(current + PAGE_SIZE, total),
