@@ -290,7 +290,7 @@ export const GUIDE_SHOP_LINKS: Record<string, GuideShopLinksEntry> = {
     { href: "/vin/rott-naturvin", anchor: "rött naturvin" },
   ],
   "/guider/vad-ar-naturvin": [
-    { href: "/vin", anchor: "naturvin online" },
+    { href: "/vin", anchor: "köpa naturvin online" },
   ],
   "/guider/vad-ar-pet-nat": "NONE",
   "/guider/jura-natural-wine": [

@@ -22,11 +22,11 @@ export function generateMetadata(): Metadata {
   const pageUrl = `${PACT_PUBLIC_ORIGIN}/vin`;
   // Strip suffix so root layout title.template does not double "| PACT Wines".
   const title = categoryPageTitle(
-    "Naturvin online från små producenter i Frankrike | PACT Wines",
+    "Köp naturvin online från små producenter | PACT",
     config.siteName,
   );
   const description =
-    "Naturvin online från små producenter i hela Frankrike. Vi samlar köpen på delade pallar från Languedoc och levererar inom Sverige.";
+    "Köp naturvin online från små producenter: rött, vitt, orange, rosé och pet nat. Hemleverans i hela Sverige.";
 
   return {
     title,

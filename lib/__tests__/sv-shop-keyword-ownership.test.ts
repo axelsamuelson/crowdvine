@@ -42,8 +42,15 @@ describe("Swedish shop keyword ownership", () => {
     expect(
       mergeWineCategoryContent(getWineCategorySv("biodynamiskt-vin")!).description,
     ).toContain("inte automatiskt naturvin");
+    expect(getShopRootNaturalWineContent("sv").h1).toBe("Köp naturvin online");
+    expect(getShopRootNaturalWineContent("sv").intro).toContain(
+      "köpa naturvin online från små producenter i hela Frankrike",
+    );
     expect(getShopRootNaturalWineContent("sv").intro).toContain(
       "Hemleverans i Stockholm och i resten av Sverige.",
+    );
+    expect(getShopRootNaturalWineContent("sv").intro).not.toMatch(
+      /direkt|utan tillsatser/i,
     );
     expect(getWineCategorySv("pet-nat")?.description).toContain(
       "Vi levererar i hela Sverige, på delad pall eller direkt hem.",
