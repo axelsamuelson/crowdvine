@@ -60,6 +60,12 @@ pnpm tsx scripts/ns-agent-key.ts list
 pnpm tsx scripts/ns-agent-key.ts revoke --id <uuid>
 ```
 
+**Shared platform key.** Grok uses one MCP connection for all its bots, so Grok has one shared key (`--shared`, agent name `Grok`). With a shared key every write must name the bot in `source_agent`; the server accepts only names registered in `ops_agents` and always uses the key's platform. The audit actor becomes `agent:Grok/<bot>`. A Grok bot cannot write as Axel or Claude, but Grok bots can in principle write as each other; per-bot keys remain available if a platform supports one connection per bot.
+
+```bash
+pnpm tsx scripts/ns-agent-key.ts create --agent Grok --platform grok --shared --scopes ns:read,ns:write,mcp:read
+```
+
 Scopes: `ns:read`, `ns:write` (default) give PACT NS, Fråga Axel and the agent log. Add `mcp:read` / `mcp:write` only when the agent needs the rest of PACT MCP (tasks, catalog, invoices …). Without them the other tools are neither listed nor callable.
 
 ## Names

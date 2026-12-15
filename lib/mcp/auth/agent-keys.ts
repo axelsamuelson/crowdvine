@@ -35,6 +35,8 @@ export type AgentKeyRecord = {
   agentName: string;
   platform: string;
   scopes: Set<NsScope>;
+  /** One key for several agents on the same platform (e.g. all Grok bots). */
+  shared: boolean;
 };
 
 export function isAgentKey(token: string): boolean {
@@ -77,7 +79,7 @@ export async function lookupAgentKey(
 ): Promise<AgentKeyRecord | null> {
   const { data, error } = await sb
     .from("ns_agent_keys")
-    .select("id, agent_name, platform, scopes, revoked_at")
+    .select("id, agent_name, platform, scopes, shared, revoked_at")
     .eq("key_hash", hashAgentKey(key))
     .maybeSingle();
   if (error || !data || data.revoked_at) return null;
@@ -97,6 +99,7 @@ export async function lookupAgentKey(
     agentName: String(data.agent_name),
     platform: String(data.platform),
     scopes: parseScopes(data.scopes),
+    shared: data.shared === true,
   };
 }
 

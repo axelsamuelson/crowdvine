@@ -56,11 +56,11 @@ const sourceFields = {
     .max(80)
     .optional()
     .describe(
-      "Vem som skriver (namn i ops_agents, eller claude/cursor/axel). Ignoreras med agentnyckel: då gäller nyckelns namn.",
+      "Vem som skriver: ditt namn i ops_agents (t.ex. Pierre, Oscar), eller claude/cursor. Krävs med den delade Grok-nyckeln. Ignoreras med en personlig agentnyckel.",
     ),
   source_platform: nsPlatformSchema
     .optional()
-    .describe("grok, claude, cursor, manuell. Ignoreras med agentnyckel."),
+    .describe("grok, claude, cursor, manuell. Ignoreras med agentnyckel (nyckelns plattform gäller)."),
 };
 
 const linkFields = {
@@ -95,18 +95,46 @@ const commonEntryFields = {
   ...linkFields,
 };
 
-/** Resolve the author. Agent keys always write under their registered name. */
-export function resolveNsSource(params: {
-  source_agent?: string;
-  source_platform?: NsPlatform;
-}): NsSource {
+/**
+ * Resolve the author.
+ * - Per-agent key: always the key's registered name (params are ignored).
+ * - Shared platform key (e.g. one key for all Grok bots): the caller names the
+ *   agent; only names registered in ops_agents are accepted, and the platform
+ *   is the key's. A Grok bot cannot write as Axel or Claude.
+ * - API key / OAuth (Claude, Cursor): the caller states agent and platform.
+ */
+export async function resolveNsSource(
+  sb: SupabaseClient,
+  params: { source_agent?: string; source_platform?: NsPlatform },
+): Promise<NsSource> {
   const actor = getMcpActor();
   if (actor?.agentName) {
-    const platform = nsPlatformSchema.safeParse(actor.agentPlatform);
-    return {
-      source_agent: actor.agentName,
-      source_platform: platform.success ? platform.data : "manuell",
-    };
+    const parsed = nsPlatformSchema.safeParse(actor.agentPlatform);
+    const platform: NsPlatform = parsed.success ? parsed.data : "manuell";
+    if (!actor.sharedKey) {
+      return { source_agent: actor.agentName, source_platform: platform };
+    }
+    const claimed = params.source_agent?.trim();
+    if (!claimed) {
+      throw new NsError(
+        `Den här nyckeln delas av flera agenter (${actor.agentName}). Ange source_agent med ditt namn i ops_agents.`,
+      );
+    }
+    const { data, error } = await sb
+      .from("ops_agents")
+      .select("name")
+      .ilike("name", claimed)
+      .limit(1)
+      .maybeSingle();
+    if (error) throw new NsError(error.message);
+    if (!data?.name) {
+      throw new NsError(
+        `"${claimed}" finns inte i ops_agents. Med en delad nyckel går det bara att skriva som en registrerad agent.`,
+      );
+    }
+    const name = String(data.name);
+    actor.label = `agent:${actor.agentName}/${name}`;
+    return { source_agent: name, source_platform: platform };
   }
   if (!params.source_agent || !params.source_platform) {
     throw new NsError(
@@ -304,7 +332,7 @@ export function registerNsTools(server: McpServer, sb: SupabaseClient) {
     },
     async (p) =>
       mcpWriteTool(sb, "log_learning", p as Record<string, unknown>, async () => {
-        const src = resolveNsSource(p);
+        const src = await resolveNsSource(sb, p);
         return insertEntry(sb, {
           ...p,
           ...src,
@@ -327,7 +355,7 @@ export function registerNsTools(server: McpServer, sb: SupabaseClient) {
     },
     async (p) =>
       mcpWriteTool(sb, "add_source", p as Record<string, unknown>, async () => {
-        const src = resolveNsSource(p);
+        const src = await resolveNsSource(sb, p);
         const { kind, ...rest } = p;
         return insertEntry(sb, {
           ...rest,
@@ -357,7 +385,7 @@ export function registerNsTools(server: McpServer, sb: SupabaseClient) {
     },
     async (p) =>
       mcpWriteTool(sb, "log_decision", p as Record<string, unknown>, async () => {
-        const src = resolveNsSource(p);
+        const src = await resolveNsSource(sb, p);
         if (!p.source_link && !p.source_ref) {
           throw new NsError(
             "Ett beslut kräver source_link eller source_ref som pekar på Axels egna ord.",
@@ -429,7 +457,7 @@ export function registerNsTools(server: McpServer, sb: SupabaseClient) {
     },
     async (p) =>
       mcpWriteTool(sb, "propose_rule", p as Record<string, unknown>, async () => {
-        const src = resolveNsSource(p);
+        const src = await resolveNsSource(sb, p);
         const { recommendation, deadline, ...entryFields } = p;
         let old: NsEntryRow | null = null;
         if (p.supersedes_id) {
@@ -490,7 +518,7 @@ export function registerNsTools(server: McpServer, sb: SupabaseClient) {
         "update_entry",
         p as Record<string, unknown>,
         async () => {
-          const src = resolveNsSource(p);
+          const src = await resolveNsSource(sb, p);
           const current = before ?? (await getEntry(sb, { id: p.id }));
           if (!current) throw new NsError("Posten finns inte.");
           const patch = {
@@ -544,7 +572,7 @@ export function registerNsTools(server: McpServer, sb: SupabaseClient) {
     },
     async (p) =>
       mcpWriteTool(sb, "flag_conflict", p as Record<string, unknown>, async () => {
-        const src = resolveNsSource(p);
+        const src = await resolveNsSource(sb, p);
         const entries = await Promise.all(p.entry_ids.map((id) => getEntry(sb, { id })));
         const company = entries.find((e) => e)?.company;
         for (const [i, e] of entries.entries()) {
@@ -584,7 +612,7 @@ export function registerNsTools(server: McpServer, sb: SupabaseClient) {
     },
     async (p) =>
       mcpWriteTool(sb, "set_area_brief", p as Record<string, unknown>, async () => {
-        const src = resolveNsSource(p);
+        const src = await resolveNsSource(sb, p);
         const company = p.company ?? "pact";
         const { data: existing, error } = await sb
           .from("ns_entries")
@@ -649,7 +677,7 @@ export function registerNsTools(server: McpServer, sb: SupabaseClient) {
     },
     async (p) =>
       mcpWriteTool(sb, "ask_axel", p as Record<string, unknown>, async () => {
-        const src = resolveNsSource(p);
+        const src = await resolveNsSource(sb, p);
         return insertQuestion(sb, { ...p, agent: src.source_agent });
       }),
   );
@@ -671,7 +699,7 @@ export function registerNsTools(server: McpServer, sb: SupabaseClient) {
     },
     async (p) =>
       mcpWriteTool(sb, "log_agent_action", p as Record<string, unknown>, async () => {
-        const src = resolveNsSource(p);
+        const src = await resolveNsSource(sb, p);
         const res = checkNsContent({ action: p.action, detail: p.detail });
         if (!res.ok) throw new NsError(res.message);
         const { data, error } = await sb

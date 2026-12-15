@@ -2,6 +2,7 @@
  * PACT NS: create, list or revoke per-agent MCP keys.
  *
  *   pnpm tsx scripts/ns-agent-key.ts create --agent Pierre --platform grok [--scopes ns:read,ns:write] [--note "..."]
+ *   pnpm tsx scripts/ns-agent-key.ts create --agent Grok --platform grok --shared   (one key for all bots on a platform)
  *   pnpm tsx scripts/ns-agent-key.ts list
  *   pnpm tsx scripts/ns-agent-key.ts revoke --id <uuid>
  *
@@ -53,6 +54,7 @@ async function main() {
         key_prefix: prefix,
         scopes,
         note: arg("note") ?? null,
+        shared: process.argv.includes("--shared"),
       })
       .select("id")
       .single();
@@ -70,7 +72,7 @@ async function main() {
   if (cmd === "list") {
     const { data, error } = await sb
       .from("ns_agent_keys")
-      .select("id, agent_name, platform, key_prefix, scopes, created_at, last_used_at, revoked_at")
+      .select("id, agent_name, platform, key_prefix, scopes, shared, created_at, last_used_at, revoked_at")
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
     console.table(data);

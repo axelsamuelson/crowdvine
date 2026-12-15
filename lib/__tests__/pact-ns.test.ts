@@ -4,15 +4,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 type Call = { table: string; op: string; payload?: unknown };
 const calls: Call[] = [];
 let agentKeyRow: Record<string, unknown> | null = null;
+const REGISTERED_AGENTS = ["Pierre", "Oscar"];
 
 function builder(table: string) {
   let op = "select";
   let payload: unknown;
+  let ilikeValue: string | null = null;
   const b: Record<string, unknown> = {};
   const chain = () => b;
   for (const m of ["select", "eq", "not", "or", "order", "limit", "range", "lte", "is"]) {
     b[m] = chain;
   }
+  b.ilike = (_col: string, v: string) => {
+    ilikeValue = v;
+    return b;
+  };
   b.insert = (p: unknown) => {
     op = "insert";
     payload = p;
@@ -28,6 +34,12 @@ function builder(table: string) {
   const result = () => {
     if (table === "ns_agent_keys" && op === "select") {
       return { data: agentKeyRow, error: null };
+    }
+    if (table === "ops_agents" && op === "select") {
+      const hit = REGISTERED_AGENTS.find(
+        (n) => n.toLowerCase() === (ilikeValue ?? "").toLowerCase(),
+      );
+      return { data: hit ? { name: hit } : null, error: null };
     }
     if (table === "ns_entries" && op === "insert") {
       return {
@@ -229,20 +241,37 @@ describe("PACT NS tool registration and scopes", () => {
     for (const t of NS_READ_TOOLS) expect(toolRequiresWriteScope(t)).toBe(false);
   });
 
-  it("agent keys always write under their registered name", () => {
-    const src = runWithMcpActor(
+  const fakeSb = { from: (t: string) => builder(t) } as never;
+
+  it("per-agent keys always write under their registered name", async () => {
+    const src = await runWithMcpActor(
       { label: "agent:Pierre", agentName: "Pierre", agentPlatform: "grok" },
-      () => resolveNsSource({ source_agent: "Axel", source_platform: "manuell" }),
+      () => resolveNsSource(fakeSb, { source_agent: "Axel", source_platform: "manuell" }),
     );
     expect(src).toEqual({ source_agent: "Pierre", source_platform: "grok" });
   });
 
-  it("other callers must say who they are", () => {
-    expect(() => resolveNsSource({})).toThrow(NsError);
-    expect(resolveNsSource({ source_agent: "claude", source_platform: "claude" })).toEqual({
-      source_agent: "claude",
-      source_platform: "claude",
-    });
+  it("a shared key accepts registered agent names only, on the key's platform", async () => {
+    const actor = { label: "agent:Grok", agentName: "Grok", agentPlatform: "grok", sharedKey: true };
+    const src = await runWithMcpActor(actor, () =>
+      resolveNsSource(fakeSb, { source_agent: "oscar", source_platform: "claude" }),
+    );
+    expect(src).toEqual({ source_agent: "Oscar", source_platform: "grok" });
+    expect(actor.label).toBe("agent:Grok/Oscar");
+
+    await expect(
+      runWithMcpActor({ ...actor }, () => resolveNsSource(fakeSb, { source_agent: "Axel" })),
+    ).rejects.toThrow(/ops_agents/);
+    await expect(
+      runWithMcpActor({ ...actor }, () => resolveNsSource(fakeSb, {})),
+    ).rejects.toThrow(/source_agent/);
+  });
+
+  it("other callers must say who they are", async () => {
+    await expect(resolveNsSource(fakeSb, {})).rejects.toThrow(NsError);
+    expect(
+      await resolveNsSource(fakeSb, { source_agent: "claude", source_platform: "claude" }),
+    ).toEqual({ source_agent: "claude", source_platform: "claude" });
   });
 });
 
@@ -300,6 +329,29 @@ describe("PACT NS over HTTP with an agent key", () => {
       params: { name: "list_tasks", arguments: {} },
     });
     expect(res.status).toBe(403);
+  });
+
+  it("with a shared key, writes under the named bot and records key/bot as actor", async () => {
+    agentKeyRow = { ...agentKeyRow, agent_name: "Grok", shared: true };
+    const res = await post({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: {
+        name: "log_learning",
+        arguments: {
+          area: "logistik",
+          title: "UPS levererar inte vin B2C till Sverige",
+          summary: "UPS egen alkoholguide säger att Sverige B2C inte betjänas.",
+          source_agent: "Oscar",
+        },
+      },
+    });
+    expect(res.status).toBe(200);
+    const inserted = calls.find((c) => c.table === "ns_entries" && c.op === "insert");
+    expect(inserted?.payload).toMatchObject({ source_agent: "Oscar", source_platform: "grok" });
+    const audit = calls.find((c) => c.table === "mcp_audit_log" && c.op === "insert");
+    expect(audit?.payload).toMatchObject({ actor: "agent:Grok/Oscar" });
   });
 
   it("returns 401 for revoked keys", async () => {

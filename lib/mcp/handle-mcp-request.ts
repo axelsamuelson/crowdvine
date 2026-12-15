@@ -299,6 +299,7 @@ export async function handleMcpRequest(req: Request): Promise<Response> {
       label: actorLabel,
       agentName: agent?.agentName ?? null,
       agentPlatform: agent?.platform ?? null,
+      sharedKey: agent?.shared ?? false,
     },
     async () => {
       await mcp.connect(transport);
