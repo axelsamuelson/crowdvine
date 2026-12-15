@@ -59,7 +59,11 @@ describe("conversion funnel copy (sv)", () => {
     expect(intro).toContain("levereras inom Sverige");
     expect(intro).toContain("Hemleverans i Stockholm och i resten av Sverige.");
     expect(intro).not.toMatch(/Budbee/i);
+    expect(intro).not.toMatch(/köper vi direkt|direkt av producenterna/i);
     expect(getShopRootNaturalWineContent("sv").h1).toBe("Naturvin");
+    expect(getShopRootNaturalWineContent("sv").longDescription).not.toMatch(
+      /ingenting tillsatt/i,
+    );
     expect(getShopRootNaturalWineContent("sv").longDescription).toMatch(
       /skickas den hem till dig\.?$/,
     );
