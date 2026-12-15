@@ -45,7 +45,7 @@ export function SystembolagetBottleImage({
 
   return (
     <div
-      className="relative flex h-[120px] w-16 shrink-0 items-center justify-center overflow-hidden md:h-[300px] md:w-40"
+      className="relative flex h-[120px] w-16 shrink-0 items-center justify-center overflow-clip bg-[#faf5ee] md:h-[300px] md:w-40"
       style={{
         aspectRatio: `${SB_BOTTLE_FRAME_WIDTH} / ${SB_BOTTLE_FRAME_HEIGHT}`,
       }}

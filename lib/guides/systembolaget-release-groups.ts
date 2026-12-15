@@ -25,6 +25,15 @@ export type ReleaseCalendar<T extends ReleaseWine> = {
   orderItems: T[];
 };
 
+/** Nya guide layout: Kommande / Nyligen släppt (by week) / Tidigare släpp. */
+export type NewGuideCalendar<T extends ReleaseWine> = {
+  upcoming: ReleaseDateGroup<T>[];
+  recentByWeek: ReleaseWeekGroup<T>[];
+  older: T[];
+  /** Rows with no parseable launch date (incl. undated order assortment). */
+  undated: T[];
+};
+
 /** True for Systembolaget order assortment (ordervara / ordervaror). */
 export function isOrderAssortment(
   assortmentText: string | null | undefined,
@@ -320,4 +329,67 @@ export function releaseMonthYear(now: Date, locale: "en" | "sv"): string {
     month: "long",
     year: "numeric",
   }).format(now);
+}
+
+/**
+ * Nya guide grouping (spec §11):
+ * - Kommande: future launch dates, one section per date ("Släpps 18 december")
+ * - Nyligen släppt: last 60 days, one section per ISO week ("Släppt vecka 49")
+ * - Tidigare släpp: older than 60 days (kept in the guide)
+ * - Ordervaror with a date stay in their week/date with an Ordervara badge
+ * - Undated rows go to `undated`
+ */
+export function groupNewGuideWines<T extends ReleaseWine>(
+  wines: readonly T[],
+  now: Date,
+): NewGuideCalendar<T> {
+  const today = stockholmDateKey(now);
+  const cutoff = addCalendarDays(today, -60);
+  const upcoming: T[] = [];
+  const recent: T[] = [];
+  const older: T[] = [];
+  const undated: T[] = [];
+
+  for (const wine of wines) {
+    const key = launchDateKey(wine.product_launch_date);
+    if (!key) {
+      undated.push(wine);
+      continue;
+    }
+    if (key > today) upcoming.push(wine);
+    else if (key >= cutoff) recent.push(wine);
+    else older.push(wine);
+  }
+
+  return {
+    upcoming: groupByDate(upcoming, "asc"),
+    recentByWeek: groupWinesByLaunchIsoWeek(recent),
+    older: sortWithinDate(older),
+    undated: sortOrderItems(undated),
+  };
+}
+
+/** "Släpps 18 december" / "Out 18 December". */
+export function formatUpcomingReleaseHeading(
+  dateKey: string,
+  locale: "en" | "sv",
+): string {
+  const date = utcNoon(dateKey);
+  const tag = locale === "sv" ? "sv-SE" : "en-GB";
+  const day = date.getUTCDate();
+  const month = new Intl.DateTimeFormat(tag, {
+    timeZone: "UTC",
+    month: "long",
+  }).format(date);
+  return locale === "sv" ? `Släpps ${day} ${month}` : `Out ${day} ${month}`;
+}
+
+/** "Släppt vecka 49" / "Released week 49". */
+export function formatReleasedWeekHeading(
+  isoWeek: number,
+  locale: "en" | "sv",
+): string {
+  return locale === "sv"
+    ? `Släppt vecka ${isoWeek}`
+    : `Released week ${isoWeek}`;
 }
