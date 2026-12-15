@@ -79,7 +79,8 @@ const validBody = {
   deliveryAddress: "Kungsgatan 1",
   postalCode: "11143",
   city: "Stockholm",
-  desiredDeliveryDate: "2026-12-15",
+  // Must be on/after tomorrow UTC calendar day (validateB2bInquiryFields).
+  desiredDeliveryDate: "2027-06-15",
   message: "Test inquiry",
   website: "",
   locale: "sv",
