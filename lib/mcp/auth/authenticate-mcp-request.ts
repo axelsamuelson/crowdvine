@@ -8,8 +8,14 @@ import {
   MCP_READONLY_TOOL_ALLOWLIST,
 } from "./readonly-api-key";
 import { verifyAuth0AccessToken } from "./verify-access-token";
+import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import {
+  isAgentKey,
+  lookupAgentKey,
+  type AgentKeyRecord,
+} from "./agent-keys";
 
-export type McpAuthType = "api_key" | "oauth" | "readonly_api_key";
+export type McpAuthType = "api_key" | "oauth" | "readonly_api_key" | "agent_key";
 
 export type McpAuthenticatedContext = {
   /** Stable key for rate limiting (never log raw API keys). */
@@ -23,6 +29,10 @@ export type McpAuthenticatedContext = {
    * Null means full tool surface subject to OAuth scopes / shared API key.
    */
   toolAllowlist: ReadonlySet<string> | null;
+  /** Set when the caller used a per-agent PACT NS key (pns_…). */
+  agent: AgentKeyRecord | null;
+  /** Label for mcp_audit_log.actor (never contains a secret). */
+  actorLabel: string;
 };
 
 export type AuthenticateMcpBearerResult =
@@ -40,6 +50,34 @@ export async function authenticateMcpBearer(
     return { ok: false, reason: "missing", message: "Bearer token missing" };
   }
 
+  // Per-agent PACT NS key (pns_…), valid in every MCP_AUTH_MODE.
+  if (isAgentKey(bearerToken)) {
+    let agent: AgentKeyRecord | null = null;
+    try {
+      agent = await lookupAgentKey(getSupabaseAdmin(), bearerToken);
+    } catch {
+      agent = null;
+    }
+    if (!agent) {
+      return {
+        ok: false,
+        reason: "invalid",
+        message: "Unknown or revoked agent key",
+      };
+    }
+    return {
+      ok: true,
+      ctx: {
+        rateLimitKey: `agent:${agent.id}`,
+        oauthScopes: null,
+        authType: "agent_key",
+        toolAllowlist: null,
+        agent,
+        actorLabel: `agent:${agent.agentName}`,
+      },
+    };
+  }
+
   // Static read-only key (PACT_MCP_READONLY_API_KEY) — header Bearer only.
   // Checked in every MCP_AUTH_MODE when the env var is configured.
   if (matchReadonlyApiKey(bearerToken)) {
@@ -50,6 +88,8 @@ export async function authenticateMcpBearer(
         oauthScopes: null,
         authType: "readonly_api_key",
         toolAllowlist: MCP_READONLY_TOOL_ALLOWLIST,
+        agent: null,
+        actorLabel: "readonly_api_key",
       },
     };
   }
@@ -70,6 +110,8 @@ export async function authenticateMcpBearer(
         oauthScopes: null,
         authType: "api_key",
         toolAllowlist: null,
+        agent: null,
+        actorLabel: "api_key",
       },
     };
   }
@@ -90,6 +132,8 @@ export async function authenticateMcpBearer(
         oauthScopes: v.token.scopes,
         authType: "oauth",
         toolAllowlist: null,
+        agent: null,
+        actorLabel: `oauth:${v.token.sub}`,
       },
     };
   }
@@ -103,6 +147,8 @@ export async function authenticateMcpBearer(
         oauthScopes: null,
         authType: "api_key",
         toolAllowlist: null,
+        agent: null,
+        actorLabel: "api_key",
       },
     };
   }
@@ -127,6 +173,8 @@ export async function authenticateMcpBearer(
       oauthScopes: v.token.scopes,
       authType: "oauth",
       toolAllowlist: null,
+      agent: null,
+      actorLabel: `oauth:${v.token.sub}`,
     },
   };
 }
