@@ -134,7 +134,13 @@ export function SystembolagetGuideTableRow({
       {/* Mobile */}
       <div className="relative z-[1] flex items-center gap-3 px-3 py-3 pointer-events-none md:hidden">
         {showRank && rank != null ? (
-          <span className="w-6 shrink-0 text-[22px] font-semibold tabular-nums leading-none text-foreground">
+          <span
+            className={cn(
+              "shrink-0 text-[22px] font-semibold tabular-nums leading-none text-foreground",
+              // Fixed 24px matches today's 1–2 digit places. Grow only for 100+.
+              rank >= 100 ? "min-w-6" : "w-6",
+            )}
+          >
             {rank}
           </span>
         ) : null}
