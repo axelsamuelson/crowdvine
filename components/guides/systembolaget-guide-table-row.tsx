@@ -132,9 +132,9 @@ export function SystembolagetGuideTableRow({
       />
 
       {/* Mobile */}
-      <div className="relative z-[1] flex gap-3 px-3 py-3 pointer-events-none md:hidden">
+      <div className="relative z-[1] flex items-center gap-3 px-3 py-3 pointer-events-none md:hidden">
         {showRank && rank != null ? (
-          <span className="w-6 shrink-0 pt-1 text-[22px] font-semibold tabular-nums leading-none text-foreground">
+          <span className="w-6 shrink-0 text-[22px] font-semibold tabular-nums leading-none text-foreground">
             {rank}
           </span>
         ) : null}
@@ -194,7 +194,7 @@ export function SystembolagetGuideTableRow({
           </span>
         ) : null}
 
-        <div className="flex min-w-0 items-start gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <SystembolagetGuideBottle wine={wine} frame="table" priority={priority} />
           <div className="min-w-0">
             <p className="text-xs text-muted-foreground">{producer}</p>

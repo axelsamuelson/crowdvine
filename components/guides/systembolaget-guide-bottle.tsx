@@ -26,16 +26,17 @@ const FRAME = {
     img: "relative z-10 h-[244px] w-auto object-contain md:h-[290px]",
     placeholder: "absolute inset-0 mx-auto h-[244px] w-[130px] md:h-[290px] md:w-[155px]",
   },
+  /** Compact table thumb: 64px mobile / 80px desktop (~40% larger than prior 58px). */
   table: {
-    size: 200 as const,
-    wrap: "relative flex h-[58px] w-[34px] shrink-0 items-center justify-center overflow-clip bg-[#faf5ee]",
-    img: "relative z-10 h-full w-full object-contain object-top",
+    size: 240 as const,
+    wrap: "relative flex h-16 w-[38px] shrink-0 items-center justify-center overflow-clip rounded-md bg-[#faf5ee] md:h-20 md:w-[47px]",
+    img: "relative z-10 h-full w-full object-contain",
     placeholder: "absolute inset-0 h-full w-full",
   },
   thumb: {
     size: 100 as const,
-    wrap: "relative flex h-14 w-8 shrink-0 items-center justify-center overflow-clip bg-[#faf5ee]",
-    img: "relative z-10 h-full w-full object-contain object-top",
+    wrap: "relative flex h-14 w-8 shrink-0 items-center justify-center overflow-clip rounded-md bg-[#faf5ee]",
+    img: "relative z-10 h-full w-full object-contain",
     placeholder: "absolute inset-0 h-full w-full",
   },
 } as const;
@@ -74,10 +75,14 @@ export function SystembolagetGuideBottle({
         <Image
           src={remote!}
           alt={alt}
-          width={frame === "card" ? 160 : 34}
-          height={frame === "card" ? 300 : 58}
+          width={frame === "card" ? 160 : 47}
+          height={frame === "card" ? 300 : 80}
           className={conf.img}
-          sizes={frame === "card" ? "(min-width: 768px) 160px, 130px" : "34px"}
+          sizes={
+            frame === "card"
+              ? "(min-width: 768px) 160px, 130px"
+              : "(min-width: 768px) 47px, 38px"
+          }
           priority={priority === true}
           loading={priority ? undefined : "lazy"}
           onError={() => setFailed(true)}
