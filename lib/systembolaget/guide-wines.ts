@@ -1,7 +1,10 @@
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { unstable_cache } from "next/cache";
 import { isRecentProductLaunch } from "@/lib/systembolaget/is-recent-product-launch";
-import { orderCategoryWines } from "@/lib/systembolaget/ranking";
+import {
+  buildBestGuideWineList,
+  orderCategoryWines,
+} from "@/lib/systembolaget/ranking";
 import type { GuideWineCategory } from "@/lib/systembolaget/guide-wine-categories";
 
 export {
@@ -241,6 +244,13 @@ async function fetchGuideWinesUncached(
   verdict: GuideWineVerdict,
 ): Promise<SystembolagetGuideWine[]> {
   const sb = getSupabaseAdmin();
+  /**
+   * Parent Bästa list shows every recommended wine across categories
+   * (deduped by product_number). Style guides and avoid lists stay
+   * filtered to a single category.
+   */
+  const acrossAllCategories =
+    category === "best" && verdict === "recommended";
   const columns = [
     "id",
     "product_number",
@@ -280,14 +290,18 @@ async function fetchGuideWinesUncached(
     "previous_rank",
   ];
 
-  const run = (cols: string[]) =>
-    sb
+  const run = (cols: string[]) => {
+    let query = sb
       .from("systembolaget_guide_wines")
       .select(cols.join(", "))
-      .eq("category", category)
-      .eq("verdict", verdict)
+      .eq("verdict", verdict);
+    if (!acrossAllCategories) {
+      query = query.eq("category", category);
+    }
+    return query
       .order("sort_order", { ascending: true })
       .order("price", { ascending: true });
+  };
 
   let { data, error } = await run(columns);
 
@@ -366,11 +380,12 @@ async function fetchGuideWinesUncached(
   }
 
   const wines = (data ?? []) as unknown as SystembolagetGuideWine[];
-  // The release calendar orders by launch date on the page.
-  // Recommended ranked lists use categoryRank once any wine_score is set.
-  // Avoid lists stay on the sort_order query.
-  const ordered =
-    verdict === "recommended" && category !== "new"
+  // Parent Bästa: all recommended → dedupe → wine_score (no producer mix).
+  // Other ranked lists: categoryRank once any wine_score is set.
+  // Release calendar / avoid lists keep the query order.
+  const ordered = acrossAllCategories
+    ? buildBestGuideWineList(wines)
+    : verdict === "recommended" && category !== "new"
       ? orderCategoryWines(wines)
       : wines;
   const withLaunchBadge = attachLaunchBadgeFlags(ordered, category);

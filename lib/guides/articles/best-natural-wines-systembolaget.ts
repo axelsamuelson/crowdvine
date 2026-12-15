@@ -1,5 +1,21 @@
 import type { GuideArticleContent } from "@/lib/guides/guide-types";
 
+/**
+ * Intro / hub blurb for the parent Bästa list.
+ * Swap this object when Margaux delivers the new copy — title, H1, meta,
+ * canonical and hreflang stay elsewhere and must not change with intro edits.
+ */
+export const BEST_NATURAL_WINES_SYSTEMBOLAGET_INTRO = {
+  lede: {
+    en: "Here is natural wine at Systembolaget in one list: the best natural wines at Systembolaget, ten bottles across all styles. The list is independent: PACT does not sell at Systembolaget and earns nothing from what you choose.",
+    sv: "Här är naturvin på Systembolaget samlat i en lista: de bästa naturvinerna på Systembolaget, tio flaskor över alla stilar. Listan är oberoende: PACT säljer inte på Systembolaget och tjänar ingenting på vad du väljer.",
+  },
+  hubDescription: {
+    en: "Ten wines we rank right now: natural wine at Systembolaget, across all styles. The list is updated continuously.",
+    sv: "Tio viner vi rankar just nu: naturvin på Systembolaget, över alla stilar. Listan uppdateras löpande.",
+  },
+} as const;
+
 /** Parent list: best natural wines at Systembolaget, across styles. */
 export const bestNaturalWinesSystembolagetArticle: GuideArticleContent = {
   updated: "2026-10-12",
@@ -19,10 +35,7 @@ export const bestNaturalWinesSystembolagetArticle: GuideArticleContent = {
     en: "Natural wine at Systembolaget: the best 2026",
     sv: "Naturvin på Systembolaget: de bästa 2026",
   },
-  lede: {
-    en: "Here is natural wine at Systembolaget in one list: the best natural wines at Systembolaget, ten bottles across all styles. The list is independent: PACT does not sell at Systembolaget and earns nothing from what you choose.",
-    sv: "Här är naturvin på Systembolaget samlat i en lista: de bästa naturvinerna på Systembolaget, tio flaskor över alla stilar. Listan är oberoende: PACT säljer inte på Systembolaget och tjänar ingenting på vad du väljer.",
-  },
+  lede: BEST_NATURAL_WINES_SYSTEMBOLAGET_INTRO.lede,
   breadcrumbShort: {
     en: "Natural wine at Systembolaget: the best 2026",
     sv: "Naturvin på Systembolaget: de bästa 2026",
@@ -36,10 +49,7 @@ export const bestNaturalWinesSystembolagetArticle: GuideArticleContent = {
       en: "Natural wine at Systembolaget: the best 2026",
       sv: "Naturvin på Systembolaget: de bästa 2026",
     },
-    description: {
-      en: "Ten wines we rank right now: natural wine at Systembolaget, across all styles. The list is updated continuously.",
-      sv: "Tio viner vi rankar just nu: naturvin på Systembolaget, över alla stilar. Listan uppdateras löpande.",
-    },
+    description: BEST_NATURAL_WINES_SYSTEMBOLAGET_INTRO.hubDescription,
   },
   sections: [
     {
