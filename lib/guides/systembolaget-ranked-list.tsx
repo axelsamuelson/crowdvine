@@ -1062,24 +1062,6 @@ export async function renderSystembolagetRankedListPage(
                   ? "Vi uppdaterar just nu listan mot Systembolagets aktuella sortiment."
                   : "We are currently updating this list against Systembolaget's current assortment."}
               </p>
-            ) : showFacts ? (
-              <ol className="list-none p-0">
-                {wines.map((wine, index) => (
-                  <li key={wine.id}>
-                    <RankedWineRow
-                      wine={wine}
-                      rank={index + 1}
-                      locale={locale}
-                      priority={index < 3}
-                      showFacts={showFacts}
-                      anchorId={anchorIds?.get(wine.id)}
-                      headingClassName={
-                        content.shellHeadingClasses?.wineHeadingClassName
-                      }
-                    />
-                  </li>
-                ))}
-              </ol>
             ) : (
               <>
                 {showTable || cardWines.length > 0 ? (
@@ -1093,7 +1075,7 @@ export async function renderSystembolagetRankedListPage(
                 ) : null}
                 <ol className="list-none space-y-6 p-0 md:space-y-8">
                   {cardWines.map((wine, index) => (
-                    <li key={wine.id}>
+                    <li key={wine.id} id={anchorIds?.get(wine.id)}>
                       <SystembolagetRankedCard
                         wine={wine}
                         rank={index + 1}
