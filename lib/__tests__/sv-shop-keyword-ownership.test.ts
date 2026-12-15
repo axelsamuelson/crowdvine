@@ -45,6 +45,12 @@ describe("Swedish shop keyword ownership", () => {
     expect(getShopRootNaturalWineContent("sv").intro).toContain(
       "Hemleverans i Stockholm och i resten av Sverige.",
     );
+    expect(getShopRootNaturalWineContent("sv").intro).not.toMatch(
+      /köper vi direkt|direkt av producenterna/i,
+    );
+    expect(getShopRootNaturalWineContent("sv").longDescription).not.toMatch(
+      /ingenting tillsatt/i,
+    );
     expect(getWineCategorySv("pet-nat")?.description).toContain(
       "Vi levererar i hela Sverige, på delad pall eller direkt hem.",
     );

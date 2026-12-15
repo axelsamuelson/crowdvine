@@ -126,6 +126,7 @@ describe("what is natural wine", () => {
     expect(sv).toContain("2021/1165");
     expect(sv).toContain("1169/2011");
     expect(sv).toContain("ingen officiell typisk dos");
+    expect(sv).toContain("[köpa naturvin online](/vin)");
   });
 
   it("has no em dashes and no Swedish letters in English copy", () => {
