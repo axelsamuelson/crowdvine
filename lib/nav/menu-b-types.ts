@@ -32,3 +32,24 @@ export type MenuBDirectory = {
 export function grapeHref(entry: MenuGrapeEntry, locale: AppLocale): string {
   return locale === "en" ? entry.hrefEn : entry.hrefSv;
 }
+
+/**
+ * What the header gets on the server: counts only. The A–Ö producer and grape
+ * lists are fetched from /api/menu-directory when the user opens them, so they
+ * are not in the server HTML or the RSC payload (link budget, prompt 2).
+ */
+export type MenuBDirectorySummary = {
+  producerCount: number;
+  grapeCount: number;
+  regionCount: number;
+  hasGrapeColorData: boolean;
+};
+
+export function summarizeMenuDirectory(directory: MenuBDirectory): MenuBDirectorySummary {
+  return {
+    producerCount: directory.producers.length,
+    grapeCount: directory.grapes.length,
+    regionCount: directory.regionCount,
+    hasGrapeColorData: directory.hasGrapeColorData,
+  };
+}

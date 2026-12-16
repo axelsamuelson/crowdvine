@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { Header } from "./index";
 import { CheckoutMinimalHeader } from "./checkout-minimal-header";
 import { isDirtywineHost } from "@/lib/b2b-site";
-import type { MenuBDirectory } from "@/lib/nav/menu-b-types";
+import type { MenuBDirectorySummary } from "@/lib/nav/menu-b-types";
 import type { MegaMenuColumn } from "@/lib/nav/shop-mega-menu";
 import type { ShopNavLink } from "@/lib/nav/shop-submenu";
 import type { HeaderProducerLink } from "@/lib/shop/shop-producer-link";
@@ -14,7 +14,7 @@ interface ConditionalHeaderProps {
   popularCollections: HeaderProducerLink[];
   shopSubmenu: { sv: ShopNavLink[]; en: ShopNavLink[] };
   shopMega: { sv: MegaMenuColumn[]; en: MegaMenuColumn[] };
-  menuDirectory?: MenuBDirectory | null;
+  menuDirectory?: MenuBDirectorySummary | null;
 }
 
 function shouldHideHeader(

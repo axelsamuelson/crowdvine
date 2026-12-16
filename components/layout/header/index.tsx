@@ -14,7 +14,7 @@ import { PortalToggle } from "./portal-toggle";
 import { NavItem } from "@/lib/types";
 import { CompleteOrderRailDynamic } from "./complete-order-rail-dynamic";
 import { visibleMegaMenuImageTiles } from "@/lib/nav/mega-menu-images";
-import type { MenuBDirectory } from "@/lib/nav/menu-b-types";
+import type { MenuBDirectorySummary } from "@/lib/nav/menu-b-types";
 import type { MegaMenuColumn } from "@/lib/nav/shop-mega-menu";
 import type { ShopNavLink } from "@/lib/nav/shop-submenu";
 import type { HeaderProducerLink } from "@/lib/shop/shop-producer-link";
@@ -30,7 +30,7 @@ interface HeaderProps {
   popularCollections: HeaderProducerLink[];
   shopSubmenu: { sv: ShopNavLink[]; en: ShopNavLink[] };
   shopMega: { sv: MegaMenuColumn[]; en: MegaMenuColumn[] };
-  menuDirectory?: MenuBDirectory | null;
+  menuDirectory?: MenuBDirectorySummary | null;
   isDirtywineSite: boolean;
   initialLogos?: SiteLogos;
 }
