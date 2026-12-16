@@ -1,4 +1,8 @@
 import Link from "next/link";
+import {
+  grapeIndexPathForLocale,
+  grapesDirectoryContentForLocale,
+} from "@/lib/i18n/grapes-directory";
 import { Suspense } from "react";
 
 import ProductList from "@/app/vin/components/product-list";
@@ -286,8 +290,19 @@ export async function MainShopContent({
         <ShopRegionLinks
           locale={locale}
           links={regionLinks}
-          className="mt-4 mb-6"
+          className={isB2BSite ? "mt-4 mb-6" : "mt-4"}
         />
+        {isB2BSite ? null : (
+          <p className="mt-3 mb-6 text-sm">
+            <Link
+              href={grapeIndexPathForLocale(locale)}
+              prefetch={false}
+              className="underline underline-offset-4 hover:text-foreground/70"
+            >
+              {grapesDirectoryContentForLocale(locale).linkLabel}
+            </Link>
+          </p>
+        )}
       </div>
       <ProductList
         collection={storeCatalog.rootCategoryId}

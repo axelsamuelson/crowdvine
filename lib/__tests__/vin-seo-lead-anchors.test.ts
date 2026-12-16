@@ -42,7 +42,7 @@ describe("/vin SEO lead + guide anchors (step 1)", () => {
   it("removes the direct-Languedoc buy claim and aligns additives with the guide", () => {
     const content = getShopRootNaturalWineContent("sv");
     expect(content.intro).toBe(
-      "Här hittar du naturvin online från små producenter i hela Frankrike, från Languedoc och Loire till Jura och Beaujolais. Allt samlas på delade pallar och levereras inom Sverige. Hemleverans i Stockholm och i resten av Sverige.",
+      "Här kan du köpa naturvin online från små producenter i hela Frankrike, från Languedoc och Loire till Jura och Beaujolais. Allt samlas på delade pallar och levereras inom Sverige. Hemleverans i Stockholm och i resten av Sverige.",
     );
     expect(content.intro).not.toMatch(/Alsace/i);
     expect(content.intro).not.toMatch(/köper vi direkt|direkt av producenterna/i);

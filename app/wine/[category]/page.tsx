@@ -56,6 +56,8 @@ import { CategoryPillLinks } from "@/components/shop/category-pill-links";
 import { renderArticleRichText } from "@/lib/guides/article-guide-shell";
 import { RegionProducerLinks } from "@/components/shop/region-producer-links";
 import { isWineRegionBelowIndexMinimum } from "@/lib/wine-region-live-counts";
+import { isGrapeBelowIndexMinimum } from "@/lib/seo/grape-indexability";
+import { isGrapeOnlyCategory } from "@/lib/wine-grape-categories";
 import {
   WINE_CATEGORIES_EN,
   wineCategoryCatalogFilters,
@@ -97,6 +99,10 @@ export async function buildWineCategoryMetadata(
       isWineRegionShopCategory(category) && category.filter.wineRegion
         ? await isWineRegionBelowIndexMinimum(category.filter.wineRegion)
         : false;
+    const grapeBelowIndexMinimum =
+      !isB2BSite && isGrapeOnlyCategory(category) && category.filter.filterGrape
+        ? await isGrapeBelowIndexMinimum(category.filter.filterGrape)
+        : false;
     const config = isB2BSite ? DIRTY_WINE_CONFIG : getPublicSiteConfig();
     const hasProducts = await catalogHasProducts({
       ...wineCategoryCatalogFilters(category.filter),
@@ -121,8 +127,9 @@ export async function buildWineCategoryMetadata(
         emptyListing: !hasProducts,
         thinDynamicGrape: isThinDynamicGrapeCategory(category),
         regionBelowIndexMinimum,
+        grapeBelowIndexMinimum,
       }),
-      alternates: isB2BSite
+      alternates: isB2BSite || grapeBelowIndexMinimum
         ? { canonical: canonicalUrl }
         : {
             canonical: canonicalUrl,

@@ -4,6 +4,10 @@ import { SidebarLinks } from "./sidebar/product-sidebar-links";
 import { FooterLogoSvg } from "./footer-logo-svg";
 import Link from "next/link";
 import { SYSTEMBOLAGET_BEST_UPLINK } from "@/lib/guides/systembolaget-list-links";
+import {
+  grapeIndexPathForLocale,
+  grapesDirectoryContentForLocale,
+} from "@/lib/i18n/grapes-directory";
 import { useTranslations } from "@/lib/hooks/use-translations";
 import { useLocalizedPaths } from "@/lib/hooks/use-localized-paths";
 import { FooterShoppingContext } from "@/components/market/header-shopping-context";
@@ -76,6 +80,13 @@ export function Footer({ initialLogos }: { initialLogos?: SiteLogos }) {
                       </a>
                     ) : (
                       <>
+                        <Link
+                          href={grapeIndexPathForLocale(paths.shop.startsWith("/wine") ? "en" : "sv")}
+                          prefetch={false}
+                          className="text-sm text-background/70 hover:text-background transition-colors hover:underline"
+                        >
+                          {grapesDirectoryContentForLocale(paths.shop.startsWith("/wine") ? "en" : "sv").linkLabel}
+                        </Link>
                         <Link
                           href={paths.about}
                           className="text-sm text-background/70 hover:text-background transition-colors hover:underline"
