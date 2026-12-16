@@ -261,6 +261,15 @@ export function registerTaskTools(server: McpServer, sb: SupabaseClient) {
             .select(MCP_ADMIN_TASK_SELECT_LIST)
             .single();
           if (error) throw new Error(error.message);
+          if (rest.status === "done") {
+            // Closing a task is when the learning is fresh: ask for it here,
+            // so PACT NS grows from normal work without a separate schedule.
+            return {
+              ...data,
+              pact_ns:
+                "Tasken är klar. Logga det du lärde dig med log_learning (task_id = denna task) och beslut Axel fattade med log_decision. Uppdatera områdets sammanfattning med set_area_brief om get_area_brief bad om det.",
+            };
+          }
           return data;
         },
       );

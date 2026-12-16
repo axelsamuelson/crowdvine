@@ -73,3 +73,12 @@ Scopes: `ns:read`, `ns:write` (default) give PACT NS, Fråga Axel and the agent 
 ## Names
 
 `ops_agents` is the only registry of agent names. Grok bots and Claude skill personas share some names for different roles (Hugo, Saga, Oscar, Alex); in PACT NS a name always means the `ops_agents` entry. Claude skills are referred to by skill name (e.g. `pact-cto`).
+
+## Underhåll utan schema
+
+PACT NS sköts som en del av det vanliga arbetet, inte av ett schemalagt jobb:
+
+- `get_area_brief` returnerar `underhall` när sammanfattningen saknas eller är äldre än områdets nyaste post, och listar poster vars `review_by` har passerat (`att_ompröva`). Den som arbetar i området gör punkterna när arbetet är klart.
+- `log_learning`, `add_source`, `log_decision` och `propose_rule` returnerar `liknande_poster` när aktiva poster i samma område matchar titeln. Skribenten slår ihop dubbletter med `update_entry` och flaggar motsägelser med `flag_conflict`.
+- `update_task` med status `done` påminner om att logga lärdomar och beslut.
+- Regeln "Nya lärdomar dokumenteras alltid i PACT NS" (bekräftad av Axel 2026-12-15) gäller alla agenter.
