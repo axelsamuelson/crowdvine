@@ -415,3 +415,22 @@ describe("PACT NS over HTTP with an agent key", () => {
     expect(audit?.payload).toMatchObject({ tool_name: "log_learning", actor: "agent:Pierre" });
   });
 });
+
+describe("PACT NS upkeep without a schedule", () => {
+  it("similarHint is empty without matches and tells the writer what to do with matches", async () => {
+    const { similarHint } = await import("@/lib/ns/entries");
+    expect(similarHint([])).toEqual({});
+    const hint = similarHint([
+      { id: "a", type: "regel", status: "gällande", title: "X", summary: null, confirmed_by_axel: true },
+    ]);
+    expect(hint.liknande_poster).toHaveLength(1);
+    expect(hint.att_gora).toContain("flag_conflict");
+  });
+
+  it("findSimilarEntries never throws and skips titles with too few words", async () => {
+    const { findSimilarEntries } = await import("@/lib/ns/entries");
+    const broken = { from: () => { throw new Error("db down"); } } as never;
+    expect(await findSimilarEntries(broken, { title: "Menyn länkar för mycket", area: "seo", excludeId: "x" })).toEqual([]);
+    expect(await findSimilarEntries(broken, { title: "UPS", area: "seo", excludeId: "x" })).toEqual([]);
+  });
+});

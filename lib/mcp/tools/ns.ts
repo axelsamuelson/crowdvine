@@ -16,6 +16,7 @@ import {
 import { checkNsContent } from "@/lib/ns/content-guard";
 import {
   NsError,
+  findSimilarEntries,
   getAreaBrief,
   getEntry,
   getEntryHistory,
@@ -23,6 +24,7 @@ import {
   listEntries,
   markSuperseded,
   searchEntries,
+  similarHint,
   updateEntryLocked,
   validateEntryPatch,
   type NsEntryRow,
@@ -204,6 +206,20 @@ async function insertQuestion(
   return data;
 }
 
+/** Return the new entry plus any similar active entries, so the writer can merge or flag. */
+async function withSimilar<T extends Record<string, unknown>>(
+  sb: SupabaseClient,
+  created: NsEntryRow,
+  extra: T,
+) {
+  const similar = await findSimilarEntries(sb, {
+    title: created.title,
+    area: created.area ?? null,
+    excludeId: created.id,
+  });
+  return { entry: created, ...extra, ...similarHint(similar) };
+}
+
 function questionCompany(company?: string): "pact" | "dirtywine" | undefined {
   return company === "pact" || company === "dirtywine" ? company : undefined;
 }
@@ -333,12 +349,13 @@ export function registerNsTools(server: McpServer, sb: SupabaseClient) {
     async (p) =>
       mcpWriteTool(sb, "log_learning", p as Record<string, unknown>, async () => {
         const src = await resolveNsSource(sb, p);
-        return insertEntry(sb, {
+        const created = await insertEntry(sb, {
           ...p,
           ...src,
           type: "lärdom",
           status: p.status ?? "gällande",
         });
+        return withSimilar(sb, created, {});
       }),
   );
 
@@ -357,12 +374,13 @@ export function registerNsTools(server: McpServer, sb: SupabaseClient) {
       mcpWriteTool(sb, "add_source", p as Record<string, unknown>, async () => {
         const src = await resolveNsSource(sb, p);
         const { kind, ...rest } = p;
-        return insertEntry(sb, {
+        const created = await insertEntry(sb, {
           ...rest,
           ...src,
           type: kind ?? "underlag",
           status: p.status ?? "gällande",
         });
+        return withSimilar(sb, created, {});
       }),
   );
 
@@ -439,7 +457,7 @@ export function registerNsTools(server: McpServer, sb: SupabaseClient) {
         const superseded = old
           ? await markSuperseded(sb, old, created.id, changedBy(src))
           : undefined;
-        return { entry: created, superseded };
+        return withSimilar(sb, created, { superseded });
       }),
   );
 
@@ -485,7 +503,7 @@ export function registerNsTools(server: McpServer, sb: SupabaseClient) {
           task_id: p.task_id,
           project_id: p.project_id,
         });
-        return { entry: created, question };
+        return withSimilar(sb, created, { question });
       }),
   );
 

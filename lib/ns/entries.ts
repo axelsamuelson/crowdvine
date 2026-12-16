@@ -426,13 +426,74 @@ export async function searchEntries(sb: SupabaseClient, f: SearchFilters) {
   return { entries: fb ?? [], mode: "substring" as const };
 }
 
+export type SimilarEntry = {
+  id: string;
+  type: NsEntryType;
+  status: string;
+  title: string;
+  summary: string | null;
+  confirmed_by_axel: boolean;
+};
+
+/**
+ * Active entries in the same area whose text matches every word of `title`.
+ * Used after each write so the writer can merge duplicates or flag contradictions
+ * while the context is fresh. Never throws: a failed lookup only means no hint.
+ */
+export async function findSimilarEntries(
+  sb: SupabaseClient,
+  f: { title: string; area: NsArea | null; excludeId: string; limit?: number },
+): Promise<SimilarEntry[]> {
+  try {
+    const words = f.title
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter((w) => w.length >= 4)
+      .slice(0, 6);
+    if (words.length < 2) return [];
+    const tsq = words.map((w) => `${w}:*`).join(" & ");
+    let q = sb
+      .from("ns_entries")
+      .select("id, type, status, title, summary, confirmed_by_axel")
+      .not("status", "in", "(ersatt,avvisad)")
+      .neq("id", f.excludeId)
+      .neq("type", "sammanfattning");
+    if (f.area) q = q.eq("area", f.area);
+    const { data, error } = await q
+      .textSearch("search", tsq, { config: "swedish" })
+      .limit(f.limit ?? 5);
+    if (error || !data) return [];
+    return data as SimilarEntry[];
+  } catch {
+    return [];
+  }
+}
+
+export function similarHint(similar: SimilarEntry[]) {
+  if (similar.length === 0) return {};
+  return {
+    liknande_poster: similar,
+    att_gora:
+      "Det finns liknande poster. Säger din nya post samma sak: slå ihop med update_entry och markera den nya som ersatt. Säger den emot en regel eller ett beslut: flagga med flag_conflict. Kompletterar den: låt båda stå.",
+  };
+}
+
 export async function getAreaBrief(
   sb: SupabaseClient,
   area: NsArea,
   company: NsCompany,
 ) {
-  const [summaryRes, rulesRes, decisionsRes, openRes, conflictRes, reviewRes] =
-    await Promise.all([
+  const today = new Date().toISOString().slice(0, 10);
+  const [
+    summaryRes,
+    rulesRes,
+    decisionsRes,
+    openRes,
+    conflictRes,
+    reviewRes,
+    learningsRes,
+    newestRes,
+  ] = await Promise.all([
       sb
         .from("ns_entries")
         .select("id, title, body, source_agent, version, updated_at")
@@ -476,30 +537,82 @@ export async function getAreaBrief(
         .limit(20),
       sb
         .from("ns_entries")
-        .select("id", { count: "exact", head: true })
+        .select("id, type, title, review_by, version")
         .eq("area", area)
         .not("status", "in", "(ersatt,avvisad)")
-        .lte("review_by", new Date().toISOString().slice(0, 10))
-        .or(companyFilter(company)),
+        .lte("review_by", today)
+        .or(companyFilter(company))
+        .limit(10),
+      sb
+        .from("ns_entries")
+        .select("id, title, summary, source_agent, updated_at")
+        .eq("area", area)
+        .eq("type", "lärdom")
+        .eq("status", "gällande")
+        .or(companyFilter(company))
+        .order("updated_at", { ascending: false })
+        .limit(10),
+      sb
+        .from("ns_entries")
+        .select("updated_at")
+        .eq("area", area)
+        .neq("type", "sammanfattning")
+        .not("status", "in", "(ersatt,avvisad)")
+        .or(companyFilter(company))
+        .order("updated_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
     ]);
 
-  for (const r of [summaryRes, rulesRes, decisionsRes, openRes, conflictRes, reviewRes]) {
+  for (const r of [
+    summaryRes,
+    rulesRes,
+    decisionsRes,
+    openRes,
+    conflictRes,
+    reviewRes,
+    learningsRes,
+    newestRes,
+  ]) {
     if (r.error) throw new NsError(r.error.message);
+  }
+
+  const summary = summaryRes.data as { updated_at: string } | null;
+  const newest = (newestRes.data as { updated_at: string } | null)?.updated_at ?? null;
+  const summaryStale = Boolean(summary && newest && newest > summary.updated_at);
+  const toReview = reviewRes.data ?? [];
+
+  // Upkeep happens as part of normal work: whoever reads the brief and is about to
+  // work in the area is asked to fix what is missing or stale, no schedule needed.
+  const underhall: string[] = [];
+  if (!summary) {
+    underhall.push(
+      "Området saknar sammanfattning. Skriv en med set_area_brief utifrån reglerna, besluten och lärdomarna nedan (högst en sida, ändra inte innebörden i det Axel bekräftat).",
+    );
+  } else if (summaryStale) {
+    underhall.push(
+      "Sammanfattningen är äldre än områdets nyaste post. Uppdatera den med set_area_brief när ditt arbete är klart.",
+    );
+  }
+  if (toReview.length > 0) {
+    underhall.push(
+      "Posterna i att_ompröva har passerat sitt granskningsdatum. Rör ditt arbete dem: kontrollera att de stämmer och uppdatera dem eller sätt nytt review_by med update_entry. Kan du inte avgöra: fråga Axel med ask_axel.",
+    );
   }
 
   return {
     area,
     company,
     sammanfattning: summaryRes.data ?? null,
-    sammanfattning_saknas: summaryRes.data
-      ? undefined
-      : "Området har ingen sammanfattning ännu. Områdets ägare skriver en med set_area_brief.",
+    sammanfattning_inaktuell: summaryStale || undefined,
     regler: rulesRes.data ?? [],
     senaste_beslut: decisionsRes.data ?? [],
+    senaste_lardomar: learningsRes.data ?? [],
     konflikter: conflictRes.data ?? [],
+    att_ompröva: toReview,
     antal_oppna_forslag: openRes.count ?? 0,
-    antal_att_ompröva: reviewRes.count ?? 0,
+    underhall: underhall.length > 0 ? underhall : undefined,
     lasordning:
-      "Följ sammanfattningen och reglerna. Säger uppdraget emot en regel: fråga Axel med ask_axel i stället för att välja själv. Logga beslut och lärdomar när arbetet är klart.",
+      "Följ sammanfattningen och reglerna. Säger uppdraget emot en regel: fråga Axel med ask_axel i stället för att välja själv. När arbetet är klart: logga beslut och nya lärdomar, och gör punkterna i underhall om de finns.",
   };
 }
