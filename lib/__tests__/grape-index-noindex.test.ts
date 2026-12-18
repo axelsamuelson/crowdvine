@@ -1,14 +1,7 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import {
-  grapeIndexPathForLocale,
-  grapeIndexUrls,
-  grapesDirectoryContentForLocale,
-  isGrapeIndexPath,
-  switchGrapeIndexPath,
-} from "@/lib/i18n/grapes-directory";
 import { categoryPageRobots, NOINDEX_FOLLOW_ROBOTS } from "@/lib/seo/noindex-robots";
 import {
   GRAPE_INDEX_MIN_LIVE,
@@ -41,60 +34,41 @@ describe("thin grape pages (Axel 2026-12-15)", () => {
   });
 });
 
-describe("grape index pages", () => {
-  it("has one path per locale with hreflang pair and language switch", () => {
-    expect(grapeIndexPathForLocale("sv")).toBe("/vin/druvor");
-    expect(grapeIndexPathForLocale("en")).toBe("/wine/grapes");
-    expect(grapeIndexUrls("https://pactwines.com")).toEqual({
-      sv: "https://pactwines.com/vin/druvor",
-      en: "https://pactwines.com/wine/grapes",
-      xDefault: "https://pactwines.com/wine/grapes",
-    });
-    expect(switchGrapeIndexPath("/vin/druvor", "en")).toBe("/wine/grapes");
-    expect(switchGrapeIndexPath("/wine/grapes", "sv")).toBe("/vin/druvor");
-    expect(switchGrapeIndexPath("/vin/gamay", "en")).toBeNull();
+describe("no grape directory (Axel 2026-12-18)", () => {
+  it("does not ship /vin/druvor or /wine/grapes routes or helpers", () => {
+    expect(existsSync(resolve(process.cwd(), "app/vin/druvor/page.tsx"))).toBe(false);
+    expect(existsSync(resolve(process.cwd(), "app/wine/grapes/page.tsx"))).toBe(false);
+    expect(existsSync(resolve(process.cwd(), "lib/i18n/grapes-directory.ts"))).toBe(false);
+    expect(existsSync(resolve(process.cwd(), "lib/i18n/grapes-directory-page.tsx"))).toBe(
+      false,
+    );
   });
 
-  it("keeps the lead within 40 to 80 words and free of unsourced claims", () => {
-    for (const locale of ["sv", "en"] as const) {
-      const { lead, heading, linkLabel } = grapesDirectoryContentForLocale(locale);
-      const words = lead.split(/\s+/).filter(Boolean).length;
-      expect(words).toBeGreaterThanOrEqual(40);
-      expect(words).toBeLessThanOrEqual(80);
-      expect(lead).not.toMatch(/utan tillsatser|direkt|without additives|direct/i);
-      expect(heading).toBe(locale === "sv" ? "Druvor i naturvin" : "Grapes in natural wine");
-      expect(linkLabel).toBe(locale === "sv" ? "Alla druvor" : "All grapes");
-    }
-  });
-
-  it("uses Alla naturviner as the SV shop breadcrumb (Alex SEO-OK 2026-12-18)", () => {
-    expect(grapesDirectoryContentForLocale("sv").shopLabel).toBe("Alla naturviner");
-    expect(grapesDirectoryContentForLocale("en").shopLabel).toBe("Shop");
-  });
-
-  it("treats /vin/druvor and /wine/grapes as full-width grape index paths", () => {
-    expect(isGrapeIndexPath("/vin/druvor")).toBe(true);
-    expect(isGrapeIndexPath("/wine/grapes")).toBe(true);
-    expect(isGrapeIndexPath("/vin/gamay")).toBe(false);
-  });
-
-  it("puts Alla druvor / All grapes in its own pill row below region chips", () => {
-    const src = readFileSync(
+  it("does not link /vin/druvor or /wine/grapes from shop root, footer, or sitemap", () => {
+    const shopSrc = readFileSync(
       resolve(process.cwd(), "app/vin/components/main-shop-content.tsx"),
       "utf8",
     );
-    expect(src).toMatch(/data-testid="shop-grape-index-chip"/);
-    expect(src).toMatch(/grapeIndexPathForLocale\(locale\)/);
-    expect(src).toMatch(/grapesDirectoryContentForLocale\(locale\)\.linkLabel/);
-    // Own row — not appended into ShopRegionLinks links array.
-    const regionCall = src.match(
-      /<ShopRegionLinks[\s\S]*?\/>/,
-    )?.[0];
-    expect(regionCall).toBeTruthy();
-    expect(regionCall).toContain("links={regionLinks}");
-    expect(regionCall).not.toMatch(/slug:\s*"grape-index"/);
-    expect(src).toMatch(
-      /border border-\[#c6c6c6\] bg-white px-4 text-sm font-medium/,
+    const footerSrc = readFileSync(
+      resolve(process.cwd(), "components/layout/footer.tsx"),
+      "utf8",
     );
+    const sitemapSrc = readFileSync(
+      resolve(process.cwd(), "lib/sitemap-entries.ts"),
+      "utf8",
+    );
+    const layoutSrc = readFileSync(
+      resolve(process.cwd(), "components/shop/shop-layout-client.tsx"),
+      "utf8",
+    );
+
+    for (const src of [shopSrc, footerSrc, sitemapSrc, layoutSrc]) {
+      expect(src).not.toMatch(/\/vin\/druvor/);
+      expect(src).not.toMatch(/\/wine\/grapes/);
+      expect(src).not.toMatch(/grapes-directory/);
+      expect(src).not.toMatch(/grapeIndexPathForLocale/);
+    }
+    expect(shopSrc).not.toMatch(/Alla druvor|All grapes|shop-grape-index-chip/);
+    expect(footerSrc).not.toMatch(/Alla druvor|All grapes/);
   });
 });

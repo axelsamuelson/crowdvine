@@ -5,8 +5,9 @@ import { WINE_REGION_INDEX_MIN_LIVE } from "@/lib/wine-regions";
 /**
  * Grape pages follow the same rule as region pages (Axel 2026-12-15): with fewer
  * than this many live wines a grape page is thin, so it is noindex,follow, left
- * out of the sitemap, the menu and the grape index, and has no hreflang. It flips
- * back automatically when the assortment reaches the threshold.
+ * out of the sitemap and the menu, and has no hreflang. It flips back
+ * automatically when the assortment reaches the threshold.
+ * There is no grape directory (/vin/druvor, /wine/grapes) — Axel 2026-12-18.
  */
 export const GRAPE_INDEX_MIN_LIVE = WINE_REGION_INDEX_MIN_LIVE;
 

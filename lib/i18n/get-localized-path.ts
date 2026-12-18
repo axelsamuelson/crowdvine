@@ -2,7 +2,6 @@ import { switchAboutPath } from "@/lib/i18n/about-page-content";
 import type { AppLocale } from "@/lib/i18n/locale";
 import { switchLegalPath } from "@/lib/i18n/legal-paths";
 import { switchProducersDirectoryPath } from "@/lib/i18n/producers-directory";
-import { switchGrapeIndexPath } from "@/lib/i18n/grapes-directory";
 import {
   homePathForLocale,
   switchProductOrProducerPath,
@@ -46,9 +45,6 @@ export function getLocalizedPath(
 
   const producerBoxes = switchProducerBoxesPath(pathname, newLocale);
   if (producerBoxes) return producerBoxes;
-
-  const grapeIndex = switchGrapeIndexPath(pathname, newLocale);
-  if (grapeIndex) return grapeIndex;
 
   const wineRegion = switchWineRegionPath(pathname, newLocale);
   if (wineRegion) return wineRegion;

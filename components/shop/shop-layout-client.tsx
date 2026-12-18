@@ -9,7 +9,6 @@ import { MobileFilters } from "@/app/vin/components/mobile-filters";
 import type { ShopProducerLink } from "@/lib/shop/shop-producer-link";
 import type { PriceSourceForFilter } from "@/app/vin/components/competitor-filter";
 import { ProductsProvider } from "@/components/shop/products-provider";
-import { isGrapeIndexPath } from "@/lib/i18n/grapes-directory";
 import { isProducerBoxesPath } from "@/lib/producer-boxes/config";
 import { isShopFullBleedPath } from "@/lib/stockholm-delivery-landing/config";
 
@@ -52,9 +51,9 @@ export function ShopLayoutClient({
     );
   }
 
-  // Producer-box landing and grape index: no filter column / mobile Filter
-  // row — full content width (boxes: Inès 2026-12-14; grapes: Inès 2026-12-18).
-  if (isProducerBoxesPath(pathname) || isGrapeIndexPath(pathname)) {
+  // Producer-box landing: no filter column / mobile Filter row — full content
+  // width (Inès 2026-12-14).
+  if (isProducerBoxesPath(pathname)) {
     return (
       <ProductsProvider initialServerResultsCount={initialResultsCount}>
         <div className="flex flex-col">

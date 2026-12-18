@@ -119,6 +119,9 @@ describe("shop slug resolution", () => {
     await expect(notFoundUnlessShopSlug("random-test-slug-123", "en")).rejects.toThrow(
       "notFound",
     );
+    // No grape directory — these slugs 404 like any unknown collection.
+    await expect(notFoundUnlessShopSlug("druvor", "sv")).rejects.toThrow("notFound");
+    await expect(notFoundUnlessShopSlug("grapes", "en")).rejects.toThrow("notFound");
   });
 
   it("avoids Suspense/loading soft-404 wrappers around shop page children", () => {

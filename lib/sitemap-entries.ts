@@ -47,7 +47,6 @@ import {
   getIndexableGrapes,
   grapeCountFor,
 } from "@/lib/seo/grape-indexability";
-import { grapeIndexPathForLocale } from "@/lib/i18n/grapes-directory";
 import { isGrapeOnlyCategory } from "@/lib/wine-grape-categories";
 import {
   indexableWineRegionPaths,
@@ -130,8 +129,6 @@ function staticPagesForProfile(
     },
     weeklyEntry(`${baseUrl}/producers`, 0.8),
     weeklyEntry(`${baseUrl}/producenter`, 0.8),
-    weeklyEntry(`${baseUrl}${grapeIndexPathForLocale("en")}`, 0.7),
-    weeklyEntry(`${baseUrl}${grapeIndexPathForLocale("sv")}`, 0.7),
     weeklyEntry(`${baseUrl}/about`, 0.5),
     weeklyEntry(`${baseUrl}/om-oss`, 0.5),
     yearlyEntry(`${baseUrl}/villkor`, 0.3),
