@@ -11,6 +11,11 @@ import {
 } from "@/lib/nav/shop-menu-catalog";
 import { SHOP_ROOT_LABEL } from "@/lib/nav/shop-root-label";
 import { PRODUCER_BOXES_PATH } from "@/lib/producer-boxes/config";
+import {
+  GRAPE_INDEX_MIN_LIVE,
+  getGrapeLiveCounts,
+  grapeCountFor,
+} from "@/lib/seo/grape-indexability";
 import { isNoindexCategorySlug } from "@/lib/seo/noindex-robots";
 import { indexableRegionLinksFromCounts } from "@/lib/shop/indexable-region-links";
 import { getCategoryUrlForGrape } from "@/lib/wine-categories";
@@ -132,7 +137,6 @@ function categoryIsListed(
   const category =
     locale === "sv" ? getWineCategorySv(slug) : getWineCategoryEn(slug);
   if (!category) return false;
-  // Thin dynamic grapes are allowed in the menu (Margaux / Meny B).
   if (!catalog) return true;
   return countWinesForFilter(catalog.wines, category.filter) > 0;
 }
@@ -302,7 +306,12 @@ export async function getShopMegaMenu(options?: {
   en: MegaMenuColumn[];
 }> {
   const catalog = await getShopMenuCatalog();
-  const grapeNames = await loadPopularGrapeNames(catalog);
+  // The menu never links to a noindex grape page (Axel 2026-12-15): same live
+  // count source as the grape page robots. Fails closed to no grape links.
+  const grapeCounts = await getGrapeLiveCounts().catch(() => new Map<string, number>());
+  const grapeNames = (await loadPopularGrapeNames(catalog)).filter(
+    (name) => grapeCountFor(grapeCounts, name) >= GRAPE_INDEX_MIN_LIVE,
+  );
   return {
     sv: columnsFromCatalog("sv", catalog, {
       grapeLinks: grapeLinksFromNames("sv", grapeNames, catalog),

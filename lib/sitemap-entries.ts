@@ -42,6 +42,13 @@ import {
 } from "@/lib/sitemap-urls";
 import { getLiveWineRegionCountsMap } from "@/lib/wine-region-live-counts";
 import {
+  GRAPE_INDEX_MIN_LIVE,
+  getGrapeLiveCounts,
+  getIndexableGrapes,
+  grapeCountFor,
+} from "@/lib/seo/grape-indexability";
+import { isGrapeOnlyCategory } from "@/lib/wine-grape-categories";
+import {
   indexableWineRegionPaths,
   WINE_COMBO_INDEX_MIN_LIVE,
 } from "@/lib/wine-regions";
@@ -317,6 +324,11 @@ async function buildSitemapEntriesUncached(
       !(isDirtyWine && STOCKHOLM_DELIVERY_SITEMAP_SLUGS.has(c.slug)),
   );
 
+  // Grape pages: sitemap only with ≥ GRAPE_INDEX_MIN_LIVE live wines (Axel 2026-12-15).
+  const grapeCounts = await getGrapeLiveCounts().catch(() => new Map<string, number>());
+  const grapeIndexable = (c: { filter: { filterGrape?: string } }) =>
+    grapeCountFor(grapeCounts, c.filter.filterGrape ?? "") >= GRAPE_INDEX_MIN_LIVE;
+
   const vinCategories: MetadataRoute.Sitemap = (
     await Promise.all(
       vinCategoryCandidates.map(async (c) => {
@@ -331,6 +343,7 @@ async function buildSitemapEntriesUncached(
           filterWineRegion: c.filter.wineRegion,
           isB2BSite: isDirtyWine,
         };
+        if (isGrapeOnlyCategory(c) && !grapeIndexable(c)) return null;
         if (isColorFarmingComboCategory(c)) {
           const liveCount = await catalogLiveCount(
             filters,
@@ -349,6 +362,7 @@ async function buildSitemapEntriesUncached(
   const wineCategories: MetadataRoute.Sitemap = (
     await Promise.all(
       wineCategoryCandidates.map(async (c) => {
+        if (isGrapeOnlyCategory(c) && !grapeIndexable(c)) return null;
         const hasProducts = await catalogHasProducts({
           filterColor: c.filter.color,
           filterTags: c.filter.tags,
@@ -364,8 +378,19 @@ async function buildSitemapEntriesUncached(
       }),
     )
   ).filter((e): e is NonNullable<typeof e> => e != null);
-  // Dynamic grape PLPs (one-line generated copy) stay out of the sitemap.
-  // Editorial grape pages already land via vinCategories / wineCategories.
+  // Grape PLPs (editorial or generated) with enough live wines. Duplicates of the
+  // editorial grape pages above are removed by dedupeSitemapEntries.
+  const grapePages: MetadataRoute.Sitemap = (
+    await getIndexableGrapes().catch(() => [])
+  ).flatMap((grape) => {
+    const svUrl = `${baseUrl}${grape.hrefSv}`;
+    const enUrl = `${baseUrl}${grape.hrefEn}`;
+    const alternates = languageAlternates(svUrl, enUrl);
+    return [
+      weeklyEntry(svUrl, 0.7, new Date(), alternates),
+      weeklyEntry(enUrl, 0.7, new Date(), alternates),
+    ];
+  });
 
   const producerShopSlugs = (await fetchProducerShopSlugs()).filter((slug) =>
     visibleProducerSlugs ? visibleProducerSlugs.has(slug) : true,
@@ -400,6 +425,7 @@ async function buildSitemapEntriesUncached(
     ...staticPages,
     ...vinCategories,
     ...wineCategories,
+    ...grapePages,
     ...producerShopPages,
     ...regionPages,
     ...winePages,
