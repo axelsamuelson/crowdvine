@@ -21,7 +21,7 @@ const SV: GrapesDirectoryContent = {
   heading: "Druvor i naturvin",
   lead:
     "Här är druvorna i vårt nuvarande sortiment av naturvin, ordnade efter röda, vita och grå druvor. Varje druvsida visar de viner som är gjorda på druvan, och siffran anger hur många viner som finns just nu. Listan följer sortimentet, så druvor tillkommer och försvinner när vinerna ändras.",
-  shopLabel: "Shop",
+  shopLabel: "Alla naturviner",
   breadcrumbLabel: "Druvor",
   groups: {
     red: "Röda druvor",
@@ -58,6 +58,11 @@ export function grapesDirectoryContentForLocale(locale: AppLocale): GrapesDirect
 
 export function grapeIndexPathForLocale(locale: AppLocale): "/vin/druvor" | "/wine/grapes" {
   return locale === "en" ? "/wine/grapes" : "/vin/druvor";
+}
+
+/** Grape index PLP — full-width, no shop filter rail (Inès 2026-12-18). */
+export function isGrapeIndexPath(pathname: string): boolean {
+  return pathname === "/vin/druvor" || pathname === "/wine/grapes";
 }
 
 export function grapeIndexUrls(baseUrl: string) {

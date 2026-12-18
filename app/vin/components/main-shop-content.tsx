@@ -289,20 +289,20 @@ export async function MainShopContent({
         />
         <ShopRegionLinks
           locale={locale}
-          links={regionLinks}
-          className={isB2BSite ? "mt-4 mb-6" : "mt-4"}
+          links={
+            isB2BSite
+              ? regionLinks
+              : [
+                  ...regionLinks,
+                  {
+                    href: grapeIndexPathForLocale(locale),
+                    label: grapesDirectoryContentForLocale(locale).linkLabel,
+                    slug: "grape-index",
+                  },
+                ]
+          }
+          className={isB2BSite ? "mt-4 mb-6" : "mt-4 mb-6"}
         />
-        {isB2BSite ? null : (
-          <p className="mt-3 mb-6 text-sm">
-            <Link
-              href={grapeIndexPathForLocale(locale)}
-              prefetch={false}
-              className="underline underline-offset-4 hover:text-foreground/70"
-            >
-              {grapesDirectoryContentForLocale(locale).linkLabel}
-            </Link>
-          </p>
-        )}
       </div>
       <ProductList
         collection={storeCatalog.rootCategoryId}

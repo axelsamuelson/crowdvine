@@ -4,6 +4,7 @@ import {
   grapeIndexPathForLocale,
   grapeIndexUrls,
   grapesDirectoryContentForLocale,
+  isGrapeIndexPath,
   switchGrapeIndexPath,
 } from "@/lib/i18n/grapes-directory";
 import { categoryPageRobots, NOINDEX_FOLLOW_ROBOTS } from "@/lib/seo/noindex-robots";
@@ -62,5 +63,16 @@ describe("grape index pages", () => {
       expect(heading).toBe(locale === "sv" ? "Druvor i naturvin" : "Grapes in natural wine");
       expect(linkLabel).toBe(locale === "sv" ? "Alla druvor" : "All grapes");
     }
+  });
+
+  it("uses Alla naturviner as the SV shop breadcrumb (Alex SEO-OK 2026-12-18)", () => {
+    expect(grapesDirectoryContentForLocale("sv").shopLabel).toBe("Alla naturviner");
+    expect(grapesDirectoryContentForLocale("en").shopLabel).toBe("Shop");
+  });
+
+  it("treats /vin/druvor and /wine/grapes as full-width grape index paths", () => {
+    expect(isGrapeIndexPath("/vin/druvor")).toBe(true);
+    expect(isGrapeIndexPath("/wine/grapes")).toBe(true);
+    expect(isGrapeIndexPath("/vin/gamay")).toBe(false);
   });
 });

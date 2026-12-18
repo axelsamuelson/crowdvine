@@ -54,7 +54,12 @@ export async function buildGrapesDirectoryMetadata(locale: AppLocale): Promise<M
   };
 }
 
-function groupGrapes(grapes: MenuGrapeEntry[]) {
+type GrapeGroup = {
+  key: (typeof GRAPE_GROUP_ORDER)[number];
+  grapes: MenuGrapeEntry[];
+};
+
+function groupGrapes(grapes: MenuGrapeEntry[]): GrapeGroup[] {
   const groups = new Map<(typeof GRAPE_GROUP_ORDER)[number], MenuGrapeEntry[]>();
   for (const grape of grapes) {
     const key = grape.color ?? "other";
@@ -67,12 +72,56 @@ function groupGrapes(grapes: MenuGrapeEntry[]) {
   );
 }
 
+function GrapeGroupSection({
+  group,
+  locale,
+  content,
+}: {
+  group: GrapeGroup;
+  locale: AppLocale;
+  content: ReturnType<typeof grapesDirectoryContentForLocale>;
+}) {
+  return (
+    <section aria-labelledby={`druvor-${group.key}`}>
+      <h2
+        id={`druvor-${group.key}`}
+        className="mb-3 text-sm font-semibold uppercase tracking-wide"
+      >
+        {content.groups[group.key]}
+      </h2>
+      <ul className="space-y-1.5">
+        {group.grapes.map((grape) => (
+          <li key={grape.name}>
+            <Link
+              href={grapeHref(grape, locale)}
+              prefetch={false}
+              className="flex items-baseline justify-between gap-4 text-sm hover:underline"
+            >
+              <span className="min-w-0">{grape.name}</span>
+              <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
+                {content.wineCount(grape.wineCount)}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export async function renderGrapesDirectoryPage(locale: AppLocale) {
   const content = grapesDirectoryContentForLocale(locale);
   const paths = localizedPathsForLocale(locale);
   const indexPath = grapeIndexPathForLocale(locale);
   const grapes = await getIndexableGrapes().catch(() => [] as MenuGrapeEntry[]);
   const groups = groupGrapes(grapes);
+  // xl: three columns — red | white | grey+other stacked (Inès 2026-12-18).
+  const primaryGroups = groups.filter(
+    (group) => group.key === "red" || group.key === "white",
+  );
+  const stackedGroups = groups.filter(
+    (group) => group.key === "grey" || group.key === "other",
+  );
 
   const breadcrumbJsonLd = {
     "@context": "https://schema.org",
@@ -119,33 +168,27 @@ export async function renderGrapesDirectoryPage(locale: AppLocale) {
         </h1>
         <p className="mb-10 max-w-2xl text-muted-foreground">{content.lead}</p>
 
-        <div className="grid grid-cols-1 gap-10 md:grid-cols-2 xl:grid-cols-4">
-          {groups.map((group) => (
-            <section key={group.key} aria-labelledby={`druvor-${group.key}`}>
-              <h2
-                id={`druvor-${group.key}`}
-                className="mb-3 text-sm font-semibold uppercase tracking-wide"
-              >
-                {content.groups[group.key]}
-              </h2>
-              <ul className="space-y-1.5">
-                {group.grapes.map((grape) => (
-                  <li key={grape.name}>
-                    <Link
-                      href={grapeHref(grape, locale)}
-                      prefetch={false}
-                      className="flex items-baseline justify-between gap-4 text-sm hover:underline"
-                    >
-                      <span>{grape.name}</span>
-                      <span className="text-xs text-muted-foreground">
-                        {content.wineCount(grape.wineCount)}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
+        <div className="grid grid-cols-1 gap-10 md:grid-cols-2 xl:grid-cols-3">
+          {primaryGroups.map((group) => (
+            <GrapeGroupSection
+              key={group.key}
+              group={group}
+              locale={locale}
+              content={content}
+            />
           ))}
+          {stackedGroups.length > 0 ? (
+            <div className="flex flex-col gap-10">
+              {stackedGroups.map((group) => (
+                <GrapeGroupSection
+                  key={group.key}
+                  group={group}
+                  locale={locale}
+                  content={content}
+                />
+              ))}
+            </div>
+          ) : null}
         </div>
       </div>
     </>

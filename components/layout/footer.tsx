@@ -48,7 +48,7 @@ export function Footer({ initialLogos }: { initialLogos?: SiteLogos }) {
               {/* Sticky ATC hides when this nav enters the viewport (never cover Navigation/Guider). */}
               <nav
                 aria-labelledby="footer-navigation-label"
-                className="min-w-0"
+                className="shrink-0"
                 data-sticky-hide-sentinel=""
               >
                 <div className="flex flex-col gap-3">
@@ -61,20 +61,20 @@ export function Footer({ initialLogos }: { initialLogos?: SiteLogos }) {
                   <div className="flex flex-col gap-2">
                     <Link
                       href={paths.home}
-                      className="text-sm text-background/70 hover:text-background transition-colors hover:underline"
+                      className="whitespace-nowrap text-sm text-background/70 hover:text-background transition-colors hover:underline"
                     >
                       {t("common.home")}
                     </Link>
                     <Link
                       href={paths.shop}
-                      className="text-sm text-background/70 hover:text-background transition-colors hover:underline"
+                      className="whitespace-nowrap text-sm text-background/70 hover:text-background transition-colors hover:underline"
                     >
                       {t("common.shop")}
                     </Link>
                     {isDirtywineSite ? (
                       <a
                         href={`mailto:${DIRTYWINE_CONTACT_EMAIL}`}
-                        className="text-sm text-background/70 hover:text-background transition-colors hover:underline"
+                        className="whitespace-nowrap text-sm text-background/70 hover:text-background transition-colors hover:underline"
                       >
                         Kontakt
                       </a>
@@ -83,19 +83,19 @@ export function Footer({ initialLogos }: { initialLogos?: SiteLogos }) {
                         <Link
                           href={grapeIndexPathForLocale(paths.shop.startsWith("/wine") ? "en" : "sv")}
                           prefetch={false}
-                          className="text-sm text-background/70 hover:text-background transition-colors hover:underline"
+                          className="whitespace-nowrap text-sm text-background/70 hover:text-background transition-colors hover:underline"
                         >
                           {grapesDirectoryContentForLocale(paths.shop.startsWith("/wine") ? "en" : "sv").linkLabel}
                         </Link>
                         <Link
                           href={paths.about}
-                          className="text-sm text-background/70 hover:text-background transition-colors hover:underline"
+                          className="whitespace-nowrap text-sm text-background/70 hover:text-background transition-colors hover:underline"
                         >
                           {t("common.about")}
                         </Link>
                         <Link
                           href="/profile"
-                          className="text-sm text-background/70 hover:text-background transition-colors hover:underline"
+                          className="whitespace-nowrap text-sm text-background/70 hover:text-background transition-colors hover:underline"
                         >
                           {t("common.profile")}
                         </Link>
