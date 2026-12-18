@@ -39,8 +39,12 @@ describe("Dirty Wine footer Kontakt link", () => {
   });
 
   it("styles Kontakt like Hem/Butik footer text links", () => {
+    // Navigation column links share whitespace-nowrap (Inès 2026-12-18: Alla druvor).
     expect(footerSrc).toMatch(
-      /mailto:\$\{DIRTYWINE_CONTACT_EMAIL\}[\s\S]*?className="text-sm text-background\/70 hover:text-background transition-colors hover:underline"[\s\S]*?Kontakt/,
+      /mailto:\$\{DIRTYWINE_CONTACT_EMAIL\}[\s\S]*?className="whitespace-nowrap text-sm text-background\/70 hover:text-background transition-colors hover:underline"[\s\S]*?Kontakt/,
+    );
+    expect(footerSrc).toMatch(
+      /t\("common\.home"\)[\s\S]*?className="whitespace-nowrap text-sm text-background\/70/,
     );
   });
 
