@@ -242,11 +242,7 @@ export function ShopMegaMenu({
               : null}
             <a
               href={
-                allView === "producers"
-                  ? paths.producers
-                  : locale === "en"
-                    ? "/wine/grapes"
-                    : "/vin/druvor"
+                allView === "producers" ? paths.producers : paths.shop
               }
               className="ml-2 underline underline-offset-4"
             >
@@ -255,8 +251,8 @@ export function ShopMegaMenu({
                   ? "All producers"
                   : "Alla producenter"
                 : locale === "en"
-                  ? "All grapes"
-                  : "Alla druvor"}
+                  ? "All wines"
+                  : "Alla viner"}
             </a>
           </p>
         ) : allView === "producers" && lists ? (

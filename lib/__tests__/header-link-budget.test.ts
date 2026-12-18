@@ -72,8 +72,13 @@ describe("header link budget (prompt 2, Axel/Grok 2026-12-15)", () => {
     expect(hrefs.some((h) => h.startsWith("/vin/producent-"))).toBe(false);
   });
 
-  it("links to the producer and grape indexes instead", () => {
-    expect(renderHeader("/vin").hrefs).toEqual(expect.arrayContaining(["/vin/druvor", "/producenter"]));
-    expect(renderHeader("/wine").hrefs).toEqual(expect.arrayContaining(["/wine/grapes", "/producers"]));
+  it("links to the producer index and never to dropped grape directories", () => {
+    const sv = renderHeader("/vin").hrefs;
+    const en = renderHeader("/wine").hrefs;
+    expect(sv).toEqual(expect.arrayContaining(["/producenter"]));
+    expect(en).toEqual(expect.arrayContaining(["/producers"]));
+    expect(sv.some((h) => h === "/vin/druvor" || h.startsWith("/vin/druvor/"))).toBe(false);
+    expect(en.some((h) => h === "/wine/grapes" || h.startsWith("/wine/grapes/"))).toBe(false);
   });
 });
+

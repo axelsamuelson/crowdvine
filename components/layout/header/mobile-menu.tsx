@@ -354,9 +354,6 @@ export function MobileMenu({
             </a>
           ))}
           <a href={paths.shop}>{t("nav.shopAll")}</a>
-          <a href={locale === "en" ? "/wine/grapes" : "/vin/druvor"}>
-            {t("nav.allGrapes")}
-          </a>
           <a href={paths.producers}>{t("nav.allProducers")}</a>
           <a href={BOX_PATH[locale]}>{t("nav.boxes")}</a>
           <a href={paths.guides}>{t("nav.guides")}</a>
@@ -775,8 +772,8 @@ export function MobileMenu({
             ) : (
               <p className="px-4 py-6 text-sm text-muted-foreground" role="status">
                 {menuListsLoading ? (locale === "en" ? "Loading…" : "Laddar…") : null}{" "}
-                <a href={(locale === "en" ? "/wine/grapes" : "/vin/druvor")} className="underline underline-offset-4">
-                  {t("nav.allGrapes")}
+                <a href={paths.shop} className="underline underline-offset-4">
+                  {t("nav.shopAll")}
                 </a>
               </p>
             )}
