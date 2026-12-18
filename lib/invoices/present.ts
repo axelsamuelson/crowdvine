@@ -10,6 +10,10 @@ import {
   resolveCompanyOrgNumber,
   resolveCompanyVatNumber,
 } from "@/lib/invoice-sender-constants";
+import {
+  invoiceDocumentCopy,
+  parseInvoiceLanguage,
+} from "@/lib/invoices/document-copy";
 import type { SavedInvoice } from "@/lib/invoices/drafts";
 
 type SenderLike = {
@@ -91,6 +95,8 @@ export function savedInvoiceToInvoiceData(
   const companyName = bill ? text(bill, "company_name") : live?.company_name ?? "";
   const discountType = invoice.discount_type === "amount" ? "amount" : "percentage";
   const discountValue = Number(invoice.discount_value) || 0;
+  const language = parseInvoiceLanguage(invoice.language);
+  const copy = invoiceDocumentCopy(language);
 
   const items: LineItem[] = invoice.lines.map((line) => ({
     id: line.id,
@@ -145,9 +151,10 @@ export function savedInvoiceToInvoiceData(
     clearingNumber: textOf(senderSource, "clearing_number"),
     accountNumber: textOf(senderSource, "account_number"),
     reference: "",
+    language,
     paymentTerms:
       textOf(senderSource, "payment_terms") ||
-      `${invoice.payment_terms_days} dagar`,
+      copy.paymentTermsDays(invoice.payment_terms_days),
     shippingHandlingAmount: 0,
     items,
     notes: invoice.notes ?? "",

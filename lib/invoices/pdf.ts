@@ -1,5 +1,9 @@
 import { jsPDF } from "jspdf";
-import { formatCurrency } from "@/lib/invoice-utils";
+import {
+  formatInvoiceCurrency,
+  invoiceDocumentCopy,
+  parseInvoiceLanguage,
+} from "@/lib/invoices/document-copy";
 import type { SavedInvoice } from "@/lib/invoices/drafts";
 import { savedInvoiceToInvoiceData } from "@/lib/invoices/present";
 import type { InvoiceSenderDefaults } from "@/lib/invoices/sender";
@@ -71,15 +75,12 @@ export function invoiceEmailAttachment(
   };
 }
 
-function money(amount: number, currency: string): string {
-  return formatCurrency(amount, currency).replace(/[\u00a0\u202f]/g, " ");
-}
-
-function formatIsoDate(iso: string): string {
+function formatIsoDate(iso: string, language: "sv" | "en"): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
   if (!match) return iso;
   const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
-  return new Intl.DateTimeFormat("sv-SE", {
+  const locale = invoiceDocumentCopy(language).dateLocale;
+  return new Intl.DateTimeFormat(locale, {
     year: "numeric",
     month: "long",
     day: "numeric",
@@ -87,9 +88,11 @@ function formatIsoDate(iso: string): string {
   }).format(date);
 }
 
-function formatQty(quantity: number): string {
+function formatQty(quantity: number, language: "sv" | "en"): string {
   if (Number.isInteger(quantity)) return String(quantity);
-  return new Intl.NumberFormat("sv-SE", { maximumFractionDigits: 3 }).format(quantity);
+  return new Intl.NumberFormat(invoiceDocumentCopy(language).numberLocale, {
+    maximumFractionDigits: 3,
+  }).format(quantity);
 }
 
 function orgNumberOf(invoice: SavedInvoice): string {
@@ -98,10 +101,14 @@ function orgNumberOf(invoice: SavedInvoice): string {
   return invoice.recipient?.org_number?.trim() ?? "";
 }
 
-function statusBanner(status: SavedInvoice["status"]): string | null {
-  if (status === "draft") return "UTKAST";
-  if (status === "void") return "MAKULERAD";
-  if (status === "paid") return "BETALD";
+function statusBanner(
+  status: SavedInvoice["status"],
+  language: "sv" | "en",
+): string | null {
+  const t = invoiceDocumentCopy(language);
+  if (status === "draft") return t.statusDraft;
+  if (status === "void") return t.statusVoid;
+  if (status === "paid") return t.statusPaid;
   return null;
 }
 
@@ -111,7 +118,11 @@ export function renderInvoicePdf(
   sender: InvoiceSenderDefaults | null,
 ): Uint8Array {
   const data = savedInvoiceToInvoiceData(invoice, sender);
+  const language = parseInvoiceLanguage(invoice.language);
+  const t = invoiceDocumentCopy(language);
   const currency = data.currency || "SEK";
+  const money = (amount: number, curr = currency) =>
+    formatInvoiceCurrency(amount, curr, language).replace(/[\u00a0\u202f]/g, " ");
   const pdf = new jsPDF({ unit: "mm", format: "a4" });
   let y = MARGIN;
 
@@ -140,7 +151,7 @@ export function renderInvoicePdf(
     return lines.length * (size * 0.45);
   };
 
-  const banner = statusBanner(invoice.status);
+  const banner = statusBanner(invoice.status, language);
   if (banner) {
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(11);
@@ -152,20 +163,22 @@ export function renderInvoicePdf(
   pdf.setTextColor(0, 0, 0);
   pdf.setFont("helvetica", "bold");
   pdf.setFontSize(18);
-  pdf.text("Faktura", MARGIN, y);
+  pdf.text(t.title, MARGIN, y);
   y += 7;
 
   const numberLabel = data.invoiceNumber.trim()
-    ? `Fakturanummer: ${data.invoiceNumber}`
-    : "Fakturanummer: saknas (utkast)";
+    ? `${t.invoiceNumber}: ${data.invoiceNumber}`
+    : t.invoiceNumberMissing;
   y += write(numberLabel, MARGIN, 10, "normal", { color: [60, 60, 60] });
   y += 4;
 
   const dateRows: Array<[string, string]> = [
-    ["Datum", formatIsoDate(data.date)],
-    ["Förfallodatum", formatIsoDate(data.dueDate)],
+    [t.date, formatIsoDate(data.date, language)],
+    [t.dueDate, formatIsoDate(data.dueDate, language)],
   ];
-  if (invoice.delivery_date) dateRows.push(["Leveransdatum", formatIsoDate(invoice.delivery_date)]);
+  if (invoice.delivery_date) {
+    dateRows.push([t.deliveryDate, formatIsoDate(invoice.delivery_date, language)]);
+  }
   for (const [label, value] of dateRows) {
     if (!value) continue;
     pdf.setFont("helvetica", "normal");
@@ -204,9 +217,9 @@ export function renderInvoicePdf(
 
   const fromLines = [
     data.companyName,
-    data.companyOrgNumber ? `Org.nr: ${data.companyOrgNumber}` : "",
-    data.companyVatNumber ? `Momsreg.nr: ${data.companyVatNumber}` : "",
-    data.companyExciseNumber ? `Punktskattenummer: ${data.companyExciseNumber}` : "",
+    data.companyOrgNumber ? `${t.orgNumber}: ${data.companyOrgNumber}` : "",
+    data.companyVatNumber ? `${t.vatNumber}: ${data.companyVatNumber}` : "",
+    data.companyExciseNumber ? `${t.exciseNumber}: ${data.companyExciseNumber}` : "",
     data.fromName,
     data.fromEmail,
     data.fromAddress,
@@ -217,16 +230,16 @@ export function renderInvoicePdf(
   const org = orgNumberOf(invoice);
   const toLines = [
     data.toName,
-    org ? `Org.nr: ${org}` : "",
+    org ? `${t.orgNumber}: ${org}` : "",
     data.toAddress,
     [data.toPostalCode, data.toCity].filter(Boolean).join(" "),
     data.toCountry,
     data.toEmail,
-    data.toContactName?.trim() ? `Kontakt: ${data.toContactName}` : "",
+    data.toContactName?.trim() ? `${t.contact}: ${data.toContactName}` : "",
   ].filter((line) => line.trim());
 
-  const leftBottom = block(leftX, y, "FRÅN", fromLines);
-  const rightBottom = block(rightX, y, "FAKTURERA TILL", toLines);
+  const leftBottom = block(leftX, y, t.from.toUpperCase(), fromLines);
+  const rightBottom = block(rightX, y, t.billTo.toUpperCase(), toLines);
   y = Math.max(leftBottom, rightBottom) + 4;
 
   const shipLines = data.shipToName?.trim()
@@ -235,19 +248,19 @@ export function renderInvoicePdf(
         data.shipToAddress,
         [data.shipToPostalCode, data.shipToCity].filter(Boolean).join(" "),
         data.shipToCountry,
-        data.shipToContact?.trim() ? `Kontakt: ${data.shipToContact}` : "",
+        data.shipToContact?.trim() ? `${t.contact}: ${data.shipToContact}` : "",
       ].filter((line) => line.trim())
     : [];
   if (shipLines.length > 0) {
     ensure(8 + shipLines.length * 5);
-    y = block(leftX, y, "LEVERANSADRESS", shipLines) + 4;
+    y = block(leftX, y, t.shipTo.toUpperCase(), shipLines) + 4;
   }
 
-  const paymentReference = invoicePaymentReferenceLine(data.invoiceNumber);
+  const paymentReference = invoicePaymentReferenceLine(data.invoiceNumber, language);
   const payment = [
-    data.clearingNumber?.trim() ? `Clearingnummer: ${data.clearingNumber}` : "",
-    data.accountNumber?.trim() ? `Kontonummer: ${data.accountNumber}` : "",
-    data.paymentTerms?.trim() ? `Betalningsvillkor: ${data.paymentTerms}` : "",
+    data.clearingNumber?.trim() ? `${t.clearingNumber}: ${data.clearingNumber}` : "",
+    data.accountNumber?.trim() ? `${t.accountNumber}: ${data.accountNumber}` : "",
+    data.paymentTerms?.trim() ? `${t.paymentTerms}: ${data.paymentTerms}` : "",
     paymentReference ?? "",
   ].filter(Boolean);
   if (payment.length > 0) {
@@ -255,7 +268,7 @@ export function renderInvoicePdf(
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(9);
     pdf.setTextColor(90, 90, 90);
-    pdf.text("BETALNINGSINFORMATION", MARGIN, y);
+    pdf.text(t.paymentInfo.toUpperCase(), MARGIN, y);
     y += 5;
     for (const line of payment) {
       y += write(line, MARGIN, 10, "normal");
@@ -264,11 +277,11 @@ export function renderInvoicePdf(
   }
 
   const columns = [
-    { label: "Beskrivning", width: 78, align: "left" as const },
-    { label: "Antal", width: 18, align: "right" as const },
-    { label: "Pris", width: 28, align: "right" as const },
-    { label: "Moms", width: 18, align: "right" as const },
-    { label: "Belopp", width: 36, align: "right" as const },
+    { label: t.description, width: 78, align: "left" as const },
+    { label: t.quantity, width: 18, align: "right" as const },
+    { label: t.price, width: 28, align: "right" as const },
+    { label: t.vat, width: 18, align: "right" as const },
+    { label: t.amount, width: 36, align: "right" as const },
   ];
 
   const drawHeader = () => {
@@ -303,7 +316,7 @@ export function renderInvoicePdf(
     pdf.setTextColor(20, 20, 20);
     pdf.text(wrapped, MARGIN, y);
     const cells = [
-      formatQty(line.quantity),
+      formatQty(line.quantity, language),
       money(line.unit_price_ore / 100, currency),
       `${line.vat_rate}%`,
       money(line.line_total_ore / 100, currency),
@@ -324,13 +337,13 @@ export function renderInvoicePdf(
 
   const rates = [...new Set(invoice.lines.map((line) => line.vat_rate))];
   const totals: Array<[string, string, boolean]> = [
-    ["Total exkl. moms", money(invoice.subtotal_ore / 100, currency), false],
+    [t.totalExclVat, money(invoice.subtotal_ore / 100, currency), false],
     [
-      rates.length === 1 ? `Moms ${rates[0]}%` : "Moms",
+      rates.length === 1 ? `${t.vat} ${rates[0]}%` : t.vat,
       money(invoice.vat_ore / 100, currency),
       false,
     ],
-    ["Total inkl. moms", money(invoice.total_ore / 100, currency), true],
+    [t.totalInclVat, money(invoice.total_ore / 100, currency), true],
   ];
   for (const [label, value, strong] of totals) {
     ensure(7);
@@ -348,7 +361,7 @@ export function renderInvoicePdf(
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(9);
     pdf.setTextColor(90, 90, 90);
-    pdf.text("ANTECKNINGAR", MARGIN, y);
+    pdf.text(t.notes.toUpperCase(), MARGIN, y);
     y += 5;
     const noteLines = pdf.splitTextToSize(data.notes, CONTENT_W) as string[];
     ensure(noteLines.length * 4.6);

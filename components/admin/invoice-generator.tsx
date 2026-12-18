@@ -126,6 +126,7 @@ export default function InvoiceGenerator(props?: InvoiceGeneratorProps) {
     taxRate: 25,
     currency: "SEK",
     footer: INVOICE_FOOTER_FALLBACK,
+    language: "sv",
     discountType: "percentage",
     discountValue: 0,
     applyInvoiceDiscountToDiscountedItems: true,
@@ -290,6 +291,7 @@ export default function InvoiceGenerator(props?: InvoiceGeneratorProps) {
       notes: invoiceData.notes.trim() || null,
       discount_type: invoiceData.discountType,
       discount_value: invoiceData.discountValue,
+      language: invoiceData.language ?? "sv",
       ship_to: hasShip
         ? {
             name: invoiceData.shipToName ?? "",
@@ -442,6 +444,7 @@ export default function InvoiceGenerator(props?: InvoiceGeneratorProps) {
       taxRate: 25,
       currency: "SEK",
       footer: applied.footer ?? INVOICE_FOOTER_FALLBACK,
+      language: "sv",
       discountType: "percentage",
       discountValue: 0,
       applyInvoiceDiscountToDiscountedItems: true,
@@ -474,9 +477,27 @@ export default function InvoiceGenerator(props?: InvoiceGeneratorProps) {
         return item;
       });
       setInvoiceData({ ...invoiceData, [field]: value, items: updatedItems } as InvoiceData);
-    } else {
-      setInvoiceData({ ...invoiceData, [field]: value } as InvoiceData);
+      return;
     }
+    if (field === "language") {
+      const language = value === "en" ? "en" : "sv";
+      const autoSv = `${paymentTermsDays} dagar`;
+      const autoEn = `${paymentTermsDays} days`;
+      const currentTerms = invoiceData.paymentTerms.trim();
+      const nextTerms =
+        !currentTerms || currentTerms === autoSv || currentTerms === autoEn
+          ? language === "en"
+            ? autoEn
+            : autoSv
+          : invoiceData.paymentTerms;
+      setInvoiceData({
+        ...invoiceData,
+        language,
+        paymentTerms: nextTerms,
+      });
+      return;
+    }
+    setInvoiceData({ ...invoiceData, [field]: value } as InvoiceData);
   };
 
   const handleItemChange = (id: string, field: string, value: string | number) => {
@@ -908,7 +929,7 @@ export default function InvoiceGenerator(props?: InvoiceGeneratorProps) {
         />
       ) : null}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 max-w-xl">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 max-w-3xl">
         <label className="text-xs text-muted-foreground dark:text-zinc-400">
           Leveransdatum
           <input
@@ -928,6 +949,19 @@ export default function InvoiceGenerator(props?: InvoiceGeneratorProps) {
             onChange={(event) => setPaymentTermsDays(Number(event.target.value) || 0)}
             className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 text-sm text-foreground dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
           />
+        </label>
+        <label className="text-xs text-muted-foreground dark:text-zinc-400">
+          Fakturans språk
+          <select
+            value={invoiceData.language ?? "sv"}
+            onChange={(event) =>
+              handleInvoiceChange("language", event.target.value === "en" ? "en" : "sv")
+            }
+            className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 text-sm text-foreground dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+          >
+            <option value="sv">Svenska</option>
+            <option value="en">English</option>
+          </select>
         </label>
       </div>
 

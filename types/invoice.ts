@@ -15,6 +15,8 @@ export interface InvoiceData {
   invoiceNumber: string;
   date: string;
   dueDate: string;
+  /** Customer-facing document language for preview, PDF and email. */
+  language?: "sv" | "en";
   companyName: string;
   companyLogo: string;
   companyDetails: string;

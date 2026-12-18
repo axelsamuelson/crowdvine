@@ -62,7 +62,7 @@ export async function previewInvoiceSend(
     reply_to: getDirtywineReplyTo(),
     to: defaultInvoiceRecipientEmails(invoice),
     cc: [],
-    subject: invoiceEmailSubject(number),
+    subject: invoiceEmailSubject(number, invoice.language),
     message: defaultInvoiceEmailText(invoice),
     filename: invoicePdfFilename(invoice),
   };
@@ -128,7 +128,7 @@ export async function sendInvoice(
       replyTo: getDirtywineReplyTo(),
       to,
       cc: cc.length > 0 ? cc : undefined,
-      subject: invoiceEmailSubject(number),
+      subject: invoiceEmailSubject(number, invoice.language),
       text: message,
       html: invoiceEmailHtml(message),
       attachments: [

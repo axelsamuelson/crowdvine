@@ -1,5 +1,10 @@
 import type { InvoiceData } from "@/types/invoice";
-import { formatCurrency, formatDate } from "@/lib/invoice-utils";
+import {
+  formatInvoiceCurrency,
+  formatInvoiceDate,
+  invoiceDocumentCopy,
+  parseInvoiceLanguage,
+} from "@/lib/invoices/document-copy";
 import { invoicePaymentReferenceLine } from "@/lib/invoices/status";
 
 interface InvoicePreviewProps {
@@ -32,11 +37,19 @@ export function InvoicePreview({
   calculateTax,
   calculateTotal,
 }: InvoicePreviewProps) {
+  const language = parseInvoiceLanguage(invoiceData.language);
+  const t = invoiceDocumentCopy(language);
+  const money = (amount: number, currency = invoiceData.currency) =>
+    formatInvoiceCurrency(amount, currency, language);
   const showDirtyWineLogo = Boolean(dirtyWineLogoUrl?.trim());
+  const paymentReference = invoicePaymentReferenceLine(
+    invoiceData.invoiceNumber,
+    language,
+  );
+
   return (
     <div className="bg-white text-black p-8 min-h-[29.7cm] w-full">
       <div className="mb-8">
-        {/* First row: Logo and Company Details */}
         <div className="flex justify-between items-start mb-6">
           <div className="flex items-start gap-4">
             {showDirtyWineLogo && (
@@ -60,11 +73,26 @@ export function InvoicePreview({
           </div>
           <div className="text-right">
             {invoiceData.companyName && <p className="font-bold">{invoiceData.companyName}</p>}
-            {(invoiceData.companyOrgNumber?.trim() || invoiceData.companyVatNumber?.trim() || invoiceData.companyExciseNumber?.trim() || invoiceData.companyDetails?.trim()) ? (
+            {(invoiceData.companyOrgNumber?.trim() ||
+              invoiceData.companyVatNumber?.trim() ||
+              invoiceData.companyExciseNumber?.trim() ||
+              invoiceData.companyDetails?.trim()) ? (
               <div className="text-sm text-black/70">
-                {invoiceData.companyOrgNumber?.trim() && <p>Org.nr: {invoiceData.companyOrgNumber}</p>}
-                {invoiceData.companyVatNumber?.trim() && <p>Momsreg.nr: {invoiceData.companyVatNumber}</p>}
-                {invoiceData.companyExciseNumber?.trim() && <p>Punktskattenummer: {invoiceData.companyExciseNumber}</p>}
+                {invoiceData.companyOrgNumber?.trim() && (
+                  <p>
+                    {t.orgNumber}: {invoiceData.companyOrgNumber}
+                  </p>
+                )}
+                {invoiceData.companyVatNumber?.trim() && (
+                  <p>
+                    {t.vatNumber}: {invoiceData.companyVatNumber}
+                  </p>
+                )}
+                {invoiceData.companyExciseNumber?.trim() && (
+                  <p>
+                    {t.exciseNumber}: {invoiceData.companyExciseNumber}
+                  </p>
+                )}
                 {invoiceData.companyDetails?.trim() && (
                   <p className="whitespace-pre-line">{invoiceData.companyDetails}</p>
                 )}
@@ -73,58 +101,88 @@ export function InvoicePreview({
           </div>
         </div>
 
-        {/* Separator line */}
         <div className="w-full h-px bg-gray-200 my-6"></div>
 
-        {/* Second row: Faktura and Dates */}
         <div className="flex justify-between items-start">
           <div>
-            <h1 className="text-2xl font-bold mb-1">Faktura</h1>
-            <p className="text-black/70">Fakturanummer: {invoiceData.invoiceNumber}</p>
+            <h1 className="text-2xl font-bold mb-1">{t.title}</h1>
+            <p className="text-black/70">
+              {t.invoiceNumber}: {invoiceData.invoiceNumber}
+            </p>
           </div>
           <div className="text-right text-sm">
-            <p><span className="font-medium text-black/70">Datum:</span> {formatDate(invoiceData.date)}</p>
-            <p><span className="font-medium text-black/70">Förfallodatum:</span> {formatDate(invoiceData.dueDate)}</p>
+            <p>
+              <span className="font-medium text-black/70">{t.date}:</span>{" "}
+              {formatInvoiceDate(invoiceData.date, language)}
+            </p>
+            <p>
+              <span className="font-medium text-black/70">{t.dueDate}:</span>{" "}
+              {formatInvoiceDate(invoiceData.dueDate, language)}
+            </p>
           </div>
         </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-8 mb-8">
         <div>
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-black/70 mb-2">Från</h2>
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-black/70 mb-2">
+            {t.from}
+          </h2>
           <div className="text-black/70">
             <p className="font-semibold">{invoiceData.fromName}</p>
             <p>{invoiceData.fromEmail}</p>
-            {[invoiceData.fromPostalCode, invoiceData.fromCity, invoiceData.fromCountry].some((s) => s?.trim()) ? (
+            {[invoiceData.fromPostalCode, invoiceData.fromCity, invoiceData.fromCountry].some(
+              (s) => s?.trim(),
+            ) ? (
               <>
                 {invoiceData.fromAddress?.trim() && <p>{invoiceData.fromAddress}</p>}
                 {(invoiceData.fromPostalCode?.trim() || invoiceData.fromCity?.trim()) && (
-                  <p>{[invoiceData.fromPostalCode, invoiceData.fromCity].filter(Boolean).join(" ")}</p>
+                  <p>
+                    {[invoiceData.fromPostalCode, invoiceData.fromCity]
+                      .filter(Boolean)
+                      .join(" ")}
+                  </p>
                 )}
                 {invoiceData.fromCountry?.trim() && <p>{invoiceData.fromCountry}</p>}
               </>
             ) : (
-              invoiceData.fromAddress?.trim() && <p className="whitespace-pre-line">{invoiceData.fromAddress}</p>
+              invoiceData.fromAddress?.trim() && (
+                <p className="whitespace-pre-line">{invoiceData.fromAddress}</p>
+              )
             )}
           </div>
         </div>
         <div className="mt-4 sm:mt-0">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-black/70 mb-2">Fakturera till (Bill To)</h2>
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-black/70 mb-2">
+            {t.billTo}
+          </h2>
           <div className="text-black/70">
-            {invoiceData.toName?.trim() && <p className="font-semibold">{invoiceData.toName}</p>}
-            {[invoiceData.toPostalCode, invoiceData.toCity, invoiceData.toCountry].some((s) => s?.trim()) ? (
+            {invoiceData.toName?.trim() && (
+              <p className="font-semibold">{invoiceData.toName}</p>
+            )}
+            {[invoiceData.toPostalCode, invoiceData.toCity, invoiceData.toCountry].some((s) =>
+              s?.trim(),
+            ) ? (
               <>
                 {invoiceData.toAddress && <p>{invoiceData.toAddress}</p>}
                 {(invoiceData.toPostalCode?.trim() || invoiceData.toCity?.trim()) && (
-                  <p>{[invoiceData.toPostalCode, invoiceData.toCity].filter(Boolean).join(" ")}</p>
+                  <p>
+                    {[invoiceData.toPostalCode, invoiceData.toCity].filter(Boolean).join(" ")}
+                  </p>
                 )}
                 {invoiceData.toCountry?.trim() && <p>{invoiceData.toCountry}</p>}
               </>
             ) : (
-              invoiceData.toAddress && <p className="whitespace-pre-line">{invoiceData.toAddress}</p>
+              invoiceData.toAddress && (
+                <p className="whitespace-pre-line">{invoiceData.toAddress}</p>
+              )
             )}
             {invoiceData.toEmail?.trim() && <p>{invoiceData.toEmail}</p>}
-            {invoiceData.toContactName?.trim() && <p>Kontakt: {invoiceData.toContactName}</p>}
+            {invoiceData.toContactName?.trim() && (
+              <p>
+                {t.contact}: {invoiceData.toContactName}
+              </p>
+            )}
           </div>
         </div>
       </div>
@@ -136,27 +194,41 @@ export function InvoicePreview({
         invoiceData.shipToCity?.trim() ||
         invoiceData.shipToCountry?.trim()) && (
         <div className="mb-8">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-black/70 mb-2">Leveransadress (Ship To)</h2>
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-black/70 mb-2">
+            {t.shipTo}
+          </h2>
           <div className="text-black/70">
             {invoiceData.shipToSameAsBillTo ? (
               <>
                 {invoiceData.toName && <p className="font-semibold">{invoiceData.toName}</p>}
                 {invoiceData.toAddress && <p>{invoiceData.toAddress}</p>}
                 {(invoiceData.toPostalCode?.trim() || invoiceData.toCity?.trim()) && (
-                  <p>{[invoiceData.toPostalCode, invoiceData.toCity].filter(Boolean).join(" ")}</p>
+                  <p>
+                    {[invoiceData.toPostalCode, invoiceData.toCity].filter(Boolean).join(" ")}
+                  </p>
                 )}
                 {invoiceData.toCountry?.trim() && <p>{invoiceData.toCountry}</p>}
-                <p className="text-xs text-black/50 mt-1">Samma som Bill To</p>
+                <p className="text-xs text-black/50 mt-1">{t.sameAsBillTo}</p>
               </>
             ) : (
               <>
-                {invoiceData.shipToName?.trim() && <p className="font-semibold">{invoiceData.shipToName}</p>}
+                {invoiceData.shipToName?.trim() && (
+                  <p className="font-semibold">{invoiceData.shipToName}</p>
+                )}
                 {invoiceData.shipToAddress?.trim() && <p>{invoiceData.shipToAddress}</p>}
                 {(invoiceData.shipToPostalCode?.trim() || invoiceData.shipToCity?.trim()) && (
-                  <p>{[invoiceData.shipToPostalCode, invoiceData.shipToCity].filter(Boolean).join(" ")}</p>
+                  <p>
+                    {[invoiceData.shipToPostalCode, invoiceData.shipToCity]
+                      .filter(Boolean)
+                      .join(" ")}
+                  </p>
                 )}
                 {invoiceData.shipToCountry?.trim() && <p>{invoiceData.shipToCountry}</p>}
-                {invoiceData.shipToContact?.trim() && <p>Kontakt: {invoiceData.shipToContact}</p>}
+                {invoiceData.shipToContact?.trim() && (
+                  <p>
+                    {t.contact}: {invoiceData.shipToContact}
+                  </p>
+                )}
               </>
             )}
           </div>
@@ -169,32 +241,36 @@ export function InvoicePreview({
         invoiceData.paymentTerms?.trim() ||
         invoiceData.invoiceNumber?.trim()) && (
         <div className="mb-8 p-4 bg-gray-50 rounded-lg border border-gray-200">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-black/70 mb-3">Betalningsinformation</h2>
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-black/70 mb-3">
+            {t.paymentInfo}
+          </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2 text-sm text-black/90">
             {invoiceData.clearingNumber?.trim() && (
               <div>
-                <span className="font-medium text-black/70">Clearingnummer:</span> {invoiceData.clearingNumber}
+                <span className="font-medium text-black/70">{t.clearingNumber}:</span>{" "}
+                {invoiceData.clearingNumber}
               </div>
             )}
             {invoiceData.accountNumber?.trim() && (
               <div>
-                <span className="font-medium text-black/70">Kontonummer:</span> {invoiceData.accountNumber}
+                <span className="font-medium text-black/70">{t.accountNumber}:</span>{" "}
+                {invoiceData.accountNumber}
               </div>
             )}
             {invoiceData.reference?.trim() && (
               <div>
-                <span className="font-medium text-black/70">Referens:</span> {invoiceData.reference}
+                <span className="font-medium text-black/70">{t.reference}:</span>{" "}
+                {invoiceData.reference}
               </div>
             )}
             {invoiceData.paymentTerms?.trim() && (
               <div>
-                <span className="font-medium text-black/70">Betalningsvillkor:</span> {invoiceData.paymentTerms}
+                <span className="font-medium text-black/70">{t.paymentTerms}:</span>{" "}
+                {invoiceData.paymentTerms}
               </div>
             )}
-            {invoicePaymentReferenceLine(invoiceData.invoiceNumber) && (
-              <div className="sm:col-span-2">
-                {invoicePaymentReferenceLine(invoiceData.invoiceNumber)}
-              </div>
+            {paymentReference && (
+              <div className="sm:col-span-2">{paymentReference}</div>
             )}
           </div>
         </div>
@@ -204,14 +280,26 @@ export function InvoicePreview({
         <table className="w-full border-collapse">
           <thead>
             <tr className="border-b-2 border-gray-300">
-              <th className="py-2 text-left text-sm font-semibold text-black/80">Beskrivning</th>
-              <th className="py-2 text-right text-sm font-semibold text-black/80">Antal</th>
-              <th className="py-2 text-right text-sm font-semibold text-black/80">Pris</th>
+              <th className="py-2 text-left text-sm font-semibold text-black/80">
+                {t.description}
+              </th>
+              <th className="py-2 text-right text-sm font-semibold text-black/80">
+                {t.quantity}
+              </th>
+              <th className="py-2 text-right text-sm font-semibold text-black/80">
+                {t.price}
+              </th>
               {invoiceData.items.some((item) => item.currency !== invoiceData.currency) && (
-                <th className="py-2 text-right text-sm font-semibold text-black/80">Valuta</th>
+                <th className="py-2 text-right text-sm font-semibold text-black/80">
+                  {t.currency}
+                </th>
               )}
-              <th className="py-2 text-right text-sm font-semibold text-black/80">Rabatt</th>
-              <th className="py-2 text-right text-sm font-semibold text-black/80">Belopp</th>
+              <th className="py-2 text-right text-sm font-semibold text-black/80">
+                {t.discount}
+              </th>
+              <th className="py-2 text-right text-sm font-semibold text-black/80">
+                {t.amount}
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -219,12 +307,14 @@ export function InvoicePreview({
               <tr key={item.id} className="border-b border-gray-200">
                 <td className="py-3">{item.description}</td>
                 <td className="py-3 text-right">{item.quantity}</td>
-                <td className="py-3 text-right">{formatCurrency(item.price, item.currency)}</td>
+                <td className="py-3 text-right">{money(item.price, item.currency)}</td>
                 {invoiceData.items.some((i) => i.currency !== invoiceData.currency) && (
                   <td className="py-3 text-right">
                     {item.currency}
                     {item.currency !== invoiceData.currency && (
-                      <span className="text-xs text-black/50 block">Rate: {item.exchangeRate}</span>
+                      <span className="text-xs text-black/50 block">
+                        {t.rate}: {item.exchangeRate}
+                      </span>
                     )}
                   </td>
                 )}
@@ -233,7 +323,7 @@ export function InvoicePreview({
                     <span className="text-black font-medium">
                       {item.discountType === "percentage"
                         ? `${item.discountValue}%`
-                        : formatCurrency(item.discountValue, item.currency)}
+                        : money(item.discountValue, item.currency)}
                     </span>
                   ) : (
                     "-"
@@ -241,17 +331,20 @@ export function InvoicePreview({
                 </td>
                 <td className="py-3 text-right">
                   {item.lineTotalOre != null
-                    ? formatCurrency(item.lineTotalOre / 100, invoiceData.currency)
+                    ? money(item.lineTotalOre / 100)
                     : item.currency !== invoiceData.currency ? (
-                    <>
-                      <span className="text-xs text-black/50 block">
-                        {formatCurrency(item.quantity * item.price - calculateItemDiscount(item), item.currency)}
-                      </span>
-                      {formatCurrency(calculateItemTotal(item), invoiceData.currency)}
-                    </>
-                  ) : (
-                    formatCurrency(calculateItemTotal(item), invoiceData.currency)
-                  )}
+                        <>
+                          <span className="text-xs text-black/50 block">
+                            {money(
+                              item.quantity * item.price - calculateItemDiscount(item),
+                              item.currency,
+                            )}
+                          </span>
+                          {money(calculateItemTotal(item))}
+                        </>
+                      ) : (
+                        money(calculateItemTotal(item))
+                      )}
                 </td>
               </tr>
             ))}
@@ -272,64 +365,58 @@ export function InvoicePreview({
             const beforeDiscount = hasDiscount ? linesSubtotal : afterDiscount;
             const discountLabel =
               invoiceData.discountValue > 0 && invoiceData.discountType === "percentage"
-                ? `Rabatt (${invoiceData.discountValue}%)`
-                : "Rabatt";
+                ? t.discountPercent(invoiceData.discountValue)
+                : t.discount;
             return (
               <>
-          <div className="flex justify-between py-2 text-sm">
-            <span className="text-black/80">Total exkl. moms</span>
-            <span>
-              {formatCurrency(beforeDiscount, invoiceData.currency)}
-            </span>
-          </div>
+                <div className="flex justify-between py-2 text-sm">
+                  <span className="text-black/80">{t.totalExclVat}</span>
+                  <span>{money(beforeDiscount)}</span>
+                </div>
 
-          {hasDiscount && (
-            <div className="flex justify-between py-2 text-sm text-black font-medium">
-              <span>{discountLabel}</span>
-              <span>
-                -{formatCurrency(lineDiscount + invoiceDiscount, invoiceData.currency)}
-              </span>
-            </div>
-          )}
+                {hasDiscount && (
+                  <div className="flex justify-between py-2 text-sm text-black font-medium">
+                    <span>{discountLabel}</span>
+                    <span>-{money(lineDiscount + invoiceDiscount)}</span>
+                  </div>
+                )}
 
-          <div className="flex justify-between py-2 text-sm">
-            <span className="text-black/80">Total exkl. moms efter rabatt</span>
-            <span>
-              {formatCurrency(afterDiscount, invoiceData.currency)}
-            </span>
-          </div>
+                <div className="flex justify-between py-2 text-sm">
+                  <span className="text-black/80">{t.totalExclVatAfterDiscount}</span>
+                  <span>{money(afterDiscount)}</span>
+                </div>
               </>
             );
           })()}
 
           {calculateShipping() > 0 && (
             <div className="flex justify-between py-2 text-sm">
-              <span className="text-black/80">Frakt / hantering</span>
-              <span>{formatCurrency(calculateShipping(), invoiceData.currency)}</span>
+              <span className="text-black/80">{t.shipping}</span>
+              <span>{money(calculateShipping())}</span>
             </div>
           )}
 
           <div className="flex justify-between py-2 text-sm">
-            <span className="text-black/80">Momsats</span>
+            <span className="text-black/80">{t.taxRate}</span>
             <span>{invoiceData.taxRate}%</span>
           </div>
 
           <div className="flex justify-between py-2 text-sm">
-            <span className="text-black/80">Moms</span>
+            <span className="text-black/80">{t.vat}</span>
             <span>
-              {formatCurrency(
+              {money(
                 invoiceData.amountsOre ? invoiceData.amountsOre.vat / 100 : calculateTax(),
-                invoiceData.currency,
               )}
             </span>
           </div>
 
           <div className="flex justify-between py-3 font-bold text-base border-t-2 border-gray-300 mt-2 pt-3">
-            <span>Total inkl. moms</span>
+            <span>{t.totalInclVat}</span>
             <span>
-              {formatCurrency(
-                invoiceData.amountsOre ? invoiceData.amountsOre.total / 100 : calculateTotal(),
-                invoiceData.currency,
+              {money(
+                invoiceData.amountsOre
+                  ? invoiceData.amountsOre.total / 100
+                  : calculateTotal(),
               )}
             </span>
           </div>
@@ -338,7 +425,9 @@ export function InvoicePreview({
 
       {invoiceData.notes && (
         <div className="mb-8">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-black/70 mb-2">Anteckningar</h2>
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-black/70 mb-2">
+            {t.notes}
+          </h2>
           <p className="text-black/80 whitespace-pre-line text-sm">{invoiceData.notes}</p>
         </div>
       )}

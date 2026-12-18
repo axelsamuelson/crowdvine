@@ -122,6 +122,7 @@ const dateSchema = z
 
 const discountTypeSchema = z.enum(["percentage", "amount"]).optional();
 const discountValueSchema = z.number().nonnegative("Rabatten kan inte vara negativ").optional();
+const invoiceLanguageSchema = z.enum(["sv", "en"]).optional();
 
 export const createInvoiceDraftSchema = z.object({
   recipient_id: z.string().uuid("Ogiltigt mottagar-id"),
@@ -131,6 +132,7 @@ export const createInvoiceDraftSchema = z.object({
   notes: optionalText.nullable().optional(),
   discount_type: discountTypeSchema,
   discount_value: discountValueSchema,
+  language: invoiceLanguageSchema,
   lines: z.array(invoiceLineInputSchema).min(1, "Fakturan behöver minst en rad"),
 });
 
@@ -143,7 +145,13 @@ export const updateInvoiceDraftSchema = z.object({
   notes: optionalText.nullable().optional(),
   discount_type: discountTypeSchema,
   discount_value: discountValueSchema,
+  language: invoiceLanguageSchema,
   lines: z.array(invoiceLineInputSchema).min(1, "Fakturan behöver minst en rad").optional(),
+});
+
+export const updateInvoiceLanguageSchema = z.object({
+  invoice_id: z.string().uuid("Ogiltigt faktura-id"),
+  language: z.enum(["sv", "en"]),
 });
 
 const emailListSchema = z

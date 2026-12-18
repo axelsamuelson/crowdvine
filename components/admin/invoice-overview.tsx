@@ -130,6 +130,10 @@ export function InvoiceOverview({ data }: { data: InvoiceOverviewData }) {
           <Field label="Leveransdatum" value={invoice.delivery_date ? formatStockholmDate(invoice.delivery_date) : ""} />
           <Field label="Förfallodatum" value={invoice.due_date ? formatStockholmDate(invoice.due_date) : ""} />
           <Field label="Betalningsvillkor" value={`${invoice.payment_terms_days} dagar`} />
+          <Field
+            label="Fakturans språk"
+            value={invoice.language === "en" ? "English" : "Svenska"}
+          />
           <Field label="Till förfallodatum" value={dueDistance ?? ""} />
         </dl>
       </section>

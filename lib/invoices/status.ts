@@ -151,9 +151,15 @@ export function invoiceOrderStatusLabel(
   return "Utfärdad";
 }
 
-export function invoicePaymentReferenceLine(invoiceNumber: string | null | undefined): string | null {
+export function invoicePaymentReferenceLine(
+  invoiceNumber: string | null | undefined,
+  language: "sv" | "en" = "sv",
+): string | null {
   const number = invoiceNumber?.trim();
   if (!number) return null;
+  if (language === "en") {
+    return `Please use invoice number ${number} as the payment reference.`;
+  }
   return `Ange fakturanummer ${number} som meddelande vid betalning.`;
 }
 
