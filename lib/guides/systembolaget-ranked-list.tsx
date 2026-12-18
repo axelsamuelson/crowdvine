@@ -22,6 +22,7 @@ import {
   ARTICLE_GUIDE_H2_CLASS,
   renderArticleRichText,
 } from "@/lib/guides/article-guide-shell";
+import { withBestNaturalWinesSystembolagetScoresCopy } from "@/lib/guides/articles/best-natural-wines-systembolaget";
 import { buildArticleGuideMeta } from "@/lib/guides/guide-article-seo";
 import {
   GuideBreadcrumbs,
@@ -779,10 +780,11 @@ export async function buildSystembolagetRankedListMetadata(
   locale: AppLocale,
   options?: { noindex?: boolean },
 ): Promise<Metadata> {
+  const resolved = withBestNaturalWinesSystembolagetScoresCopy(content);
   const { config, seoBaseUrl } = await getGuideSeoOwnership();
-  const unpublished = !isGuideArticlePublished(content);
+  const unpublished = !isGuideArticlePublished(resolved);
   return buildArticleGuideMeta(
-    content,
+    resolved,
     locale,
     seoBaseUrl,
     config.siteName,
@@ -803,13 +805,17 @@ const RANKED_CARD_LIMIT = 20;
  * "Så rankar vi" stay behind the feature flag (off by default).
  */
 export async function renderSystembolagetRankedListPage(
-  content: GuideArticleContent,
+  rawContent: GuideArticleContent,
   locale: AppLocale,
   category: GuideWineCategory,
 ) {
   const rawWines = await getGuideWines(category, "recommended");
   const avoidWines = await getGuideWines(category, "avoid");
   const scoresFlagOn = isSystembolagetGuideScoresEnabled();
+  const content = withBestNaturalWinesSystembolagetScoresCopy(
+    rawContent,
+    scoresFlagOn,
+  );
   const wines = orderWinesForGuideDisplay(attachGuideScores(rawWines));
   const showScores = scoresFlagOn && guideHasVisibleScores(wines);
   const cardWines = wines.slice(0, RANKED_CARD_LIMIT);
