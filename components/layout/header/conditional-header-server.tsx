@@ -1,6 +1,7 @@
 import { pickPopularProducerCollections } from "@/lib/analytics/producer-ctr";
 import { getMenuBDirectory } from "@/lib/nav/menu-b-directory";
 import { getShopMegaMenu } from "@/lib/nav/shop-mega-menu";
+import { isGrapeEntryIndexable } from "@/lib/seo/grape-indexability";
 import { toHeaderProducerLinks } from "@/lib/shop/shop-producer-link";
 import { ConditionalHeader } from "./conditional-header";
 
@@ -14,7 +15,7 @@ export async function ConditionalHeaderServer({
 }: {
   collections: Array<{ id: string; handle: string; title: string }>;
 }) {
-  const [popularCollections, directory] = await Promise.all([
+  const [popularCollections, fullDirectory] = await Promise.all([
     pickPopularProducerCollections(collections),
     getMenuBDirectory().catch((error) => {
       console.error("[header] menu-b directory", error);
@@ -26,6 +27,12 @@ export async function ConditionalHeaderServer({
       };
     }),
   ]);
+
+  // Only indexable grape pages in the menu (Axel 2026-12-15).
+  const directory = {
+    ...fullDirectory,
+    grapes: fullDirectory.grapes.filter(isGrapeEntryIndexable),
+  };
 
   const headerProducers = toHeaderProducerLinks(popularCollections);
   const popularProducersSv = headerProducers.map((p) => ({

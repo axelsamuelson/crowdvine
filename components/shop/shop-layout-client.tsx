@@ -39,16 +39,20 @@ export function ShopLayoutClient({
   linkableRegionSlugs?: string[];
 }) {
   const pathname = usePathname() || ssrPathname;
+  // Do not wrap `{children}` in Suspense. A Suspense boundary (or
+  // `app/vin/loading.tsx`) flushes HTTP 200 before `notFound()` in
+  // `/vin/[collection]` and `/wine/[category]`, which turns unknown slugs
+  // into soft 404s (not-found UI with status 200). Filters may still suspend.
   if (isShopFullBleedPath(pathname)) {
     return (
       <ProductsProvider initialServerResultsCount={initialResultsCount}>
-        <Suspense fallback={null}>{children}</Suspense>
+        {children}
       </ProductsProvider>
     );
   }
 
   // Producer-box landing: no filter column / mobile Filter row — full content
-  // width matching other content pages (Inès 2026-12-14).
+  // width (Inès 2026-12-14).
   if (isProducerBoxesPath(pathname)) {
     return (
       <ProductsProvider initialServerResultsCount={initialResultsCount}>
@@ -58,9 +62,7 @@ export function ShopLayoutClient({
               <CompleteOrderRailDynamic showMobile />
             </div>
           </div>
-          <div className="flex flex-col max-md:pb-24">
-            <Suspense fallback={null}>{children}</Suspense>
-          </div>
+          <div className="flex flex-col max-md:pb-24">{children}</div>
         </div>
       </ProductsProvider>
     );
@@ -79,9 +81,7 @@ export function ShopLayoutClient({
             linkableRegionSlugs={linkableRegionSlugs}
           />
         </Suspense>
-        <div className="col-span-9 flex flex-col max-md:pb-24">
-          <Suspense fallback={null}>{children}</Suspense>
-        </div>
+        <div className="col-span-9 flex flex-col max-md:pb-24">{children}</div>
         <div className="md:hidden sticky top-top-spacing z-40 bg-transparent order-first md:order-none col-span-12">
           <div className="px-sides pt-1">
             <CompleteOrderRailDynamic showMobile />
