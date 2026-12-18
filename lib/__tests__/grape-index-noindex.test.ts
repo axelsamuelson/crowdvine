@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -74,5 +76,25 @@ describe("grape index pages", () => {
     expect(isGrapeIndexPath("/vin/druvor")).toBe(true);
     expect(isGrapeIndexPath("/wine/grapes")).toBe(true);
     expect(isGrapeIndexPath("/vin/gamay")).toBe(false);
+  });
+
+  it("puts Alla druvor / All grapes in its own pill row below region chips", () => {
+    const src = readFileSync(
+      resolve(process.cwd(), "app/vin/components/main-shop-content.tsx"),
+      "utf8",
+    );
+    expect(src).toMatch(/data-testid="shop-grape-index-chip"/);
+    expect(src).toMatch(/grapeIndexPathForLocale\(locale\)/);
+    expect(src).toMatch(/grapesDirectoryContentForLocale\(locale\)\.linkLabel/);
+    // Own row — not appended into ShopRegionLinks links array.
+    const regionCall = src.match(
+      /<ShopRegionLinks[\s\S]*?\/>/,
+    )?.[0];
+    expect(regionCall).toBeTruthy();
+    expect(regionCall).toContain("links={regionLinks}");
+    expect(regionCall).not.toMatch(/slug:\s*"grape-index"/);
+    expect(src).toMatch(
+      /border border-\[#c6c6c6\] bg-white px-4 text-sm font-medium/,
+    );
   });
 });

@@ -289,20 +289,25 @@ export async function MainShopContent({
         />
         <ShopRegionLinks
           locale={locale}
-          links={
-            isB2BSite
-              ? regionLinks
-              : [
-                  ...regionLinks,
-                  {
-                    href: grapeIndexPathForLocale(locale),
-                    label: grapesDirectoryContentForLocale(locale).linkLabel,
-                    slug: "grape-index",
-                  },
-                ]
-          }
-          className={isB2BSite ? "mt-4 mb-6" : "mt-4 mb-6"}
+          links={regionLinks}
+          className={isB2BSite ? "mt-4 mb-6" : "mt-4"}
         />
+        {isB2BSite ? null : (
+          <nav
+            className="mt-3 mb-6 w-full min-w-0"
+            aria-label={grapesDirectoryContentForLocale(locale).linkLabel}
+            data-testid="shop-grape-index-chip"
+          >
+            {/* Own row below region pills so /vin|/wine do not overflow at 1440 (Inès). */}
+            <Link
+              href={grapeIndexPathForLocale(locale)}
+              prefetch={false}
+              className="inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full border border-[#c6c6c6] bg-white px-4 text-sm font-medium tracking-[-0.01em] text-foreground no-underline transition-colors hover:bg-white md:min-h-9 md:px-3.5 md:text-[13px]"
+            >
+              {grapesDirectoryContentForLocale(locale).linkLabel}
+            </Link>
+          </nav>
+        )}
       </div>
       <ProductList
         collection={storeCatalog.rootCategoryId}
