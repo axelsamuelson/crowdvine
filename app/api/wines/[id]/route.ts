@@ -14,6 +14,7 @@ import {
   isUuid,
 } from "@/lib/catalog-types";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import { b2bCommercialDbPatch } from "@/lib/b2b/wine-price";
 import { applyCostBasedRetailPricing } from "@/lib/wine-retail-pricing";
 import {
   InvalidSourcingStatusError,
@@ -115,7 +116,10 @@ export async function PATCH(
       sourcingPublishResult(true, status);
     }
 
-    if (Object.keys(patch).length === 0) {
+    const hasB2bPatch =
+      typeof body.b2b_price_sek === "number" ||
+      typeof body.b2b_margin_percentage === "number";
+    if (Object.keys(patch).length === 0 && !hasB2bPatch) {
       return NextResponse.json(
         { error: "No valid fields to update" },
         { status: 400 },
@@ -166,6 +170,21 @@ export async function PATCH(
           { status: 400 },
         );
       }
+    }
+
+    if (
+      typeof body.b2b_price_sek === "number" ||
+      typeof body.b2b_margin_percentage === "number"
+    ) {
+      const commercial = await b2bCommercialDbPatch(sb, id, {
+        ...(typeof body.b2b_price_sek === "number"
+          ? { b2b_price_sek: body.b2b_price_sek }
+          : {}),
+        ...(typeof body.b2b_margin_percentage === "number"
+          ? { b2b_margin_percentage: body.b2b_margin_percentage }
+          : {}),
+      });
+      Object.assign(pricedPatch, commercial);
     }
 
     pricedPatch.updated_at = new Date().toISOString();

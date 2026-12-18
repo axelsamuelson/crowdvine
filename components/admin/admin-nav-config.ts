@@ -32,6 +32,7 @@ import {
   Settings,
   Link2,
   Warehouse,
+  FileBarChart,
 } from "lucide-react";
 
 export interface AdminNavItem {
@@ -98,6 +99,11 @@ export const adminNavigationGroups: AdminNavGroup[] = [
         name: "Datakvalitet",
         href: "/admin/analytics/datakvalitet",
         icon: ShieldCheck,
+      },
+      {
+        name: "Rapporter",
+        href: "/admin/analytics/reports",
+        icon: FileBarChart,
       },
       {
         name: "B2B Dirty Wine",

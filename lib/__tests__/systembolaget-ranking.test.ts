@@ -2,13 +2,17 @@ import { describe, expect, it } from "vitest";
 import { formatPlacementBadge } from "@/lib/systembolaget/guide-wines";
 import {
   blendScore,
+  buildBestGuideWineList,
   buildCuratedRanking,
   categoryListUsesScoreOrder,
   dedupeByProductNumber,
+  dedupeGuideWinesByProductNumber,
   mixRanking,
+  orderBestGuideWinesByScore,
   orderCategoryWines,
   producerScore,
   rankingForView,
+  selectRecommendedGuideWines,
   type RankingSource,
 } from "@/lib/systembolaget/ranking";
 
@@ -428,5 +432,206 @@ describe("petnat, glouglou, budget and best", () => {
         { wine_score: null, sort_order: 2 },
       ]),
     ).toBe(false);
+  });
+});
+
+describe("parent Bästa list (all recommended)", () => {
+  function guideRow(input: {
+    product_number: string;
+    verdict?: string;
+    category?: string;
+    wine_score?: number | null;
+    sort_order?: number;
+  }) {
+    return {
+      product_number: input.product_number,
+      verdict: input.verdict ?? "recommended",
+      category: input.category ?? "red",
+      wine_score: input.wine_score ?? null,
+      sort_order: input.sort_order ?? 0,
+    };
+  }
+
+  it("keeps recommended rows and drops avoid", () => {
+    const rows = [
+      guideRow({ product_number: "keep", wine_score: 80 }),
+      guideRow({ product_number: "skip", verdict: "avoid", wine_score: 99 }),
+    ];
+    expect(
+      selectRecommendedGuideWines(rows).map((row) => row.product_number),
+    ).toEqual(["keep"]);
+  });
+
+  it("dedupes by product_number and keeps the lower sort_order when scores match", () => {
+    const rows = [
+      guideRow({
+        product_number: "100",
+        category: "red",
+        wine_score: 88,
+        sort_order: 3,
+      }),
+      guideRow({
+        product_number: "100",
+        category: "best",
+        wine_score: 88,
+        sort_order: 3,
+      }),
+      guideRow({
+        product_number: "100",
+        category: "new",
+        wine_score: 88,
+        sort_order: 1,
+      }),
+      guideRow({
+        product_number: "200",
+        category: "white",
+        wine_score: 70,
+        sort_order: 2,
+      }),
+    ];
+    const kept = dedupeGuideWinesByProductNumber(rows);
+    expect(kept).toHaveLength(2);
+    const hundred = kept.find((row) => row.product_number === "100");
+    expect(hundred?.category).toBe("new");
+    expect(hundred?.sort_order).toBe(1);
+  });
+
+  it("prefers category best when score and sort_order are tied", () => {
+    const kept = dedupeGuideWinesByProductNumber([
+      guideRow({
+        product_number: "100",
+        category: "red",
+        wine_score: 88,
+        sort_order: 2,
+      }),
+      guideRow({
+        product_number: "100",
+        category: "best",
+        wine_score: 88,
+        sort_order: 2,
+      }),
+    ]);
+    expect(kept).toHaveLength(1);
+    expect(kept[0]?.category).toBe("best");
+  });
+
+  it("prefers the higher wine_score when the same product appears twice", () => {
+    const kept = dedupeGuideWinesByProductNumber([
+      guideRow({
+        product_number: "100",
+        category: "best",
+        wine_score: 70,
+        sort_order: 1,
+      }),
+      guideRow({
+        product_number: "100",
+        category: "red",
+        wine_score: 90,
+        sort_order: 9,
+      }),
+    ]);
+    expect(kept).toHaveLength(1);
+    expect(kept[0]?.wine_score).toBe(90);
+    expect(kept[0]?.category).toBe("red");
+  });
+
+  it("sorts by wine_score desc, then sort_order, with null scores last", () => {
+    const ordered = orderBestGuideWinesByScore([
+      guideRow({ product_number: "c", wine_score: 70, sort_order: 1 }),
+      guideRow({ product_number: "a", wine_score: 90, sort_order: 5 }),
+      guideRow({ product_number: "b", wine_score: 90, sort_order: 2 }),
+      guideRow({ product_number: "late", wine_score: null, sort_order: 1 }),
+      guideRow({ product_number: "later", wine_score: null, sort_order: 3 }),
+    ]);
+    expect(ordered.map((row) => row.product_number)).toEqual([
+      "b",
+      "a",
+      "c",
+      "late",
+      "later",
+    ]);
+  });
+
+  it("builds the parent list: all recommended, one per product, score order, no avoid", () => {
+    const rows = [
+      guideRow({
+        product_number: "dup",
+        category: "red",
+        wine_score: 85,
+        sort_order: 2,
+      }),
+      guideRow({
+        product_number: "dup",
+        category: "new",
+        wine_score: 85,
+        sort_order: 9,
+      }),
+      guideRow({
+        product_number: "top",
+        category: "orange",
+        wine_score: 95,
+        sort_order: 4,
+      }),
+      guideRow({
+        product_number: "mid",
+        category: "best",
+        wine_score: 85,
+        sort_order: 1,
+      }),
+      guideRow({
+        product_number: "avoid-me",
+        verdict: "avoid",
+        category: "red",
+        wine_score: 99,
+        sort_order: 1,
+      }),
+      guideRow({
+        product_number: "unscored",
+        category: "white",
+        wine_score: null,
+        sort_order: 1,
+      }),
+    ];
+    const list = buildBestGuideWineList(rows);
+    expect(list.map((row) => row.product_number)).toEqual([
+      "top",
+      "mid",
+      "dup",
+      "unscored",
+    ]);
+    expect(list).toHaveLength(4);
+    expect(list.some((row) => row.verdict === "avoid")).toBe(false);
+    expect(new Set(list.map((row) => row.product_number)).size).toBe(
+      list.length,
+    );
+  });
+
+  it("does not apply producer mix — same producer can sit on consecutive places", () => {
+    const list = buildBestGuideWineList([
+      guideRow({
+        product_number: "r93",
+        category: "red",
+        wine_score: 93,
+        sort_order: 1,
+      }),
+      guideRow({
+        product_number: "r88",
+        category: "red",
+        wine_score: 88,
+        sort_order: 2,
+      }),
+      guideRow({
+        product_number: "other",
+        category: "white",
+        wine_score: 10,
+        sort_order: 3,
+      }),
+    ]);
+    // Pure score order (unlike orderCategoryWines / mixRanking).
+    expect(list.map((row) => row.product_number)).toEqual([
+      "r93",
+      "r88",
+      "other",
+    ]);
   });
 });

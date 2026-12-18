@@ -432,3 +432,107 @@ export function orderCategoryWines<T extends GuideOrderWine>(
     .map((row) => byNumber.get(row.productNumber))
     .filter((wine): wine is T => wine != null);
 }
+
+type BestListWine = {
+  product_number: string;
+  verdict: string;
+  category?: string;
+  wine_score?: number | null;
+  sort_order: number;
+};
+
+/**
+ * Keep recommended rows only. Avoid (and any other verdict) stay out.
+ */
+export function selectRecommendedGuideWines<T extends { verdict: string }>(
+  rows: readonly T[],
+): T[] {
+  return rows.filter((row) => row.verdict === "recommended");
+}
+
+function preferBestListRow<T extends BestListWine>(
+  current: T,
+  candidate: T,
+): T {
+  const currentScore = current.wine_score;
+  const candidateScore = candidate.wine_score;
+  if (currentScore != null && candidateScore == null) return current;
+  if (currentScore == null && candidateScore != null) return candidate;
+  if (
+    currentScore != null &&
+    candidateScore != null &&
+    currentScore !== candidateScore
+  ) {
+    return currentScore > candidateScore ? current : candidate;
+  }
+  if (current.sort_order !== candidate.sort_order) {
+    return current.sort_order < candidate.sort_order ? current : candidate;
+  }
+  // Prefer the curated parent-list row when scores and sort_order match.
+  if (current.category === "best" && candidate.category !== "best") {
+    return current;
+  }
+  if (candidate.category === "best" && current.category !== "best") {
+    return candidate;
+  }
+  if (
+    current.category != null &&
+    candidate.category != null &&
+    current.category !== candidate.category
+  ) {
+    return current.category < candidate.category ? current : candidate;
+  }
+  return current;
+}
+
+/**
+ * One row per product_number for the parent Bästa list.
+ * Prefers higher wine_score, then lower sort_order, then category "best".
+ */
+export function dedupeGuideWinesByProductNumber<T extends BestListWine>(
+  rows: readonly T[],
+): T[] {
+  const kept = new Map<string, T>();
+  for (const row of rows) {
+    const existing = kept.get(row.product_number);
+    kept.set(
+      row.product_number,
+      existing ? preferBestListRow(existing, row) : row,
+    );
+  }
+  return [...kept.values()];
+}
+
+/**
+ * Pure wine_score order for the parent Bästa list (no producer mix).
+ * Higher score first; ties by sort_order ascending; null scores last.
+ */
+export function orderBestGuideWinesByScore<T extends BestListWine>(
+  wines: readonly T[],
+): T[] {
+  return [...wines].sort((a, b) => {
+    const aScore = a.wine_score;
+    const bScore = b.wine_score;
+    if (aScore == null && bScore == null) {
+      if (a.sort_order !== b.sort_order) return a.sort_order - b.sort_order;
+      return a.product_number.localeCompare(b.product_number);
+    }
+    if (aScore == null) return 1;
+    if (bScore == null) return -1;
+    if (aScore !== bScore) return bScore - aScore;
+    if (a.sort_order !== b.sort_order) return a.sort_order - b.sort_order;
+    return a.product_number.localeCompare(b.product_number);
+  });
+}
+
+/**
+ * Parent Bästa list: recommended across every category, one row per
+ * product_number, ordered by wine_score. Avoid rows never enter.
+ */
+export function buildBestGuideWineList<T extends BestListWine>(
+  rows: readonly T[],
+): T[] {
+  return orderBestGuideWinesByScore(
+    dedupeGuideWinesByProductNumber(selectRecommendedGuideWines(rows)),
+  );
+}

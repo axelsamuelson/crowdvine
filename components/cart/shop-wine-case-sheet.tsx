@@ -266,6 +266,8 @@ export function ShopWineCaseSheet({
                   onConfirm={handleConfirm}
                   disabled={!resolvedVariant}
                   pending={false}
+                  // Header already has CasePurchaseHelpTrigger; avoid a second (?).
+                  showHelpTrigger={false}
                   label={
                     !resolvedVariant
                       ? t("product.selectOne")

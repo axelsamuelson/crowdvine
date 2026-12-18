@@ -63,6 +63,42 @@ function screenSize(base: number, zoomK: number): number {
   return base / Math.max(zoomK, 0.001);
 }
 
+/** SVG touch/overflow classes: inline must allow native vertical scroll on iOS. */
+export function topoMapSvgInteractionClass(isPanel: boolean): string {
+  return isPanel ? "touch-none" : "touch-pan-y overflow-clip";
+}
+
+type TopoZoomFilterEvent = {
+  type: string;
+  button?: number;
+};
+
+/**
+ * d3-zoom `.filter()` gate.
+ * Inline (PDP): never capture touch — 1-finger drag must scroll the page on iOS WebKit.
+ * Panel: keep touch pan/pinch; wheel is handled via a separate non-passive listener.
+ */
+export function shouldAllowTopoZoomEvent(
+  isPanel: boolean,
+  event: TopoZoomFilterEvent,
+): boolean {
+  if (event.type === "wheel") return false;
+  if (event.type === "dblclick") return true;
+  // Inline: disallow all touch so d3-zoom never calls preventDefault on 1-finger scroll.
+  if (
+    !isPanel &&
+    (event.type === "touchstart" || event.type === "touchmove")
+  ) {
+    return false;
+  }
+  return (
+    !event.button &&
+    (event.type === "mousedown" ||
+      event.type === "touchstart" ||
+      event.type === "touchmove")
+  );
+}
+
 export function WineProducerTopoMap({
   lat,
   lon,
@@ -201,17 +237,7 @@ export function WineProducerTopoMap({
         [-pad, -pad],
         [FRANCE_TOPO_WIDTH + pad, FRANCE_TOPO_HEIGHT + pad],
       ])
-      .filter((event) => {
-        // Wheel handled via non-passive native listener (React/Safari block preventDefault otherwise).
-        if (event.type === "wheel") return false;
-        if (event.type === "dblclick") return true;
-        return (
-          !event.button &&
-          (event.type === "mousedown" ||
-            event.type === "touchstart" ||
-            event.type === "touchmove")
-        );
-      })
+      .filter((event) => shouldAllowTopoZoomEvent(isPanel, event))
       .on("zoom", (event) => {
         zoomGroup.attr("transform", event.transform.toString());
         setZoomK(event.transform.k);
@@ -220,16 +246,29 @@ export function WineProducerTopoMap({
     svg.call(zoom);
     zoomBehaviorRef.current = zoom;
 
-    const handleWheel = (event: WheelEvent) => {
-      event.preventDefault();
-      event.stopPropagation();
+    // Inline (PDP): strip d3-zoom's non-passive wheel/touch listeners so iOS
+    // WebKit can natively vertical-scroll. Keep mousedown drag + button zoom.
+    if (!isPanel) {
+      svg.on("wheel.zoom", null);
+      svg.on("touchstart.zoom", null);
+      svg.on("touchmove.zoom", null);
+      svg.on("touchend.zoom", null);
+    }
 
-      const factor = getWheelZoomFactor(event);
-      const pointer = d3.pointer(event, svgElement);
-      d3.select(svgElement).call(zoom.scaleBy, factor, pointer);
-    };
+    // Panel-only wheel zoom: inline (PDP) must let page scroll pass through,
+    // matching mapbox scrollZoom.disable() for the inline variant.
+    let handleWheel: ((event: WheelEvent) => void) | null = null;
+    if (isPanel) {
+      handleWheel = (event: WheelEvent) => {
+        event.preventDefault();
+        event.stopPropagation();
 
-    svgElement.addEventListener("wheel", handleWheel, { passive: false });
+        const factor = getWheelZoomFactor(event);
+        const pointer = d3.pointer(event, svgElement);
+        d3.select(svgElement).call(zoom.scaleBy, factor, pointer);
+      };
+      svgElement.addEventListener("wheel", handleWheel, { passive: false });
+    }
 
     // Panel: start focused on the producer pin so the side map feels alive.
     if (isPanel && pin) {
@@ -248,7 +287,9 @@ export function WineProducerTopoMap({
 
     return () => {
       svg.on(".zoom", null);
-      svgElement.removeEventListener("wheel", handleWheel);
+      if (handleWheel) {
+        svgElement.removeEventListener("wheel", handleWheel);
+      }
       zoomBehaviorRef.current = null;
     };
   }, [geoPath, isPanel, pin]);
@@ -325,7 +366,8 @@ export function WineProducerTopoMap({
         ref={svgRef}
         viewBox={`0 0 ${FRANCE_TOPO_WIDTH} ${FRANCE_TOPO_HEIGHT}`}
         className={cn(
-          "w-full touch-none",
+          "w-full",
+          topoMapSvgInteractionClass(isPanel),
           isPanel ? "h-full" : "h-52 sm:h-60",
           "cursor-grab active:cursor-grabbing",
           mapVisible ? "opacity-100" : "opacity-0",
@@ -452,7 +494,7 @@ export function WineProducerTopoMap({
 
       <div
         className={cn(
-          "absolute right-2 flex flex-col overflow-hidden rounded-md border border-border/60 bg-background/90 shadow-sm backdrop-blur-sm",
+          "absolute right-2 flex flex-col overflow-clip rounded-md border border-border/60 bg-background/90 shadow-sm backdrop-blur-sm",
           isPanel ? "top-3" : "top-2",
         )}
       >

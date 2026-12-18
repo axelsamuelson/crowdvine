@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,41 +13,51 @@ import {
 } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Package, Plus, Search } from "lucide-react";
-import { toast } from "sonner";
 import InvoiceGenerator from "@/components/admin/invoice-generator";
+import { InvoiceList } from "@/components/admin/invoice-list";
 import type { DirtyWineOrderRow } from "@/lib/types/dirty-wine-order";
 
 export type { DirtyWineOrderType as OrderType } from "@/lib/types/dirty-wine-order";
 export type DirtyWineOrder = DirtyWineOrderRow;
 
-export function DirtyWineContent() {
-  const [activeTab, setActiveTab] = useState("orders");
+export function DirtyWineContent({
+  initialTab = "orders",
+  initialEditInvoiceId = null,
+  highlightOrderId = null,
+}: {
+  initialTab?: "orders" | "invoices" | "invoice";
+  initialEditInvoiceId?: string | null;
+  highlightOrderId?: string | null;
+}) {
+  const router = useRouter();
+  const [activeTab, setActiveTab] = useState(initialEditInvoiceId ? "invoice" : initialTab);
   const [orders, setOrders] = useState<DirtyWineOrderRow[]>([]);
   const [ordersRefresh, setOrdersRefresh] = useState(0);
   const [loading, setLoading] = useState(true);
   const [typeFilter, setTypeFilter] = useState<"all" | DirtyWineOrderRow["type"]>("all");
   const [searchTerm, setSearchTerm] = useState("");
   const [editingOrder, setEditingOrder] = useState<DirtyWineOrderRow | null>(null);
+  const [openInvoiceId, setOpenInvoiceId] = useState<string | null>(initialEditInvoiceId);
+  const [openNonce, setOpenNonce] = useState(0);
 
-  const handleOfflineRowClick = useCallback(async (order: DirtyWineOrderRow) => {
-    if (order.type !== "offline") return;
-    let inv = order.invoiceData;
-    if (!inv) {
-      const res = await fetch(`/api/admin/bookings/dirty-wine-orders/${order.id}`);
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        toast.error(typeof data.error === "string" ? data.error : "Kunde inte läsa order.");
+  const openOrder = useCallback(
+    (order: DirtyWineOrderRow) => {
+      if (order.invoiceId) {
+        router.push(`/admin/invoices/${order.invoiceId}`);
         return;
       }
-      inv = data.order?.invoiceData;
-      if (!inv) {
-        toast.error("Fakturadata saknas för denna order.");
-        return;
-      }
-    }
-    setEditingOrder({ ...order, invoiceData: inv });
+      if (order.type === "offline") router.push(`/admin/b2b-orders/${order.id}`);
+    },
+    [router],
+  );
+
+  const openNewInvoice = () => {
+    setEditingOrder(null);
+    setOpenInvoiceId(null);
+    setOpenNonce((n) => n + 1);
     setActiveTab("invoice");
-  }, []);
+    if (initialEditInvoiceId) router.replace("/admin/b2b-orders");
+  };
 
   useEffect(() => {
     const fetchOrders = async () => {
@@ -69,6 +80,11 @@ export function DirtyWineContent() {
     fetchOrders();
   }, [ordersRefresh]);
 
+  useEffect(() => {
+    if (!highlightOrderId || loading) return;
+    document.getElementById(`b2b-order-${highlightOrderId}`)?.scrollIntoView({ block: "center" });
+  }, [highlightOrderId, loading, orders]);
+
   const filteredOrders = orders.filter((order) => {
     const matchesType =
       typeFilter === "all" || order.type === typeFilter;
@@ -87,8 +103,18 @@ export function DirtyWineContent() {
     }).format(cents / 100);
 
   return (
-    <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-      <TabsList className="grid w-full max-w-md grid-cols-2 rounded-xl border border-border bg-muted p-1 text-muted-foreground dark:border-zinc-700 dark:bg-zinc-900">
+      <Tabs
+        value={activeTab}
+        onValueChange={(value) => {
+          if (value === "invoice") {
+            openNewInvoice();
+            return;
+          }
+          setActiveTab(value);
+        }}
+        className="w-full"
+      >
+      <TabsList className="grid w-full max-w-xl grid-cols-3 rounded-xl border border-border bg-muted p-1 text-muted-foreground dark:border-zinc-700 dark:bg-zinc-900">
         <TabsTrigger
           value="orders"
           className="rounded-lg text-xs font-medium text-muted-foreground data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm dark:text-zinc-400 dark:data-[state=active]:bg-zinc-800 dark:data-[state=active]:text-zinc-100"
@@ -96,7 +122,14 @@ export function DirtyWineContent() {
           Ordrar
         </TabsTrigger>
         <TabsTrigger
+          value="invoices"
+          className="rounded-lg text-xs font-medium text-muted-foreground data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm dark:text-zinc-400 dark:data-[state=active]:bg-zinc-800 dark:data-[state=active]:text-zinc-100"
+        >
+          Fakturor
+        </TabsTrigger>
+        <TabsTrigger
           value="invoice"
+          onClick={openNewInvoice}
           className="rounded-lg text-xs font-medium text-muted-foreground data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm dark:text-zinc-400 dark:data-[state=active]:bg-zinc-800 dark:data-[state=active]:text-zinc-100"
         >
           Skapa faktura
@@ -210,11 +243,14 @@ export function DirtyWineContent() {
                         </>
                       );
 
-                      if (order.type === "online") {
+                      if (order.type === "online" && !order.invoiceId) {
                         return (
                           <Tooltip key={order.id}>
                             <TooltipTrigger asChild>
-                              <tr className="border-b border-gray-200 bg-white transition-colors last:border-0 cursor-default dark:border-zinc-700 dark:bg-zinc-900">
+                              <tr
+                                id={`b2b-order-${order.id}`}
+                                className="border-b border-gray-200 bg-white transition-colors last:border-0 cursor-default dark:border-zinc-700 dark:bg-zinc-900"
+                              >
                                 {rowCells}
                               </tr>
                             </TooltipTrigger>
@@ -228,16 +264,19 @@ export function DirtyWineContent() {
                       return (
                         <tr
                           key={order.id}
+                          id={`b2b-order-${order.id}`}
                           role="button"
                           tabIndex={0}
-                          onClick={() => void handleOfflineRowClick(order)}
+                          onClick={() => openOrder(order)}
                           onKeyDown={(e) => {
                             if (e.key === "Enter" || e.key === " ") {
                               e.preventDefault();
-                              void handleOfflineRowClick(order);
+                              openOrder(order);
                             }
                           }}
-                          className="border-b border-gray-200 bg-white transition-colors last:border-0 hover:bg-gray-100 cursor-pointer dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800"
+                          className={`border-b border-gray-200 bg-white transition-colors last:border-0 hover:bg-gray-100 cursor-pointer dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800 ${
+                            highlightOrderId === order.id ? "ring-2 ring-inset ring-gray-900 dark:ring-zinc-100" : ""
+                          }`}
                         >
                           {rowCells}
                         </tr>
@@ -267,7 +306,11 @@ export function DirtyWineContent() {
                     Rensa filter
                   </Button>
                 ) : (
-                  <Button className="h-9 rounded-lg bg-gray-900 text-xs font-medium text-white hover:bg-gray-800 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-200">
+                  <Button
+                    type="button"
+                    onClick={openNewInvoice}
+                    className="h-9 rounded-lg bg-gray-900 text-xs font-medium text-white hover:bg-gray-800 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-200"
+                  >
                     <Plus className="h-3.5 w-3.5 mr-2" />
                     Skapa offline-ordrar
                   </Button>
@@ -296,8 +339,11 @@ export function DirtyWineContent() {
           </div>
         ) : null}
         <InvoiceGenerator
-          key={editingOrder ? `order-${editingOrder.id}` : "new-invoice"}
+          key={editingOrder ? `order-${editingOrder.id}` : openInvoiceId ? `saved-${openInvoiceId}` : `new-${openNonce}`}
           initialInvoice={editingOrder?.invoiceData}
+          initialSavedInvoiceId={editingOrder ? null : openInvoiceId}
+          openNonce={openNonce}
+          onInvoiceCleared={() => setOpenInvoiceId(null)}
           offlineOrderId={editingOrder?.id}
           onOrderUpdated={() => {
             setEditingOrder(null);
@@ -309,6 +355,10 @@ export function DirtyWineContent() {
             setActiveTab("orders");
           }}
         />
+      </TabsContent>
+
+      <TabsContent value="invoices" className="mt-6">
+        <InvoiceList />
       </TabsContent>
     </Tabs>
   );

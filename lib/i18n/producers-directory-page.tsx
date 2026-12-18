@@ -210,18 +210,23 @@ export async function renderProducersDirectoryPage(
           }}
         />
       )}
-      <div className="grid min-h-screen grid-cols-1 pt-top-spacing lg:grid-cols-2">
-        <div className="w-full px-6 pb-12 lg:px-10 xl:px-14">
-          <Breadcrumb>
-            <BreadcrumbList>
-              <BreadcrumbItem>
+      <div className="grid min-h-screen grid-cols-1 pt-top-spacing md:pt-[calc(var(--top-spacing)+1.5rem)] lg:grid-cols-2">
+        <div className="w-full min-w-0 px-6 pb-12 lg:px-10 xl:px-14">
+          <Breadcrumb className="min-w-0">
+            <BreadcrumbList className="md:flex-nowrap md:whitespace-nowrap">
+              <BreadcrumbItem className="md:shrink-0">
                 <BreadcrumbLink asChild>
                   <Link href={paths.shop}>{content.shopLabel}</Link>
                 </BreadcrumbLink>
               </BreadcrumbItem>
-              <BreadcrumbSeparator />
-              <BreadcrumbItem>
-                <BreadcrumbPage>{content.breadcrumbLabel}</BreadcrumbPage>
+              <BreadcrumbSeparator className="md:shrink-0" />
+              <BreadcrumbItem className="md:min-w-0">
+                <BreadcrumbPage
+                  className="md:truncate"
+                  title={content.breadcrumbLabel}
+                >
+                  {content.breadcrumbLabel}
+                </BreadcrumbPage>
               </BreadcrumbItem>
             </BreadcrumbList>
           </Breadcrumb>

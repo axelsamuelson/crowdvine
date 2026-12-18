@@ -107,7 +107,7 @@ export function Header({
         // Height locks to --top-spacing so pt-top-spacing / sticky offsets match
         // the real bar (incl. 1px border via border-box). Horizontal padding only.
         "box-border h-[var(--top-spacing)] border-b border-border/40 bg-background px-sides",
-        "grid grid-cols-3 items-center md:flex md:items-center md:justify-between md:gap-sides",
+        "grid grid-cols-3 items-center md:flex md:items-center md:justify-between md:gap-10 xl:gap-12",
       )}
     >
       <div className="relative z-[60] block flex-none md:hidden">

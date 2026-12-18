@@ -39,18 +39,28 @@ describe("PACT mobile menu redesign", () => {
   });
 
   it("orders PACT L1 shop rows then MER: boxes / guides / about / profile", () => {
-    expect(menuSrc).toMatch(/t\("nav\.shopAll"\)/);
-    expect(menuSrc).toMatch(/t\("nav\.style"\)/);
-    expect(menuSrc).toMatch(/t\("nav\.region"\)/);
-    expect(menuSrc).toMatch(/t\("nav\.grape"\)/);
-    expect(menuSrc).toMatch(/t\("nav\.producers"\)/);
+    // Root L1: Alla naturviner →, Naturvinslådor →, Stil ›, Region ›, Druva ›, Producenter ›
+    const rootNav = menuSrc.match(
+      /data-testid="mobile-menu-nav-pact"[\s\S]*?t\("nav\.more"\)/,
+    )?.[0];
+    expect(rootNav).toBeTruthy();
+    expect(rootNav).toMatch(
+      /t\("nav\.shopAll"\)[\s\S]*?t\("nav\.boxes"\)[\s\S]*?t\("nav\.style"\)[\s\S]*?t\("nav\.region"\)[\s\S]*?t\("nav\.grape"\)[\s\S]*?t\("nav\.producers"\)/,
+    );
+    // Boxes must not remain on the Stil subpage
+    const styleSubpage = menuSrc.match(
+      /id="style"[\s\S]*?<\/SubpageShell>/,
+    )?.[0];
+    expect(styleSubpage).toBeTruthy();
+    expect(styleSubpage).not.toMatch(/t\("nav\.boxes"\)/);
     expect(menuSrc).toMatch(/t\("nav\.more"\)/);
-    expect(menuSrc).toMatch(/t\("nav\.boxes"\)/);
     expect(menuSrc).toMatch(/t\("nav\.guides"\)/);
     expect(menuSrc).toMatch(/t\("common\.about"\)/);
     expect(menuSrc).toMatch(/t\("common\.profile"\)/);
     expect(sv.nav.shopAll).toBe("Alla naturviner");
     expect(en.nav.shopAll).toBe("All natural wines");
+    expect(sv.nav.boxes).toBe("Naturvinslådor");
+    expect(en.nav.boxes).toBe("Natural wine boxes");
     expect(sv.nav.style).toBe("STIL");
     expect(en.nav.style).toBe("STYLE");
   });

@@ -7,6 +7,7 @@ Companion to [`AGENTS.md`](../../AGENTS.md). Describes AI-facing surfaces and sc
 - **Routes:** `app/api/mcp/route.ts`, `app/api/mcp/messages/route.ts`
 - **Server:** `lib/mcp/server.ts` → `createPactMcpServer()`
 - **Auth:** OAuth scopes `mcp:read` / `mcp:write` (`lib/mcp/auth/`); optional static read-only Bearer key via `PACT_MCP_READONLY_API_KEY` (header only; allowlisted to all `get_gsc_*` tools — currently `get_gsc_performance` / `get_gsc_compare`; constant-time compare; key alone enables the endpoint). Writes audited via `lib/mcp/utils/write-tool.ts` → `mcp_audit_log`
+- **Per-agent keys:** `Bearer pns_…` from `ns_agent_keys` (hash only), scopes `ns:read` / `ns:write` / `mcp:read` / `mcp:write`; the agent name is the actor in `mcp_audit_log.actor`. Manage with `scripts/ns-agent-key.ts`
 - **Rule:** schema or tool-surface changes must keep scopes and audit logging intact
 
 ### Tool groups (`lib/mcp/tools/`)
@@ -25,8 +26,9 @@ Companion to [`AGENTS.md`](../../AGENTS.md). Describes AI-facing surfaces and sc
 | GSC | `gsc.ts` | Search Console performance / compare |
 | Systembolaget | `systembolaget.ts` | curated guides, product search, curated wine CRUD / ranking |
 | Top 100 | `top-100.ts` | top-100 producers/wines and overlap checks |
-| Invoices | `invoices.ts` | recipients, drafts, issue, PDF (void/paid/email stay outside MCP) |
+| Invoices | `invoices.ts` | recipients, drafts, issue, PDF, mark/unmark paid, send or mark sent (void stays in admin) |
 | Delivery notes | `delivery-notes.ts` | delivery notes + B2B orders |
+| PACT NS | `ns.ts` | `get_area_brief`, `search_knowledge`, `get_entry`, `list_entries`; writes `log_learning`, `add_source`, `log_decision`, `propose_rule`, `update_entry`, `flag_conflict`, `set_area_brief`, `ask_axel`, `log_agent_action`. See [`pact-ns.md`](pact-ns.md) |
 
 ## Menu-extraction pipeline
 

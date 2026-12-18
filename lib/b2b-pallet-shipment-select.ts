@@ -18,6 +18,7 @@ export const B2B_PALLET_SHIPMENT_SELECT = `
     wine_id,
     quantity,
     quantity_sold,
+    vintage,
     created_at,
     cost_cents_override,
     wines(

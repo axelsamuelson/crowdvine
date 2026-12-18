@@ -542,7 +542,7 @@ function DirtyWineHeaderBar({
   return (
     <header
       data-testid="dirtywine-header"
-      className="fixed top-0 left-0 z-50 box-border grid h-[var(--top-spacing)] w-full grid-cols-3 items-center border-b border-border/40 bg-background px-sides md:flex md:items-center md:justify-between md:gap-sides"
+      className="fixed top-0 left-0 z-50 box-border grid h-[var(--top-spacing)] w-full grid-cols-3 items-center border-b border-border/40 bg-background px-sides md:flex md:items-center md:justify-between md:gap-10 xl:gap-12"
     >
       <div className="relative z-[60] block flex-none md:hidden">
         <DirtyWineMobileMenu menu={menu} locale={locale} />

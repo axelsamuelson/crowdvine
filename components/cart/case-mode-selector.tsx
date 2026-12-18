@@ -2,6 +2,7 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import type { ReactNode, Ref } from "react";
+import { CasePurchaseHelpTrigger } from "@/components/cart/case-purchase-help-trigger";
 import { Button } from "@/components/ui/button";
 import { Loader } from "@/components/ui/loader";
 import { trackPdpDeliveryInfoClick } from "@/lib/analytics/pdp-click-events";
@@ -21,6 +22,17 @@ export interface CaseModeSelectorProps {
   pending?: boolean;
   /** Optional control rendered beside the primary CTA (e.g. B2B link on PDP). */
   ctaAside?: ReactNode;
+  /** Optional control beside the ×6 segments (overrides the default (?) help). */
+  segmentsAside?: ReactNode;
+  /**
+   * Show the (?) case-help trigger beside ×6 segments.
+   * PDP hides this (`false`) so help lives in the mix accordion; other callers keep the default.
+   */
+  showHelpTrigger?: boolean;
+  /**
+   * D5c buy column: segments then CTA. Shop/default keeps CTA then segments.
+   */
+  segmentsFirst?: boolean;
   className?: string;
   /** Ref on the primary CTA for sticky-bar IntersectionObserver. */
   ctaRef?: Ref<HTMLButtonElement>;
@@ -39,6 +51,9 @@ export function CaseModeSelector({
   label,
   pending = false,
   ctaAside,
+  segmentsAside,
+  showHelpTrigger = true,
+  segmentsFirst = false,
   className,
   ctaRef,
   productId,
@@ -58,38 +73,51 @@ export function CaseModeSelector({
     onModeChange(next);
   };
 
-  return (
-    <div className={cn("flex w-full flex-col gap-2", className)}>
-      <div className="flex w-full items-center gap-3">
-        <Button
-          ref={ctaRef}
-          type="button"
-          size="lg"
-          disabled={disabled || pending}
-          onClick={onConfirm}
-          data-pdp-main-cta=""
-          className="h-11 min-w-0 flex-1 rounded-md border-0 bg-black text-white hover:bg-black/90"
-        >
-          <AnimatePresence initial={false} mode="wait">
-            <motion.span
-              key={pending ? "loading" : "label"}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.12 }}
-              className="flex items-center justify-center gap-2"
-            >
-              {pending ? <Loader size="default" /> : ctaLabel}
-            </motion.span>
-          </AnimatePresence>
-        </Button>
-        {ctaAside ? (
-          <div className="shrink-0 whitespace-nowrap">{ctaAside}</div>
-        ) : null}
-      </div>
+  const ctaRow = (
+    <div className="flex w-full items-center gap-3">
+      <Button
+        ref={ctaRef}
+        type="button"
+        size="lg"
+        disabled={disabled || pending}
+        onClick={onConfirm}
+        data-pdp-main-cta=""
+        className="h-11 min-w-0 flex-1 rounded-md border-0 bg-black text-white hover:bg-black/90"
+      >
+        <AnimatePresence initial={false} mode="wait">
+          <motion.span
+            key={pending ? "loading" : "label"}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.12 }}
+            className="flex items-center justify-center gap-2"
+          >
+            {pending ? <Loader size="default" /> : ctaLabel}
+          </motion.span>
+        </AnimatePresence>
+      </Button>
+      {ctaAside ? (
+        <div className="shrink-0 whitespace-nowrap">{ctaAside}</div>
+      ) : null}
+    </div>
+  );
 
+  const resolvedSegmentsAside = showHelpTrigger
+    ? (segmentsAside ?? (
+        <CasePurchaseHelpTrigger variant="plain" productId={productId} />
+      ))
+    : null;
+
+  const segmentsRow = (
+    <div
+      className={cn(
+        "flex w-full items-center",
+        resolvedSegmentsAside ? "gap-2" : null,
+      )}
+    >
       <div
-        className="flex w-full gap-1 rounded-md p-1"
+        className="flex min-w-0 w-full flex-1 gap-1 rounded-md p-1"
         style={{
           background:
             "var(--color-background-secondary, hsl(var(--secondary)))",
@@ -120,6 +148,25 @@ export function CaseModeSelector({
           {t("cart.caseMixed")}
         </button>
       </div>
+      {resolvedSegmentsAside ? (
+        <div className="shrink-0">{resolvedSegmentsAside}</div>
+      ) : null}
+    </div>
+  );
+
+  return (
+    <div className={cn("flex w-full flex-col gap-2", className)}>
+      {segmentsFirst ? (
+        <>
+          {segmentsRow}
+          {ctaRow}
+        </>
+      ) : (
+        <>
+          {ctaRow}
+          {segmentsRow}
+        </>
+      )}
     </div>
   );
 }

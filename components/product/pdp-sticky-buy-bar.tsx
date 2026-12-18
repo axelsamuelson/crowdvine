@@ -267,7 +267,9 @@ export function PdpStickyBuyBar({
       >
         <div className="min-w-0 flex-1">
           <p className="flex min-w-0 items-baseline gap-1 text-sm font-medium text-foreground">
-            <span className="min-w-0 truncate">{titleName}</span>
+            <span className="min-w-0 overflow-clip text-ellipsis whitespace-nowrap">
+              {titleName}
+            </span>
             {titleVintage ? (
               <span className="shrink-0 tabular-nums">{titleVintage}</span>
             ) : null}

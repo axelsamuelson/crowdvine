@@ -56,7 +56,7 @@ describe("buy natural wine online article", () => {
     }
   });
 
-  it("has no shop CTA and no PACT shop paths", () => {
+  it("has no shop CTA and no PACT shop paths in further-reading links", () => {
     expect(buyNaturalWineOnlineSwedenArticle.shopCta).toBeNull();
     const hrefs = [
       ...buyNaturalWineOnlineSwedenArticle.internalLinks.flatMap((link) => [
@@ -70,6 +70,16 @@ describe("buy natural wine online article", () => {
     expect(
       hrefs.some((href) => href === "/wine" || href.startsWith("/wine/")),
     ).toBe(false);
+  });
+
+  it("links [naturvin online](/vin) once in the English body", () => {
+    const enBodies = buyNaturalWineOnlineSwedenArticle.sections.flatMap(
+      (section) =>
+        Array.isArray(section.body.en) ? section.body.en : [section.body.en],
+    );
+    expect(
+      enBodies.filter((paragraph) => paragraph.includes("[naturvin online](/vin)")),
+    ).toHaveLength(1);
   });
 
   it("places Vin & Natur after Systembolaget and includes Cave Pur Jus", () => {

@@ -1,5 +1,9 @@
 import { randomUUID } from "crypto";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import {
+  scrubAnalyticsMetadata,
+  scrubSensitiveUrlParams,
+} from "@/lib/analytics/first-party-event";
 import type { EventCategory, EventType } from "./event-tracker";
 import type { FirstTouch } from "./visitor-identity";
 import { isUserEventsSchemaError } from "./user-events-schema-lag";
@@ -52,6 +56,8 @@ export async function logUserEventServer(opts: {
         ? countryRaw
         : null;
     const userAgent = opts.userAgent?.trim() || "server";
+    const pageUrl = scrubSensitiveUrlParams(opts.pageUrl);
+    const referrer = scrubSensitiveUrlParams(opts.referrer);
 
     if (opts.firstTouch) {
       metadata = { ...metadata, first_touch: opts.firstTouch };
@@ -94,6 +100,9 @@ export async function logUserEventServer(opts: {
       metadata = { ...metadata, likely_bot: true };
     }
 
+    // Same PII guard as /api/e — strip blocked keys + sensitive URL params.
+    metadata = scrubAnalyticsMetadata(metadata);
+
     const sessionId = opts.sessionId?.trim() || `server_${randomUUID()}`;
     const row = {
       user_id: opts.userId ?? null,
@@ -103,8 +112,8 @@ export async function logUserEventServer(opts: {
       event_type: opts.eventType,
       event_category: opts.eventCategory,
       event_metadata: metadata,
-      page_url: opts.pageUrl ?? null,
-      referrer: opts.referrer ?? null,
+      page_url: pageUrl,
+      referrer: referrer,
       user_agent: userAgent,
     };
 

@@ -55,14 +55,14 @@ export const TRACKED_USER_EVENTS_CATALOG: TrackedEventCatalogEntry[] = [
     eventType: "auth_email_step_shown",
     category: "auth",
     description:
-      "E-post/inloggnings-UI visades (checkout “Skicka inloggningslänk” eller /signup). Legacy: signup_started.",
+      "E-post/OTP-vägg visades i checkout (eller /signup). Metadata: source (checkout|direct), wall_reason (existing_account|login_required). Once per analytics session (sessionStorage); Strict Mode safe. Not for silent guest ensure-session. Legacy: signup_started.",
     sources: ["client"],
   },
   {
     eventType: "auth_email_step_completed",
     category: "auth",
     description:
-      "Magic-link/OTP lyckades — användaren har en autentiserad session. Legacy: signup_completed.",
+      "Magic-link/OTP lyckades efter email-steget. Metadata: source (checkout|checkout_otp|checkout_magic_link|magic_link|…); B2B inquiry OTP uses b2b_inquiry_otp (no checkout pairing cookies). wall_reason matching shown when known. Server insert uses validated client analytics_session_id (session_<ms>_<alnum>) when provided. Legacy: signup_completed. Silent guest → auth_silent_guest_account_created.",
     sources: ["server", "client"],
   },
   {
@@ -76,8 +76,15 @@ export const TRACKED_USER_EVENTS_CATALOG: TrackedEventCatalogEntry[] = [
     eventType: "auth_email_link_sent",
     category: "auth",
     description:
-      "Användaren skickade magic link/OTP till en e-postadress i checkout (metadata.email).",
+      "Användaren skickade magic link/OTP i checkout. Metadata: source, optional email_domain (never full email / PII).",
     sources: ["client"],
+  },
+  {
+    eventType: "auth_silent_guest_account_created",
+    category: "auth",
+    description:
+      "Open-platform ensure-session created/auto-signed a new guest account without showing the OTP wall. Metadata: source=checkout_silent_guest. Not an email-step completion — do not pair with auth_email_step_shown.",
+    sources: ["server"],
   },
   // invitation
   {
@@ -129,7 +136,8 @@ export const TRACKED_USER_EVENTS_CATALOG: TrackedEventCatalogEntry[] = [
   {
     eventType: "page_view",
     category: "navigation",
-    description: "Generic page view via trackPageView().",
+    description:
+      "Generic page view via trackPageView(). Client metadata includes is_returning_visitor / is_new_visitor / visitor_status — sticky for the whole analytics session_id (false on the visitor's first session; true on later sessions). Not derived from analytics_session_facts.",
     sources: ["client"],
   },
   {
@@ -278,7 +286,35 @@ export const TRACKED_USER_EVENTS_CATALOG: TrackedEventCatalogEntry[] = [
     eventType: "six_pack_rule_viewed",
     category: "engagement",
     description:
-      "Six-bottle minimum rule copy was shown. Metadata: surface one of pdp_info | first_add | cart. No PII.",
+      "Six-bottle minimum rule copy was shown (dedupe once per tab session per surface). Metadata: surface one of pdp_info | first_add | cart; pdp_info also sends productId. No PII.",
+    sources: ["client"],
+  },
+  {
+    eventType: "six_pack_source_clicked",
+    category: "engagement",
+    description:
+      "PDP six-pack source name link clicked (alternative A). Metadata: surface=pdp_info, source_type (producer|wholesaler), locale, productId. keepalive on navigate. Never company/wholesaler names or labels. No PII.",
+    sources: ["client"],
+  },
+  {
+    eventType: "pdp_price_line_viewed",
+    category: "engagement",
+    description:
+      "PDP buy-column price area entered viewport (once per product+locale per tab session). Metadata: locale, productId. No PII.",
+    sources: ["client"],
+  },
+  {
+    eventType: "pdp_section_opened",
+    category: "engagement",
+    description:
+      "PDP collapsible section opened (once per section+product per tab session). Metadata: section (price_breakdown|delivery|mix), row (box_of_6|delivery|mix), productId. No PII.",
+    sources: ["client"],
+  },
+  {
+    eventType: "faq_link_clicked",
+    category: "engagement",
+    description:
+      "Link to FAQ clicked. Metadata: surface (pdp|checkout|footer|guide_hemleverans), locale. No PII.",
     sources: ["client"],
   },
   {
@@ -320,7 +356,7 @@ export const TRACKED_USER_EVENTS_CATALOG: TrackedEventCatalogEntry[] = [
     eventType: "checkout_completed",
     category: "checkout",
     description:
-      "Payment captured successfully (server: checkout confirm payment_intent or Stripe webhook).",
+      "Payment captured successfully (server: checkout confirm payment_intent or Stripe webhook). Uses validated client analytics session_id (session_<ms>_<alnum>) when present on the reservation / PI metadata; otherwise server_<uuid>.",
     sources: ["server"],
   },
   {
@@ -397,7 +433,7 @@ export const TRACKED_USER_EVENTS_CATALOG: TrackedEventCatalogEntry[] = [
     eventType: "checkout_postal_started",
     category: "checkout",
     description:
-      "Besökaren började skriva postnummer i checkout (första tecknet). Metadata: postal_digits (digits only), digits, complete.",
+      "Besökaren började skriva postnummer i checkout (första tecknet). Metadata: postal_prefix (first 3 digits when available), digits, complete — never full postcode.",
     sources: ["client"],
   },
   {
@@ -411,7 +447,7 @@ export const TRACKED_USER_EVENTS_CATALOG: TrackedEventCatalogEntry[] = [
     eventType: "checkout_zone_error",
     category: "checkout",
     description:
-      "Leveranszon kunde inte matchas (NO_DELIVERY_ZONE / UNSUPPORTED_COUNTRY). Metadata: zoneError, postal_digits (digits only), country_code, available_fulfillment_channels. postal_out_of_zone (checkout_error code) only when no channel remains.",
+      "Leveranszon kunde inte matchas (NO_DELIVERY_ZONE / UNSUPPORTED_COUNTRY). Metadata: zoneError, postal_prefix (first 3 digits), country_code, available_fulfillment_channels. postal_out_of_zone (checkout_error code) only when no channel remains.",
     sources: ["client"],
   },
   {

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useContext, useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
-import { ChevronRight, LogOut } from "lucide-react";
+import { ChevronRight, LogOut, PanelLeft } from "lucide-react";
 import { AdminBreadcrumbDetailContext } from "@/components/admin/admin-breadcrumb-detail-context";
 import { ThemeToggle } from "@/components/admin/theme-toggle";
 import {
@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
+import { useAdminNavVisibility } from "@/lib/admin/admin-nav-visibility-context";
 
 interface AdminTopNavProps {
   userEmail: string;
@@ -49,6 +50,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   releaser: "Releaser och anteckningar",
   datakvalitet: "Datakvalitet",
   links: "UTM-länkbyggare",
+  reports: "Rapporter",
   operations: "Drift",
   projects: "Projekt",
   tasks: "Uppgifter",
@@ -204,6 +206,7 @@ function getBreadcrumbs(
 
 export function AdminTopNav({ userEmail, onSignOut }: AdminTopNavProps) {
   const pathname = usePathname();
+  const { navHidden, setNavHidden } = useAdminNavVisibility();
   const [menuOpen, setMenuOpen] = useState(false);
   // Mount Radix menu only on the client. ThemeToggle returns null until mounted,
   // which shifts useId ordering and made DropdownMenuTrigger's radix id mismatch
@@ -221,6 +224,17 @@ export function AdminTopNav({ userEmail, onSignOut }: AdminTopNavProps) {
   return (
     <nav className="flex h-full items-center justify-between bg-transparent px-2 sm:px-6">
       <div className="font-medium text-sm hidden min-w-0 flex-1 sm:flex sm:flex-wrap sm:items-center sm:gap-x-1 sm:pr-4">
+        {navHidden ? (
+          <button
+            type="button"
+            className="mr-2 hidden h-7 w-7 items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-900 lg:inline-flex dark:hover:bg-zinc-800 dark:hover:text-white"
+            aria-label="Visa menyn"
+            title="Visa menyn"
+            onClick={() => setNavHidden(false)}
+          >
+            <PanelLeft className="h-4 w-4" aria-hidden />
+          </button>
+        ) : null}
         {breadcrumbs.map((item, index) => (
           <div key={item.href + index} className="flex min-w-0 items-center">
             {index > 0 && (

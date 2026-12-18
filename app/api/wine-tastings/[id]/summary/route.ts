@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { getCurrentUser } from "@/lib/auth";
 import { getAppUrl } from "@/lib/app-url";
-import { calculateB2BPriceExclVat } from "@/lib/price-breakdown";
+import { resolveB2bPriceExclVatSek } from "@/lib/b2b/wine-price";
 import {
   aggregateB2BPalletStockWithFullPalletTotals,
   B2B_PALLET_ITEM_STOCK_SELECT,
@@ -261,18 +261,15 @@ export async function GET(
           costAmount > 0;
         // Same as dirtywine.se (products-data): per-wine shipping from pallets, always calculate B2B price
         const shippingPerBottleSek = b2bShippingMap.get(wineId) ?? 0;
-        const b2bPriceExclVat =
-          hasB2BMargin
-            ? Math.round(
-                calculateB2BPriceExclVat(
-                  costAmount,
-                  effectiveExchangeRate,
-                  alcoholTaxCents,
-                  b2bMarginPct,
-                  shippingPerBottleSek,
-                ) * 100,
-              ) / 100
-            : null;
+        const b2bPriceExclVat = hasB2BMargin
+          ? resolveB2bPriceExclVatSek(
+              costAmount,
+              effectiveExchangeRate,
+              alcoholTaxCents,
+              b2bMarginPct,
+              shippingPerBottleSek,
+            )
+          : null;
         wines.push({
           wine: {
             id: wine.id,

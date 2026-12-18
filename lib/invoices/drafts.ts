@@ -1,6 +1,16 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { loadFifoVintages } from "@/lib/b2b/line-vintage";
+import { stockholmToday, type InvoiceSendStatus } from "@/lib/invoices/status";
+import { formatB2bLineDescription } from "@/lib/invoices/b2b-format";
 import { invoiceLockedMessage } from "@/lib/invoices/messages";
-import { lineTotalOre, sekToOre, sumOre, vatOre } from "@/lib/invoices/money";
+import { syncLinkedB2bOrderFromInvoice } from "@/lib/invoices/sync-linked-b2b-order";
+import {
+  invoiceDiscountOre,
+  lineTotalOre,
+  sekToOre,
+  sumOre,
+  vatOre,
+} from "@/lib/invoices/money";
 import { getInvoiceRecipient } from "@/lib/invoices/recipients";
 import {
   createInvoiceDraftSchema,
@@ -23,6 +33,18 @@ const quantityField = (value: unknown): number => {
   const n = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
   if (!Number.isFinite(n)) throw new Error("Ogiltigt antal");
   return n;
+};
+
+export type SavedInvoiceSend = {
+  id: string;
+  invoice_id: string;
+  sent_at: string;
+  sent_to: string[];
+  method: "email_pact" | "manual";
+  email_send_id: string | null;
+  message_id: string | null;
+  status: InvoiceSendStatus;
+  error: string | null;
 };
 
 export type SavedInvoiceLine = {
@@ -54,11 +76,18 @@ export type SavedInvoice = {
   subtotal_ore: number;
   vat_ore: number;
   total_ore: number;
+  discount_type: "percentage" | "amount";
+  discount_value: number;
   notes: string | null;
   created_via: "admin" | "mcp";
   created_at: string;
   updated_at: string;
   issued_at: string | null;
+  paid_at: string | null;
+  paid_amount_ore: number | null;
+  payment_reference: string | null;
+  payment_note: string | null;
+  sends: SavedInvoiceSend[];
   lines: SavedInvoiceLine[];
   recipient: {
     company_name: string;
@@ -92,11 +121,28 @@ const INVOICE_SELECT = `
   subtotal_ore,
   vat_ore,
   total_ore,
+  discount_type,
+  discount_value,
   notes,
   created_via,
   created_at,
   updated_at,
   issued_at,
+  paid_at,
+  paid_amount_ore,
+  payment_reference,
+  payment_note,
+  invoice_sends (
+    id,
+    invoice_id,
+    sent_at,
+    sent_to,
+    method,
+    email_send_id,
+    message_id,
+    status,
+    error
+  ),
   invoice_lines (
     id,
     invoice_id,
@@ -176,6 +222,33 @@ function parseLine(value: unknown): SavedInvoiceLine {
   };
 }
 
+function parseSend(value: unknown): SavedInvoiceSend | null {
+  const row = asRecord(value);
+  if (!row) return null;
+  const id = readString(row, "id");
+  const invoiceId = readString(row, "invoice_id");
+  const sentAt = readString(row, "sent_at");
+  const method = row.method === "manual" ? "manual" : row.method === "email_pact" ? "email_pact" : null;
+  const status = row.status === "sent" || row.status === "failed" || row.status === "bounced"
+    ? row.status
+    : null;
+  const sentTo = Array.isArray(row.sent_to)
+    ? row.sent_to.filter((item): item is string => typeof item === "string" && item.length > 0)
+    : [];
+  if (!id || !invoiceId || !sentAt || !method || !status || sentTo.length === 0) return null;
+  return {
+    id,
+    invoice_id: invoiceId,
+    sent_at: sentAt,
+    sent_to: sentTo,
+    method,
+    email_send_id: readNullableString(row, "email_send_id"),
+    message_id: readNullableString(row, "message_id"),
+    status,
+    error: readNullableString(row, "error"),
+  };
+}
+
 function parseStatus(value: unknown): SavedInvoice["status"] {
   if (value === "draft" || value === "issued" || value === "paid" || value === "void") {
     return value;
@@ -239,11 +312,20 @@ export function parseSavedInvoice(value: unknown): SavedInvoice {
     subtotal_ore: oreField(row.subtotal_ore) ?? 0,
     vat_ore: oreField(row.vat_ore) ?? 0,
     total_ore: oreField(row.total_ore) ?? 0,
+    discount_type: row.discount_type === "amount" ? "amount" : "percentage",
+    discount_value: Number(row.discount_value) || 0,
     notes: readNullableString(row, "notes"),
     created_via: parseCreatedVia(row.created_via),
     created_at: readString(row, "created_at"),
     updated_at: readString(row, "updated_at"),
     issued_at: readNullableString(row, "issued_at"),
+    paid_at: readNullableString(row, "paid_at"),
+    paid_amount_ore: row.paid_amount_ore == null ? null : oreField(row.paid_amount_ore),
+    payment_reference: readNullableString(row, "payment_reference"),
+    payment_note: readNullableString(row, "payment_note"),
+    sends: (Array.isArray(row.invoice_sends) ? row.invoice_sends : [])
+      .map((send) => parseSend(send))
+      .filter((send): send is SavedInvoiceSend => send !== null),
     lines,
     recipient,
   };
@@ -308,6 +390,8 @@ async function resolveLines(
     }
   }
 
+  const fifoVintage = await loadFifoVintages(sb, wineIds);
+
   return lines.map((line) => {
     const unitPriceOre = sekToOre(line.unit_price_sek);
     const total = lineTotalOre(line.quantity, unitPriceOre);
@@ -316,12 +400,13 @@ async function resolveLines(
       const wine = wineById.get(line.wine_id);
       if (!wine) throw new Error(`Vin ${line.wine_id} hittades inte`);
       const producer = wine.producer_id ? producerName.get(wine.producer_id) : undefined;
-      const description = [producer, wine.wine_name].filter((part) => part && part.trim()).join(", ");
+      const vintage = fifoVintage.get(line.wine_id) ?? wine.vintage;
+      const description = formatB2bLineDescription(wine.wine_name, vintage, producer);
       if (!description) throw new Error(`Vin ${line.wine_id} saknar namn`);
       return {
         wine_id: line.wine_id,
         description,
-        vintage: wine.vintage,
+        vintage,
         quantity: line.quantity,
         unit_price_ore: unitPriceOre,
         vat_rate: rate,
@@ -340,9 +425,19 @@ async function resolveLines(
   });
 }
 
-function totalsOf(lines: ResolvedLine[]): { subtotal_ore: number; vat_ore: number; total_ore: number } {
-  const subtotal = sumOre(lines.map((line) => line.line_total_ore));
-  const vat = sumOre(lines.map((line) => vatOre(line.line_total_ore, line.vat_rate)));
+function totalsOf(
+  lines: ResolvedLine[],
+  discountType: "percentage" | "amount" = "percentage",
+  discountValue = 0,
+): { subtotal_ore: number; vat_ore: number; total_ore: number } {
+  const linesSubtotal = sumOre(lines.map((line) => line.line_total_ore));
+  const vatFull = sumOre(lines.map((line) => vatOre(line.line_total_ore, line.vat_rate)));
+  const discount = invoiceDiscountOre(linesSubtotal, discountType, discountValue);
+  const subtotal = Math.max(0, linesSubtotal - discount);
+  const vat =
+    linesSubtotal > 0 && discount > 0
+      ? Math.round((vatFull * subtotal) / linesSubtotal)
+      : vatFull;
   return { subtotal_ore: subtotal, vat_ore: vat, total_ore: subtotal + vat };
 }
 
@@ -372,17 +467,32 @@ export async function getInvoice(
   return parseSavedInvoice(data);
 }
 
+async function refreshLinkedOrderStatuses(sb: SupabaseClient): Promise<void> {
+  if (typeof sb.rpc !== "function") return;
+  const { error } = await sb.rpc("refresh_invoice_order_statuses");
+  if (error) console.error("refresh_invoice_order_statuses:", error.message);
+}
+
 export async function listInvoices(
   sb: SupabaseClient,
   filters: {
     status?: SavedInvoice["status"];
+    overdue?: boolean;
     recipient_id?: string;
     from?: string;
     to?: string;
+    today?: string;
   },
 ): Promise<SavedInvoice[]> {
+  await refreshLinkedOrderStatuses(sb);
+  const today = filters.today ?? stockholmToday();
+  if (filters.overdue && filters.status && filters.status !== "issued") return [];
   let query = sb.from("invoices").select(INVOICE_SELECT).order("created_at", { ascending: false });
-  if (filters.status) query = query.eq("status", filters.status);
+  if (filters.overdue) {
+    query = query.eq("status", "issued").lt("due_date", today);
+  } else if (filters.status) {
+    query = query.eq("status", filters.status);
+  }
   if (filters.recipient_id) query = query.eq("recipient_id", filters.recipient_id);
   if (filters.from) query = query.gte("created_at", `${filters.from}T00:00:00.000Z`);
   if (filters.to) query = query.lte("created_at", `${filters.to}T23:59:59.999Z`);
@@ -402,7 +512,9 @@ export async function createInvoiceDraft(
   const recipient = await getInvoiceRecipient(sb, body.recipient_id);
   if (!recipient) throw new Error("Fakturamottagaren hittades inte");
   const lines = await resolveLines(sb, body.lines);
-  const totals = totalsOf(lines);
+  const discountType = body.discount_type ?? "percentage";
+  const discountValue = body.discount_value ?? 0;
+  const totals = totalsOf(lines, discountType, discountValue);
   const { data, error } = await sb
     .from("invoices")
     .insert({
@@ -411,6 +523,8 @@ export async function createInvoiceDraft(
       payment_terms_days: body.payment_terms_days ?? 30,
       ship_to: body.ship_to ?? null,
       notes: body.notes ?? null,
+      discount_type: discountType,
+      discount_value: discountValue,
       currency: "SEK",
       created_via: options.createdVia,
       created_by: options.createdBy,
@@ -449,6 +563,8 @@ export async function updateInvoiceDraft(
   if (body.payment_terms_days !== undefined) patch.payment_terms_days = body.payment_terms_days;
   if (body.ship_to !== undefined) patch.ship_to = body.ship_to;
   if (body.notes !== undefined) patch.notes = body.notes;
+  if (body.discount_type !== undefined) patch.discount_type = body.discount_type;
+  if (body.discount_value !== undefined) patch.discount_value = body.discount_value;
 
   if (body.lines) {
     const lines = await resolveLines(sb, body.lines);
@@ -468,8 +584,39 @@ export async function updateInvoiceDraft(
 
   const { error } = await sb.from("invoices").update(patch).eq("id", body.invoice_id);
   assertNoError(error);
+
+  // Recompute totals after discount fields change, even when lines were not replaced.
+  if (body.discount_type !== undefined || body.discount_value !== undefined || body.lines) {
+    const current = await getInvoice(sb, body.invoice_id);
+    if (!current) throw new Error("Kunde inte läsa fakturan efter uppdatering");
+    const totals = totalsOf(
+      current.lines.map((line) => ({
+        wine_id: line.wine_id,
+        description: line.description,
+        vintage: line.vintage,
+        quantity: line.quantity,
+        unit_price_ore: line.unit_price_ore,
+        vat_rate: line.vat_rate,
+        line_total_ore: line.line_total_ore,
+      })),
+      current.discount_type,
+      current.discount_value,
+    );
+    const { error: totalsError } = await sb
+      .from("invoices")
+      .update({
+        subtotal_ore: totals.subtotal_ore,
+        vat_ore: totals.vat_ore,
+        total_ore: totals.total_ore,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", body.invoice_id);
+    assertNoError(totalsError);
+  }
+
   const saved = await getInvoice(sb, body.invoice_id);
   if (!saved) throw new Error("Kunde inte läsa fakturan efter uppdatering");
+  await syncLinkedB2bOrderFromInvoice(sb, saved);
   return saved;
 }
 
@@ -497,11 +644,16 @@ export async function issueInvoice(
   sb: SupabaseClient,
   invoiceId: string,
 ): Promise<SavedInvoice> {
-  await requireDraft(sb, invoiceId);
+  const draft = await requireDraft(sb, invoiceId);
+  // a. Rebuild the linked order from the invoice before a number is assigned.
+  await syncLinkedB2bOrderFromInvoice(sb, draft);
+  // b–d live in issue_invoice: number and order_id, then pallet stock, then status issued.
   const { error } = await sb.rpc("issue_invoice", { p_invoice_id: invoiceId });
   assertNoError(error);
   const saved = await getInvoice(sb, invoiceId);
   if (!saved) throw new Error("Kunde inte läsa fakturan efter utfärdande");
+  // Pallet allocation can split lines. Refresh content only; leave order_id and status.
+  await syncLinkedB2bOrderFromInvoice(sb, saved, { refreshIssuedContent: true });
 
   try {
     const {
@@ -520,6 +672,17 @@ export async function issueInvoice(
     console.error("b2b_quote_sent:", e);
   }
 
+  return saved;
+}
+
+export async function voidInvoice(
+  sb: SupabaseClient,
+  invoiceId: string,
+): Promise<SavedInvoice> {
+  const { error } = await sb.rpc("void_invoice", { p_invoice_id: invoiceId });
+  assertNoError(error);
+  const saved = await getInvoice(sb, invoiceId);
+  if (!saved) throw new Error("Kunde inte läsa fakturan efter makulering");
   return saved;
 }
 

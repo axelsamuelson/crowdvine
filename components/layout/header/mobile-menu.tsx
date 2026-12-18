@@ -341,6 +341,14 @@ export function MobileMenu({
                   <span>{t("nav.shopAll")}</span>
                   <span aria-hidden>→</span>
                 </a>
+                <a
+                  href={BOX_PATH[locale]}
+                  onClick={closeMobileMenu}
+                  className={ROW_LG}
+                >
+                  <span>{t("nav.boxes")}</span>
+                  <span aria-hidden>→</span>
+                </a>
                 <button
                   type="button"
                   className={ROW_LG}
@@ -484,16 +492,6 @@ export function MobileMenu({
                   </a>
                 </li>
               ))}
-              <li>
-                <a
-                  href={BOX_PATH[locale]}
-                  onClick={closeMobileMenu}
-                  className={cn(ROW_LG, "border-t-0 border-b")}
-                >
-                  <span>{t("nav.boxes")}</span>
-                  <span aria-hidden>→</span>
-                </a>
-              </li>
             </ul>
           </SubpageShell>
 

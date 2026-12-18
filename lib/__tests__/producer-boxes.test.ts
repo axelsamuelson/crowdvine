@@ -26,7 +26,12 @@ import {
   resolveProducerBox,
   type ProducerBoxWineRow,
 } from "@/lib/producer-boxes/match";
-import { producerBoxContentsLine } from "@/lib/producer-boxes/contents-line";
+import {
+  producerBoxContentsLine,
+  producerBoxProfileCountsLine,
+  producerBoxProfileCountsParts,
+  producerBoxWineTypeLabel,
+} from "@/lib/producer-boxes/contents-line";
 import { buildProducerBoxesJsonLd } from "@/lib/producer-boxes/metadata";
 import { getShopLayoutResultsCount } from "@/lib/shop/shop-results-count-server";
 
@@ -91,9 +96,12 @@ describe("producer boxes", () => {
       "A natural wine box of six bottles from one producer. See what each box contains and add the whole box to the cart.",
     );
     expect(PRODUCER_BOXES_COPY.sv.meta.length).toBeLessThanOrEqual(155);
-    expect(PRODUCER_BOXES_COPY.sv.intro.startsWith(
-      "En naturvinslåda hos PACT är en vinlåda med sex flaskor från samma producent i Languedoc.",
-    )).toBe(true);
+    expect(PRODUCER_BOXES_COPY.sv.intro).toBe(
+      "En naturvinslåda med sex flaskor från samma producent i Languedoc, sammansatt av oss. Priset gäller hela lådan och visas i kronor inklusive moms.",
+    );
+    expect(PRODUCER_BOXES_COPY.en.intro).toBe(
+      "A natural wine box with six bottles from one producer in Languedoc, put together by us. The price is for the whole box and is shown in kronor including VAT.",
+    );
     expect(PRODUCER_BOXES_COPY.sv.intro).toContain(
       PRODUCER_BOXES_INTRO_PRICE_SHOWN.sv.se,
     );
@@ -113,24 +121,24 @@ describe("producer boxes", () => {
     expect(producerBoxesIntro("sv", "SE")).toBe(PRODUCER_BOXES_COPY.sv.intro);
     expect(producerBoxesIntro("en", "SE")).toBe(PRODUCER_BOXES_COPY.en.intro);
     expect(producerBoxesIntro("sv", "SE")).toContain(
-      "Priset visas i kronor inklusive moms.",
+      PRODUCER_BOXES_INTRO_PRICE_SHOWN.sv.se,
     );
     expect(producerBoxesIntro("en", "SE")).toContain(
-      "The price is shown in kronor including VAT.",
+      PRODUCER_BOXES_INTRO_PRICE_SHOWN.en.se,
     );
 
     const usSv = producerBoxesIntro("sv", "US");
     expect(usSv).toContain(
       "Priset visas i USD, omräknat från kronor inklusive moms. Du betalar i SEK.",
     );
-    expect(usSv).not.toContain("Priset visas i kronor inklusive moms.");
+    expect(usSv).not.toContain(PRODUCER_BOXES_INTRO_PRICE_SHOWN.sv.se);
     expect(usSv).not.toMatch(/USD.*USD/);
 
     const usEn = producerBoxesIntro("en", "US");
     expect(usEn).toContain(
       "The price is shown in USD, converted from SEK including VAT. You pay in SEK.",
     );
-    expect(usEn).not.toContain("The price is shown in kronor including VAT.");
+    expect(usEn).not.toContain(PRODUCER_BOXES_INTRO_PRICE_SHOWN.en.se);
 
     expect(producerBoxesIntro("sv", "NO")).toContain(
       "Priset visas i NOK, omräknat från kronor inklusive moms. Du betalar i SEK.",
@@ -399,16 +407,184 @@ describe("producer boxes", () => {
     ).resolves.toBeUndefined();
   });
 
-  it("box page wraps SEK totals in ApproxShipToPrice for foreign ship-to", () => {
+  it("box page uses Direct display + C4b card grid (ApproxShipToPrice on card amounts)", () => {
     const pageSrc = readFileSync(
       resolve(process.cwd(), "components/producer-boxes/producer-boxes-page.tsx"),
       "utf8",
     );
-    expect(pageSrc).toMatch(/ApproxShipToPrice/);
-    expect(pageSrc).toMatch(
-      /ApproxShipToPrice\s+sek=\{box\.totalCents \/ 100\}/,
+    const c4bSrc = readFileSync(
+      resolve(
+        process.cwd(),
+        "components/producer-boxes/producer-box-card-c4b.tsx",
+      ),
+      "utf8",
     );
-    expect(pageSrc).toMatch(/formatSek\(box\.totalCents\)/);
+    const disclosureSrc = readFileSync(
+      resolve(
+        process.cwd(),
+        "components/producer-boxes/producer-box-bottles-disclosure.tsx",
+      ),
+      "utf8",
+    );
+    expect(pageSrc).toMatch(/resolveProducerBoxDirectDisplay/);
+    expect(pageSrc).toMatch(/ProducerBoxCardC4b/);
+    expect(pageSrc).toMatch(/ProducerBoxPackshot/);
+    expect(pageSrc).toMatch(/ProducerBoxBottlesDisclosure/);
+    const packshotSrc = readFileSync(
+      resolve(
+        process.cwd(),
+        "components/producer-boxes/producer-box-packshot.tsx",
+      ),
+      "utf8",
+    );
+    expect(packshotSrc).toMatch(/object-cover/);
+    expect(packshotSrc).toMatch(/object-center/);
+    expect(packshotSrc).toMatch(/h-\[178px\]/);
+    expect(packshotSrc).toMatch(/md:h-\[170px\]/);
+    expect(packshotSrc).not.toMatch(/object-contain/);
+    expect(pageSrc).toMatch(/producerBoxProfileCountsParts/);
+    expect(pageSrc).toMatch(/items-start/);
+    expect(pageSrc).toMatch(/b2cWholeKronorFromOre/);
+    expect(pageSrc).toMatch(
+      /grid-cols-1 items-start[^"]*md:grid-cols-2[^"]*lg:grid-cols-3/,
+    );
+    expect(pageSrc).not.toMatch(/ProducerBoxesJumpNav/);
+    expect(pageSrc).not.toMatch(/boxesHeading/);
+    expect(pageSrc).not.toMatch(/box\.totalCents \/ 100/);
+    expect(pageSrc).not.toMatch(/\bdelad pall\b/i);
+    expect(pageSrc).not.toMatch(/h-full scroll-mt/);
+    expect(c4bSrc).toMatch(/ApproxShipToPrice sek=\{boxPriceSek\}/);
+    expect(c4bSrc).toMatch(/totalInclShippingLabel/);
+    expect(c4bSrc).toMatch(/whitespace-nowrap/);
+    expect(c4bSrc).toMatch(/profileParts/);
+    expect(c4bSrc).not.toMatch(/mt-auto/);
+    expect(c4bSrc).not.toMatch(/bg-\[#e0e0e0\]/);
+    expect(disclosureSrc).toMatch(/hover:underline/);
+    expect(disclosureSrc).not.toMatch(/hover:no-underline/);
+  });
+
+  it("expanded bottle list keeps SEO forceMount and detail-row style rows", () => {
+    const pageSrc = readFileSync(
+      resolve(process.cwd(), "components/producer-boxes/producer-boxes-page.tsx"),
+      "utf8",
+    );
+    const listSrc = readFileSync(
+      resolve(
+        process.cwd(),
+        "components/producer-boxes/producer-box-bottle-list-row.tsx",
+      ),
+      "utf8",
+    );
+    const disclosureSrc = readFileSync(
+      resolve(
+        process.cwd(),
+        "components/producer-boxes/producer-box-bottles-disclosure.tsx",
+      ),
+      "utf8",
+    );
+    const accordionSrc = readFileSync(
+      resolve(process.cwd(), "components/ui/accordion.tsx"),
+      "utf8",
+    );
+    expect(pageSrc).toMatch(/ProducerBoxBottleListRow/);
+    expect(pageSrc).toMatch(/ProducerBoxChangeSelection/);
+    expect(pageSrc).toMatch(/data-producer-box-bottle-list/);
+    expect(pageSrc).toMatch(/producerBoxWineTypeLabel/);
+    expect(pageSrc).toMatch(/productPublicPath|locale=\{locale\}/);
+    expect(pageSrc).not.toMatch(/ProducerBoxWineTile|data-producer-box-tile-grid/);
+    expect(PRODUCER_BOXES_COPY.sv.changeSelection).toBe("Ändra urval");
+    expect(PRODUCER_BOXES_COPY.en.changeSelection).toBe("Change selection");
+    expect(PRODUCER_BOXES_COPY.sv.changeSelectionAria).toContain("{producer}");
+    expect(disclosureSrc).toMatch(/forceMount/);
+    expect(disclosureSrc).toMatch(/data-\[state=closed\]:hidden/);
+    // AccordionContent must put className on the Content node (has data-state).
+    expect(accordionSrc).toMatch(
+      /AccordionPrimitive\.Content[\s\S]*?className=\{cn\([\s\S]*?className/,
+    );
+    expect(listSrc).toMatch(/h-8 w-8/);
+    expect(listSrc).toMatch(/#faf5ee/);
+    expect(listSrc).toMatch(/object-contain/);
+    expect(listSrc).toMatch(/text-\[13px\].*leading-5/);
+    expect(listSrc).toMatch(/tabular-nums/);
+    expect(listSrc).toMatch(/border-\[#bdbdbd\]/);
+    expect(listSrc).toMatch(/productPublicPath/);
+    expect(listSrc).not.toMatch(/truncate|line-clamp/);
+  });
+
+  it("wine type label under bottle name is localized and capitalized", () => {
+    expect(producerBoxWineTypeLabel("Red", "sv")).toBe("Rött");
+    expect(producerBoxWineTypeLabel("Sparkling", "sv")).toBe("Mousserande");
+    expect(producerBoxWineTypeLabel("White", "en")).toBe("White");
+    expect(producerBoxWineTypeLabel("Red & White", "sv")).toBe("Blend");
+    expect(producerBoxWineTypeLabel(null, "sv")).toBeNull();
+  });
+
+  it("profile counts line uses · separators and uppercase type labels", () => {
+    function slots(
+      rows: { color: string; quantity?: number }[],
+    ) {
+      return rows.map((row) => ({
+        wineId: row.color,
+        quantity: row.quantity ?? 1,
+        status: "ok" as const,
+        color: row.color,
+      }));
+    }
+    expect(
+      producerBoxProfileCountsParts(
+        slots([
+          { color: "Sparkling" },
+          { color: "White" },
+          { color: "Orange" },
+          { color: "Rose" },
+          { color: "Red" },
+          { color: "Red" },
+        ]),
+        "sv",
+      ),
+    ).toEqual([
+      "1 MOUSSERANDE",
+      "1 VITT",
+      "1 ORANGE",
+      "1 ROSÉ",
+      "2 RÖDA",
+    ]);
+    expect(
+      producerBoxProfileCountsLine(
+        slots([
+          { color: "Sparkling" },
+          { color: "White" },
+          { color: "Orange" },
+          { color: "Rose" },
+          { color: "Red" },
+          { color: "Red" },
+        ]),
+        "sv",
+      ),
+    ).toBe("1 MOUSSERANDE · 1 VITT · 1 ORANGE · 1 ROSÉ · 2 RÖDA");
+    expect(
+      producerBoxProfileCountsLine(
+        slots([
+          { color: "Sparkling" },
+          { color: "White" },
+          { color: "Orange" },
+          { color: "Rose" },
+          { color: "Red" },
+          { color: "Red" },
+        ]),
+        "en",
+      ),
+    ).toBe("1 SPARKLING · 1 WHITE · 1 ORANGE · 1 ROSÉ · 2 RED");
+    expect(
+      producerBoxProfileCountsLine(
+        slots([
+          { color: "White" },
+          { color: "Red & White", quantity: 2 },
+          { color: "Red" },
+        ]),
+        "sv",
+      ),
+    ).toBe("1 VITT · 1 RÖTT · 2 BLEND");
   });
 
   it("redirects dirtywine and legacy box paths to pact producer-box landings", () => {

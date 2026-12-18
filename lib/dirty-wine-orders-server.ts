@@ -7,7 +7,6 @@ import {
 } from "@/lib/invoice-sender-constants";
 
 export function validateInvoiceForOrder(invoice: InvoiceData): string | null {
-  if (!invoice.invoiceNumber?.trim()) return "Fakturanummer saknas.";
   if (!invoice.items?.length) return "Lägg till minst en rad.";
   for (const item of invoice.items) {
     if (!item.quantity || item.quantity < 1) return "Ogiltig kvantitet på en rad.";
@@ -43,6 +42,7 @@ export type DirtyWineOrderDbRow = {
   total_cents: number;
   status: string;
   created_at: string;
+  invoice_id?: string | null;
   invoice_data?: unknown;
 };
 
@@ -57,6 +57,7 @@ export function mapDbRowToDirtyWineOrder(r: DirtyWineOrderDbRow): DirtyWineOrder
     totalCents: r.total_cents ?? 0,
     status: r.status ?? "",
     createdAt: r.created_at,
+    invoiceId: r.invoice_id ?? null,
   };
   const invoiceData = parseInvoiceDataFromRow(r.invoice_data);
   return invoiceData ? { ...base, invoiceData } : base;

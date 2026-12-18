@@ -156,6 +156,18 @@ export async function loadDefaultPackagingProfile(): Promise<PackagingProfileRow
   return (data as PackagingProfileRow) ?? null;
 }
 
+/**
+ * Instabee Budbee Light optional component: Digital ID age check (5 SEK /
+ * parcel). Always applies on PACT outbound because of the 20-year age limit.
+ * Internal contribution cost only — does not change customer shipping fees.
+ */
+export const OUTBOUND_SURCHARGE_DIGITAL_ID = "DIGITAL_ID";
+
+/** Surcharges every PACT checkout outbound quote must select. */
+export const PACT_OUTBOUND_SELECTED_SURCHARGE_CODES: readonly string[] = [
+  OUTBOUND_SURCHARGE_DIGITAL_ID,
+];
+
 export type CreateOutboundQuoteInput = {
   checkoutGroupId: string | null;
   idempotencyKey: string | null;

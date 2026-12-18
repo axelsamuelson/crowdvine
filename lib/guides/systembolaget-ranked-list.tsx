@@ -5,8 +5,17 @@ import {
   loadGuideShopLinks,
 } from "@/components/guides/guide-shop-links-block";
 import { SystembolagetBottleImage } from "@/components/guides/systembolaget-bottle-image";
+import { SystembolagetHowWeRank } from "@/components/guides/systembolaget-how-we-rank";
 import { SystembolagetRankStatusBadge } from "@/components/guides/systembolaget-rank-status-badge";
+import { SystembolagetRankedCard } from "@/components/guides/systembolaget-ranked-card";
+import { SystembolagetShowMoreTable } from "@/components/guides/systembolaget-show-more-table";
 import { Footer } from "@/components/layout/footer";
+import {
+  attachGuideScores,
+  guideHasVisibleScores,
+  orderWinesForGuideDisplay,
+} from "@/lib/systembolaget/attach-guide-scores";
+import { isSystembolagetGuideScoresEnabled } from "@/lib/systembolaget/guide-scores-flag";
 import {
   ARTICLE_GUIDE_BODY_CLASS,
   ARTICLE_GUIDE_H1_CLASS,
@@ -62,147 +71,18 @@ import {
   type SystembolagetGuideWine,
 } from "@/lib/systembolaget/guide-wines";
 import type { Metadata } from "next";
+import {
+  normalizeGuideWineName,
+  stripLeadingProducerFromBold,
+  wineListName,
+  wineNameParts,
+} from "@/lib/guides/systembolaget-wine-name";
 
-/**
- * Colette guide-name key: lowercase, trim, strip accents and punctuation.
- * Used only for comparison — display strings stay unchanged.
- */
-export function normalizeGuideWineName(value: string): string {
-  return value
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .toLocaleLowerCase("sv-SE")
-    .replace(/[\p{P}\p{S}]/gu, "")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-/** Single-edit tolerance for Systembolaget typos (e.g. Henrquez / Henriquez). */
-function editDistanceAtMostOne(a: string, b: string): boolean {
-  if (a === b) return true;
-  const lenA = a.length;
-  const lenB = b.length;
-  if (Math.abs(lenA - lenB) > 1) return false;
-  let i = 0;
-  let j = 0;
-  let edits = 0;
-  while (i < lenA && j < lenB) {
-    if (a[i] === b[j]) {
-      i += 1;
-      j += 1;
-      continue;
-    }
-    edits += 1;
-    if (edits > 1) return false;
-    if (lenA > lenB) i += 1;
-    else if (lenB > lenA) j += 1;
-    else {
-      i += 1;
-      j += 1;
-    }
-  }
-  if (i < lenA || j < lenB) edits += 1;
-  return edits <= 1;
-}
-
-function isSameGuideName(a: string, b: string): boolean {
-  const na = normalizeGuideWineName(a);
-  const nb = normalizeGuideWineName(b);
-  if (!na || !nb) return false;
-  if (na === nb) return true;
-  return editDistanceAtMostOne(na, nb);
-}
-
-function normalizedIncludes(haystack: string, needle: string): boolean {
-  const h = normalizeGuideWineName(haystack);
-  const n = normalizeGuideWineName(needle);
-  if (!h || !n) return false;
-  return h.includes(n);
-}
-
-/**
- * Drop a leading producer_name from name_bold (word-wise, normalized).
- * Returns null when nothing remains.
- */
-export function stripLeadingProducerFromBold(
-  bold: string,
-  producer: string,
-): string | null {
-  const trimmed = bold.trim();
-  if (!trimmed) return null;
-  const producerWords = producer
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-  if (producerWords.length === 0) return trimmed;
-
-  const boldWords = trimmed.split(/\s+/).filter(Boolean);
-  if (boldWords.length < producerWords.length) return trimmed;
-
-  for (let index = 0; index < producerWords.length; index += 1) {
-    if (!isSameGuideName(boldWords[index]!, producerWords[index]!)) {
-      return trimmed;
-    }
-  }
-
-  const rest = boldWords.slice(producerWords.length).join(" ").trim();
-  return rest || null;
-}
-
-function shouldShowNameThin(
-  thin: string,
-  producer: string,
-  bold: string | null,
-  cleanedBold: string | null,
-): boolean {
-  if (isSameGuideName(thin, producer)) return false;
-  // Short producer fragment still sitting in name_thin (legacy SB layout).
-  if (normalizedIncludes(producer, thin)) return false;
-  if (bold && normalizedIncludes(bold, thin)) return false;
-  if (cleanedBold && normalizedIncludes(cleanedBold, thin)) return false;
-  return true;
-}
-
-/** Producer as emphasis; wine name as secondary (deduped). */
-export function wineNameParts(wine: SystembolagetGuideWine): {
-  producer: string;
-  secondary: string | null;
-} {
-  const producer = wine.producer_name?.trim() || "Unknown producer";
-  const thin = wine.name_thin?.trim() || null;
-  const bold = wine.name_bold?.trim() || null;
-
-  let cleanedBold = bold
-    ? stripLeadingProducerFromBold(bold, producer)
-    : null;
-  // name_bold that only restates (part of) the producer — e.g. "Petr Korab"
-  // under producer "Mgr. Petr Korab".
-  if (
-    cleanedBold &&
-    (isSameGuideName(cleanedBold, producer) ||
-      normalizedIncludes(producer, cleanedBold))
-  ) {
-    cleanedBold = null;
-  }
-  const usableThin =
-    thin && shouldShowNameThin(thin, producer, bold, cleanedBold)
-      ? thin
-      : null;
-
-  let secondary: string | null = null;
-  if (cleanedBold && usableThin) {
-    secondary = `${cleanedBold} ${usableThin}`;
-  } else {
-    secondary = usableThin || cleanedBold;
-  }
-
-  return { producer, secondary };
-}
-
-function wineListName(wine: SystembolagetGuideWine): string {
-  const { producer, secondary } = wineNameParts(wine);
-  return secondary ? `${producer} ${secondary}` : producer;
-}
+export {
+  normalizeGuideWineName,
+  stripLeadingProducerFromBold,
+  wineNameParts,
+} from "@/lib/guides/systembolaget-wine-name";
 
 /** Stable fragment id from the visible wine name, e.g. luc-faller-macerat-pinot-gris. */
 export function slugifyGuideAnchor(value: string): string {
@@ -821,7 +701,7 @@ export function RankedWineRow({
             ) : null}
 
             {limitedLabel ? (
-              <p className="mt-1 text-xs font-medium text-amber-800">
+              <p className="mt-1 text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
                 {limitedLabel}
               </p>
             ) : null}
@@ -915,16 +795,26 @@ export async function buildSystembolagetRankedListMetadata(
   );
 }
 
+const RANKED_CARD_LIMIT = 20;
+
 /**
  * Ranked Systembolaget guide: intro → wine rows → synced → editorial below.
+ * Variant B: cards for places 1–20, compact table from 21. Scores and
+ * "Så rankar vi" stay behind the feature flag (off by default).
  */
 export async function renderSystembolagetRankedListPage(
   content: GuideArticleContent,
   locale: AppLocale,
   category: GuideWineCategory,
 ) {
-  const wines = await getGuideWines(category, "recommended");
+  const rawWines = await getGuideWines(category, "recommended");
   const avoidWines = await getGuideWines(category, "avoid");
+  const scoresFlagOn = isSystembolagetGuideScoresEnabled();
+  const wines = orderWinesForGuideDisplay(attachGuideScores(rawWines));
+  const showScores = scoresFlagOn && guideHasVisibleScores(wines);
+  const cardWines = wines.slice(0, RANKED_CARD_LIMIT);
+  const tableWines = wines.slice(RANKED_CARD_LIMIT);
+  const showTable = tableWines.length > 0;
   const { seoBaseUrl } = await getGuideSeoOwnership();
   const copy = guideCopy(locale);
   const hubPath = guidePath("hub", locale);
@@ -1084,7 +974,7 @@ export async function renderSystembolagetRankedListPage(
         />
       ) : null}
 
-      <div className="mx-auto max-w-3xl px-6 pt-top-spacing pb-16">
+      <div className="mx-auto max-w-[960px] px-4 pt-top-spacing pb-16 md:px-8 md:pt-[calc(var(--top-spacing)+1.5rem)]">
         <GuideBreadcrumbs
           crumbs={[
             { label: copy.home, href: homePathForLocale(locale) },
@@ -1093,18 +983,18 @@ export async function renderSystembolagetRankedListPage(
           ]}
         />
 
-        <div className="max-w-[68ch]">
+        <div>
           <h1
             className={
               content.shellHeadingClasses
                 ? ARTICLE_GUIDE_H1_CLASS
-                : "mt-6 text-3xl font-bold tracking-tight md:text-4xl"
+                : "mt-6 max-w-[68ch] text-3xl font-bold tracking-tight md:text-4xl"
             }
           >
             {content.h1[locale]}
           </h1>
           {locale === "sv" && content.author ? (
-            <p className="mt-3 text-sm text-muted-foreground">
+            <p className="mt-3 max-w-[68ch] text-sm text-muted-foreground">
               {reviewedByline(content.author.byline.sv, reviewedDate)}
             </p>
           ) : null}
@@ -1118,8 +1008,8 @@ export async function renderSystembolagetRankedListPage(
           <p
             className={
               content.shellHeadingClasses
-                ? "mt-4 text-xl leading-relaxed text-muted-foreground"
-                : "mt-6 text-lg leading-relaxed text-muted-foreground"
+                ? "mt-4 max-w-[68ch] text-xl leading-relaxed text-muted-foreground"
+                : "mt-6 max-w-[68ch] text-lg leading-relaxed text-muted-foreground"
             }
           >
             {intro.includes("](")
@@ -1158,6 +1048,8 @@ export async function renderSystembolagetRankedListPage(
             </section>
           ) : null}
 
+          {showScores ? <SystembolagetHowWeRank locale={locale} /> : null}
+
           <div className="mt-10">
             {showFacts ? (
               <h2 className={sectionHeadingClass}>
@@ -1171,23 +1063,63 @@ export async function renderSystembolagetRankedListPage(
                   : "We are currently updating this list against Systembolaget's current assortment."}
               </p>
             ) : (
-              <ol className="list-none p-0">
-                {wines.map((wine, index) => (
-                  <li key={wine.id}>
-                    <RankedWineRow
-                      wine={wine}
-                      rank={index + 1}
-                      locale={locale}
-                      priority={index < 3}
-                      showFacts={showFacts}
-                      anchorId={anchorIds?.get(wine.id)}
-                      headingClassName={
-                        content.shellHeadingClasses?.wineHeadingClassName
-                      }
-                    />
-                  </li>
-                ))}
-              </ol>
+              <>
+                {showTable || cardWines.length > 0 ? (
+                  <div className="mb-4 flex items-baseline justify-between gap-3">
+                    <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+                      {locale === "sv"
+                        ? `Plats 1–${Math.min(RANKED_CARD_LIMIT, wines.length)}`
+                        : `Places 1–${Math.min(RANKED_CARD_LIMIT, wines.length)}`}
+                    </p>
+                  </div>
+                ) : null}
+                <ol className="list-none space-y-6 p-0 md:space-y-8">
+                  {cardWines.map((wine, index) => (
+                    <li key={wine.id} id={anchorIds?.get(wine.id)}>
+                      <SystembolagetRankedCard
+                        wine={wine}
+                        rank={index + 1}
+                        locale={locale}
+                        priority={index < 3}
+                        showScores={showScores}
+                      />
+                    </li>
+                  ))}
+                </ol>
+                {showTable ? (
+                  <section className="mt-12">
+                    <div className="border-t-2 border-foreground pt-6">
+                      <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+                        {locale === "sv"
+                          ? `Plats ${RANKED_CARD_LIMIT + 1}–${wines.length}`
+                          : `Places ${RANKED_CARD_LIMIT + 1}–${wines.length}`}
+                      </p>
+                      <h2 className="mt-2 text-2xl font-semibold tracking-tight text-foreground md:text-[30px]">
+                        {locale === "sv"
+                          ? "Fler viner värda att känna till"
+                          : "More wines worth knowing"}
+                      </h2>
+                      <p className="mt-2 text-sm text-muted-foreground">
+                        {showScores
+                          ? locale === "sv"
+                            ? "Samma betyg, mindre text."
+                            : "Same scores, less text."
+                          : locale === "sv"
+                            ? "Samma urval, mer kompakt."
+                            : "Same selection, more compact."}
+                      </p>
+                    </div>
+                    <div className="mt-6">
+                      <SystembolagetShowMoreTable
+                        wines={tableWines}
+                        locale={locale}
+                        showScores={showScores}
+                        startRank={RANKED_CARD_LIMIT + 1}
+                      />
+                    </div>
+                  </section>
+                ) : null}
+              </>
             )}
           </div>
 

@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { tomorrowDateIso } from "@/lib/b2b/inquiry-validation";
+
 vi.mock("@/lib/supabase-admin", () => ({
   getSupabaseAdmin: vi.fn(),
 }));
@@ -79,7 +81,8 @@ const validBody = {
   deliveryAddress: "Kungsgatan 1",
   postalCode: "11143",
   city: "Stockholm",
-  desiredDeliveryDate: "2026-12-15",
+  // Must be on/after tomorrow UTC calendar day (validateB2bInquiryFields).
+  desiredDeliveryDate: tomorrowDateIso(),
   message: "Test inquiry",
   website: "",
   locale: "sv",

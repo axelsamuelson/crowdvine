@@ -1,5 +1,11 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { authenticateMcpBearer } from "./auth/authenticate-mcp-request";
+import {
+  agentKeyAllowsTool,
+  checkJsonRpcAgentScopes,
+  isAgentKey,
+} from "./auth/agent-keys";
+import { runWithMcpActor } from "./utils/actor-context";
 import { logMcpAuthDebugRequest } from "./auth/mcp-auth-debug";
 import { checkJsonRpcOAuthScopes } from "./auth/jsonrpc-scope";
 import {
@@ -16,10 +22,27 @@ import { wwwAuthenticateBearer } from "./auth/www-authenticate";
 import { createPactMcpServer } from "./server";
 import { checkMcpRateLimit } from "./utils/rate-limit";
 
+/**
+ * Headers that may carry a PACT NS agent key (pns_…) instead of Authorization.
+ * Some MCP clients (Grok) reserve Authorization for their own OAuth flow and do
+ * not forward a user-configured Authorization header. Only agent keys are
+ * accepted here; MCP_API_KEY and OAuth tokens still require Authorization.
+ */
+export const AGENT_KEY_HEADERS = ["x-pact-agent-key", "x-api-key"] as const;
+
 function bearerToken(req: Request): string | null {
   const h = req.headers.get("authorization");
-  if (!h?.toLowerCase().startsWith("bearer ")) return null;
-  return h.slice(7).trim() || null;
+  if (h?.toLowerCase().startsWith("bearer ")) {
+    const token = h.slice(7).trim();
+    if (token) return token;
+  }
+  for (const name of AGENT_KEY_HEADERS) {
+    const raw = req.headers.get(name)?.trim();
+    if (!raw) continue;
+    const value = raw.toLowerCase().startsWith("bearer ") ? raw.slice(7).trim() : raw;
+    if (isAgentKey(value)) return value;
+  }
+  return null;
 }
 
 function mcpDisabledBody(): string {
@@ -57,7 +80,7 @@ export const MCP_CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS, HEAD",
   "Access-Control-Allow-Headers":
-    "authorization, content-type, accept, mcp-protocol-version, mcp-session-id, last-event-id",
+    "authorization, x-pact-agent-key, x-api-key, content-type, accept, mcp-protocol-version, mcp-session-id, last-event-id",
   "Access-Control-Max-Age": "86400",
 };
 
@@ -178,7 +201,8 @@ export async function handleMcpRequest(req: Request): Promise<Response> {
     );
   }
 
-  const { rateLimitKey, oauthScopes, authType, toolAllowlist } = auth.ctx;
+  const { rateLimitKey, oauthScopes, authType, toolAllowlist, agent, actorLabel } =
+    auth.ctx;
 
   if (method === "POST") {
     const clone = req.clone();
@@ -197,6 +221,16 @@ export async function handleMcpRequest(req: Request): Promise<Response> {
           const allowCheck = checkJsonRpcReadonlyAllowlist(parsed, toolAllowlist);
           if (!allowCheck.ok) {
             return new Response(`${allowCheck.message}\n`, {
+              status: 403,
+              headers: MCP_CORS_HEADERS,
+            });
+          }
+        }
+
+        if (agent) {
+          const agentCheck = checkJsonRpcAgentScopes(parsed, agent.scopes);
+          if (!agentCheck.ok) {
+            return new Response(`${agentCheck.message}\n`, {
               status: 403,
               headers: MCP_CORS_HEADERS,
             });
@@ -270,16 +304,28 @@ export async function handleMcpRequest(req: Request): Promise<Response> {
   }
 
   const mcp = createPactMcpServer(
-    toolAllowlist ? { toolAllowlist } : undefined,
+    toolAllowlist
+      ? { toolAllowlist }
+      : agent
+        ? { toolFilter: (name) => agentKeyAllowsTool(agent.scopes, name) }
+        : undefined,
   );
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,
   });
 
-  await mcp.connect(transport);
-  const res = await transport.handleRequest(
-    withStreamableHttpCompatibleHeaders(req),
+  const res = await runWithMcpActor(
+    {
+      label: actorLabel,
+      agentName: agent?.agentName ?? null,
+      agentPlatform: agent?.platform ?? null,
+      sharedKey: agent?.shared ?? false,
+    },
+    async () => {
+      await mcp.connect(transport);
+      return transport.handleRequest(withStreamableHttpCompatibleHeaders(req));
+    },
   );
 
   const out = new Headers(res.headers);

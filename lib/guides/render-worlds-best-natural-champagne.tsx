@@ -164,7 +164,7 @@ export async function renderWorldsBestNaturalChampagnePage(locale: AppLocale) {
         }}
       />
 
-      <div className="mx-auto max-w-3xl px-6 pt-top-spacing pb-16">
+      <div className="mx-auto max-w-3xl px-6 pt-top-spacing pb-16 md:pt-[calc(var(--top-spacing)+1.5rem)]">
         <GuideBreadcrumbs
           crumbs={[
             { label: copy.home, href: homePathForLocale(locale) },

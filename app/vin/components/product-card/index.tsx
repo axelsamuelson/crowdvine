@@ -24,16 +24,8 @@ import { useLocalizedPaths } from "@/lib/hooks/use-localized-paths";
 import { getProductListPriceSek } from "@/lib/price-breakdown";
 import { producerDisplayName } from "@/lib/producer-display-name";
 import { AnalyticsTracker } from "@/lib/analytics/event-tracker";
-import { pricesFromCartAfterAdd } from "@/lib/analytics/cart-event-prices";
 import { PriceViewTracker } from "@/components/analytics/price-view-tracker";
-import { B2B_MIN_LINE_BOTTLES } from "@/lib/cart/bottle-pack";
 import { B2B_PRODUCER_ORDERS_ENABLED } from "@/lib/b2b/flags";
-import type { Cart } from "@/lib/shopify/types";
-import {
-  isPlpTouchUi,
-  isTapGesture,
-  shouldInterceptPlpCardTap,
-} from "@/lib/plp/commerce-box-touch";
 
 const AddToCart = dynamic(
   () => import("@/components/cart/add-to-cart").then((m) => m.AddToCart),
@@ -165,6 +157,7 @@ export const ProductCard = memo(
     listSearchQuery,
     showMembershipTab = false,
     recommendationReason,
+    plainAnchor = false,
   }: {
     product: Product;
     index?: number;
@@ -174,6 +167,11 @@ export const ProductCard = memo(
     showMembershipTab?: boolean;
     /** Recommended wines: same producer / similar wine tab beside membership tab. */
     recommendationReason?: RecommendationReason;
+    /**
+     * fpack-filtered PLP: plain `<a href>` (no Next Link / prefetch) so
+     * product URLs are crawlable without inheriting the filtered listing.
+     */
+    plainAnchor?: boolean;
   }) => {
   const { t, context } = useTranslations();
   const paths = useLocalizedPaths();
@@ -202,12 +200,6 @@ export const ProductCard = memo(
   const showCartActions = !isPdpRecommendation && Boolean(cart);
   const showExclVat = useB2BPriceMode();
   const producerOrdersPaused = showExclVat && !B2B_PRODUCER_ORDERS_ENABLED;
-  const [isTouched, setIsTouched] = useState(false);
-  const touchSeenRef = useRef(false);
-  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
-  const isTouchedRef = useRef(false);
-  /** After a touch reveal, swallow the synthetic click so Next.js Link does not navigate. */
-  const suppressClickRef = useRef(false);
 
   const shopCaseWineCta =
     !showExclVat &&
@@ -215,144 +207,35 @@ export const ProductCard = memo(
     productType === "wine" &&
     Boolean(product.producerId);
 
-  // White commerce box is hidden by default. Desktop (hover:hover): group-hover /
-  // focus-within. Touch / coarse pointer: first tap sets isTouched (never always-on).
+  const ProductTitleLink = ({
+    className,
+    onClick,
+    children,
+  }: {
+    className?: string;
+    onClick?: (e: React.MouseEvent<HTMLAnchorElement>) => void;
+    children: React.ReactNode;
+  }) =>
+    plainAnchor ? (
+      <a href={productHref} className={className} onClick={onClick}>
+        {children}
+      </a>
+    ) : (
+      <Link
+        href={productHref}
+        prefetch={false}
+        className={className}
+        onClick={onClick}
+      >
+        {children}
+      </Link>
+    );
+
+  // White commerce box: desktop only via CSS (@media hover:hover + pointer:fine)
+  // group-hover / focus-within. Touch / coarse: no overlay — single tap → PDP.
   const showMembershipBadge = !showMembershipTab;
   const listPriceSek = getProductListPriceSek(product);
   const showTopTabs = showMembershipTab || recommendationReason != null;
-
-  useEffect(() => {
-    isTouchedRef.current = isTouched;
-  }, [isTouched]);
-
-  const revealCommerceBox = () => {
-    if (isTouchedRef.current) return;
-    isTouchedRef.current = true;
-    setIsTouched(true);
-    window.dispatchEvent(
-      new CustomEvent("productCard:activate", {
-        detail: { id: product.id },
-      }),
-    );
-  };
-
-  // Keep overlay visible until another product card is activated
-  useEffect(() => {
-    const onActivate = (e: Event) => {
-      const detail = (e as CustomEvent<{ id: string }>).detail;
-      if (!detail) return;
-      if (detail.id !== product.id) {
-        isTouchedRef.current = false;
-        setIsTouched(false);
-      }
-    };
-    window.addEventListener("productCard:activate", onActivate as EventListener);
-    return () => {
-      window.removeEventListener(
-        "productCard:activate",
-        onActivate as EventListener,
-      );
-    };
-  }, [product.id]);
-
-  // Get base variant for products without options or first variant for products with variants
-  const getBaseProductVariant = (): any => {
-    if (product.variants.length === 0) {
-      return {
-        id: product.id,
-        title: product.title,
-        availableForSale: product.availableForSale,
-        selectedOptions: [],
-        price: product.priceRange.minVariantPrice,
-      };
-    }
-    if (product.variants.length === 1) {
-      return product.variants[0];
-    }
-    // Return first variant for products with multiple variants (for mobile add to cart)
-    if (product.variants.length > 1) {
-      return product.variants[0];
-    }
-    return null;
-  };
-
-  const handleAddToCart = () => {
-    if (!cart) return;
-    const variant = getBaseProductVariant();
-    if (variant) {
-      void (async () => {
-        let updated: Cart | null = null;
-        const source = showExclVat ? "b2b" : "list";
-
-        try {
-          if (showExclVat) {
-            // Dirty Wine: single bottles allowed (default add 1)
-            const response = await fetch("/api/cart/add-quantity", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                variantId: variant.id,
-                quantity: B2B_MIN_LINE_BOTTLES,
-                source: "producer",
-              }),
-            });
-            if (response.ok) {
-              const result = await response.json();
-              updated = (result.cart as Cart | undefined) ?? null;
-              if (updated && typeof window !== "undefined") {
-                window.dispatchEvent(
-                  new CustomEvent("cart-refresh", { detail: updated }),
-                );
-              }
-            } else {
-              void AnalyticsTracker.trackAddToCartFailed({
-                reason: "http_error",
-                productId: product.id,
-                source,
-                http_status: response.status,
-              });
-              return;
-            }
-          } else {
-            updated = await cart.addItem(variant, product);
-          }
-
-          if (!updated) {
-            void AnalyticsTracker.trackAddToCartFailed({
-              reason: "empty_cart",
-              productId: product.id,
-              source,
-            });
-            return;
-          }
-
-          const { list_price, unit_price } = pricesFromCartAfterAdd(
-            updated,
-            product.id,
-            product,
-          );
-          void AnalyticsTracker.trackAddToCart(
-            product.id,
-            product.title,
-            list_price,
-            {
-              quantity: showExclVat ? B2B_MIN_LINE_BOTTLES : 1,
-              source,
-              list_price,
-              unit_price,
-              price_version: "v1",
-            },
-          );
-        } catch {
-          void AnalyticsTracker.trackAddToCartFailed({
-            reason: "network_error",
-            productId: product.id,
-            source,
-          });
-        }
-      })();
-    }
-  };
 
   // ============================================================================
   // DEBUG: Scroll isolation - strict add-back matrix
@@ -696,22 +579,15 @@ export const ProductCard = memo(
         );
       
       case 13:
-        // + production onTouchStart handler
+        // Debug-only hover stubs (production no longer reveals a touch overlay)
         // NOTE: Using overflow-clip on wrapper (like step 7-12) to avoid scroll blocking
         return (
           <>
             <ScrollProbe />
             <div
               className="relative w-full aspect-[3/4] md:aspect-square bg-muted group"
-              onTouchStart={() => {
-                setIsTouched(true);
-                const ev = new CustomEvent("productCard:activate", {
-                  detail: { id: product.id },
-                });
-                window.dispatchEvent(ev);
-              }}
-              onMouseEnter={() => setIsTouched(true)}
-              onMouseLeave={() => setIsTouched(false)}
+              onMouseEnter={() => {}}
+              onMouseLeave={() => {}}
             >
               <div className="relative size-full" style={{ overflow: 'clip' }}>
                 <Link
@@ -775,68 +651,9 @@ export const ProductCard = memo(
           </PeekTabAnchor>
         ) : null}
       <div
-        className={cn(
-          "relative z-10 w-full aspect-[3/4] md:aspect-square bg-muted group",
-          isTouched && "is-touch-revealed",
-        )}
+        className="relative z-10 w-full aspect-[3/4] md:aspect-square bg-muted group"
         style={{ clipPath: 'inset(0)' }}
         data-plp-card={product.id}
-        onTouchStart={(e) => {
-          touchSeenRef.current = true;
-          const t = e.touches[0];
-          touchStartRef.current = t
-            ? { x: t.clientX, y: t.clientY }
-            : null;
-        }}
-        onTouchEnd={(e) => {
-          if (typeof window === "undefined") return;
-          const touchUi = isPlpTouchUi(undefined, touchSeenRef.current);
-          if (
-            !shouldInterceptPlpCardTap({
-              isTouchUi: touchUi,
-              isRevealed: isTouchedRef.current,
-            })
-          ) {
-            // Already revealed: keep this card active so siblings can dismiss.
-            if (isTouchedRef.current) {
-              window.dispatchEvent(
-                new CustomEvent("productCard:activate", {
-                  detail: { id: product.id },
-                }),
-              );
-            }
-            return;
-          }
-          const t = e.changedTouches[0];
-          if (
-            t &&
-            !isTapGesture(touchStartRef.current, {
-              x: t.clientX,
-              y: t.clientY,
-            })
-          ) {
-            return;
-          }
-          // Reveal immediately on touchend so the box paints before the
-          // synthetic click; suppress that click so the product link does not navigate.
-          suppressClickRef.current = true;
-          revealCommerceBox();
-        }}
-        onClickCapture={(e) => {
-          if (typeof window === "undefined") return;
-          const touchUi = isPlpTouchUi(undefined, touchSeenRef.current);
-          const intercept = shouldInterceptPlpCardTap({
-            isTouchUi: touchUi,
-            isRevealed: isTouchedRef.current,
-          });
-          if (!intercept && !suppressClickRef.current) return;
-          // First tap (or the click that follows a touchend reveal): do not navigate.
-          // preventDefault so Next.js <Link> (checks defaultPrevented) skips router.push.
-          e.preventDefault();
-          e.stopPropagation();
-          suppressClickRef.current = false;
-          if (intercept) revealCommerceBox();
-        }}
       >
       {/* Content wrapper - overflow-clip so wheel scroll propagates to document */}
       <div className="relative size-full overflow-clip">
@@ -853,44 +670,66 @@ export const ProductCard = memo(
           </div>
         )}
 
-        <HoverPrefetchLink
-          href={productHref}
-          className="block size-full focus-visible:outline-none"
-          style={{ touchAction: 'pan-y', overscrollBehavior: 'auto' }}
-          aria-label={t("shop.viewProductAria", {
-            title: product.title,
-            price: `${product.priceRange.minVariantPrice.amount} ${product.priceRange.minVariantPrice.currencyCode}`,
-          })}
-          onClick={(e) => {
-            const touchUi = isPlpTouchUi(undefined, touchSeenRef.current);
-            const intercept = shouldInterceptPlpCardTap({
-              isTouchUi: touchUi,
-              isRevealed: isTouchedRef.current,
-            });
-            if (intercept || suppressClickRef.current) {
-              // Belt-and-braces: Next.js Link skips navigation when defaultPrevented.
-              e.preventDefault();
-              e.stopPropagation();
-              suppressClickRef.current = false;
-              if (intercept) revealCommerceBox();
-              return;
-            }
-            // Allow Next.js <Link> to navigate (PDP). Optional search analytics only.
-            const q = listSearchQuery?.trim();
-            if (!q) return;
-            void AnalyticsTracker.trackEvent({
-              eventType: "search_result_clicked",
-              eventCategory: "search",
-              metadata: {
-                productId: product.id,
-                handle: product.handle,
-                queryLength: q.length,
-              },
-            });
-          }}
-        >
-            <ProductListImage product={product} priority={index < 3} index={index} />
-        </HoverPrefetchLink>
+        {plainAnchor ? (
+          <a
+            href={productHref}
+            className="block size-full focus-visible:outline-none"
+            style={{ touchAction: "pan-y", overscrollBehavior: "auto" }}
+            aria-label={t("shop.viewProductAria", {
+              title: product.title,
+              price: `${product.priceRange.minVariantPrice.amount} ${product.priceRange.minVariantPrice.currencyCode}`,
+            })}
+            onClick={() => {
+              const q = listSearchQuery?.trim();
+              if (!q) return;
+              void AnalyticsTracker.trackEvent({
+                eventType: "search_result_clicked",
+                eventCategory: "search",
+                metadata: {
+                  productId: product.id,
+                  handle: product.handle,
+                  queryLength: q.length,
+                },
+              });
+            }}
+          >
+            <ProductListImage
+              product={product}
+              priority={index < 3}
+              index={index}
+            />
+          </a>
+        ) : (
+          <HoverPrefetchLink
+            href={productHref}
+            className="block size-full focus-visible:outline-none"
+            style={{ touchAction: "pan-y", overscrollBehavior: "auto" }}
+            aria-label={t("shop.viewProductAria", {
+              title: product.title,
+              price: `${product.priceRange.minVariantPrice.amount} ${product.priceRange.minVariantPrice.currencyCode}`,
+            })}
+            onClick={() => {
+              // Single tap/click always navigates to PDP. Optional search analytics only.
+              const q = listSearchQuery?.trim();
+              if (!q) return;
+              void AnalyticsTracker.trackEvent({
+                eventType: "search_result_clicked",
+                eventCategory: "search",
+                metadata: {
+                  productId: product.id,
+                  handle: product.handle,
+                  queryLength: q.length,
+                },
+              });
+            }}
+          >
+            <ProductListImage
+              product={product}
+              priority={index < 3}
+              index={index}
+            />
+          </HoverPrefetchLink>
+        )}
       </div>
 
       {/* Interactive Overlay - moved outside wrapper to avoid overflow-clip issues */}
@@ -957,121 +796,14 @@ export const ProductCard = memo(
           </PriceViewTracker>
         </div>
 
-        {/* PLP commerce box — creative-director spec; never always-visible */}
-        {showCartActions ? (
-          <div className="plp-commerce-box plp-commerce-box--touch absolute bottom-2 left-2 right-2 z-10 flex flex-col gap-1.5 rounded-lg bg-white/95 p-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
-            {shopCaseWineCta ? (
-              <>
-                <div className="flex min-w-0 items-baseline justify-between gap-2">
-                  <Link
-                    href={productHref}
-                    prefetch={false}
-                    className="min-w-0 truncate text-[15px] font-medium leading-none text-foreground pointer-events-auto"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    {product.title}
-                  </Link>
-                  <MemberPrice
-                    amount={product.priceRange.minVariantPrice.amount}
-                    currencyCode={product.priceRange.minVariantPrice.currencyCode}
-                    basePriceSek={listPriceSek ?? undefined}
-                    className="shrink-0 text-[15px] font-semibold leading-none normal-case"
-                    showBadge={false}
-                    priceExclVatOverride={
-                      (product as any).b2bPriceExclVat ??
-                      product.priceBreakdown?.b2bPriceExclVat
-                    }
-                  />
-                </div>
-                {shownProducerName ? (
-                  <p className="truncate text-[13px] leading-none text-muted-foreground">
-                    {shownProducerName}
-                  </p>
-                ) : null}
-                <div className="pointer-events-auto pt-0.5">
-                  <Suspense
-                    fallback={
-                      <Button
-                        type="button"
-                        disabled
-                        className="h-11 w-full rounded-[6px] bg-black text-white border-black"
-                        size="sm"
-                      >
-                        <span className="text-[15px]">{t("shop.reserve")}</span>
-                      </Button>
-                    }
-                  >
-                    <ShopWineCasePicker
-                      product={product}
-                      size="sm"
-                      className="h-11 w-full rounded-[6px]"
-                      triggerLabel={t("shop.reserve")}
-                      analyticsSource="list"
-                    />
-                  </Suspense>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="flex min-w-0 items-baseline justify-between gap-2">
-                  <Link
-                    href={productHref}
-                    prefetch={false}
-                    className="min-w-0 truncate text-[15px] font-medium leading-none text-foreground pointer-events-auto"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    {product.title}
-                  </Link>
-                  <MemberPrice
-                    amount={product.priceRange.minVariantPrice.amount}
-                    currencyCode={product.priceRange.minVariantPrice.currencyCode}
-                    basePriceSek={listPriceSek ?? undefined}
-                    className="shrink-0 text-[15px] font-semibold leading-none normal-case"
-                    showBadge={false}
-                    priceExclVatOverride={
-                      (product as any).b2bPriceExclVat ??
-                      product.priceBreakdown?.b2bPriceExclVat
-                    }
-                  />
-                </div>
-                {shownProducerName ? (
-                  <p className="truncate text-[13px] leading-none text-muted-foreground">
-                    {shownProducerName}
-                  </p>
-                ) : null}
-                {producerOrdersPaused ? null : (
-                  <div className="pointer-events-auto pt-0.5">
-                    <Button
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        handleAddToCart();
-                      }}
-                      disabled={!getBaseProductVariant()}
-                      className="h-11 w-full rounded-[6px] bg-black hover:bg-black/90 text-white border-black"
-                      size="sm"
-                    >
-                      <span className="text-[15px]">{t("product.addToCart")}</span>
-                    </Button>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-        ) : null}
-
-        {/* Desktop hover / focus-within — same 390 type scale as touch box */}
+        {/* Desktop hover / focus-within commerce box — touch devices never get an overlay */}
         <div className="plp-commerce-box plp-commerce-box--hover absolute bottom-2 left-2 right-2 hidden w-auto flex-col gap-1.5 rounded-lg bg-white/95 p-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)] md:flex">
           {shopCaseWineCta ? (
             <>
               <div className="flex min-w-0 items-baseline justify-between gap-2">
-                  <Link
-                    href={productHref}
-                    prefetch={false}
-                    className="min-w-0 truncate text-[15px] font-medium leading-none text-foreground pointer-events-auto"
-                  >
+                <ProductTitleLink className="min-w-0 truncate text-[15px] font-medium leading-none text-foreground pointer-events-auto">
                   {product.title}
-                </Link>
+                </ProductTitleLink>
                 <MemberPrice
                   amount={product.priceRange.minVariantPrice.amount}
                   currencyCode={product.priceRange.minVariantPrice.currencyCode}
@@ -1119,13 +851,9 @@ export const ProductCard = memo(
           ) : showCartActions ? (
             <>
               <div className="flex min-w-0 items-baseline justify-between gap-2">
-                  <Link
-                    href={productHref}
-                    prefetch={false}
-                    className="min-w-0 truncate text-[15px] font-medium leading-none text-foreground pointer-events-auto"
-                  >
+                <ProductTitleLink className="min-w-0 truncate text-[15px] font-medium leading-none text-foreground pointer-events-auto">
                   {product.title}
-                </Link>
+                </ProductTitleLink>
                 <MemberPrice
                   amount={product.priceRange.minVariantPrice.amount}
                   currencyCode={product.priceRange.minVariantPrice.currencyCode}

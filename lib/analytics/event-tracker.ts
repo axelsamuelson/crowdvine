@@ -1,11 +1,18 @@
+import {
+  ANALYTICS_SESSION_ID_KEY,
+  getAnalyticsSessionId,
+} from "@/lib/analytics/analytics-session-id";
 import { emitOnce } from "@/lib/analytics/emit-once";
 import { isInternalDevice } from "@/lib/analytics/internal-device";
+import { scrubSensitiveUrlParams } from "@/lib/analytics/scrub-sensitive-url";
 import {
   ensureVisitorIdentity,
   readFirstTouchForMetadata,
   readGeoCountryCode,
 } from "@/lib/analytics/visitor-identity";
 import { isAuthNetworkError } from "@/lib/auth/session-errors";
+
+export { ANALYTICS_SESSION_ID_KEY, getAnalyticsSessionId };
 
 /** First-party analytics ingest (replaces direct Supabase REST from the browser). */
 export const FIRST_PARTY_ANALYTICS_PATH = "/api/e";
@@ -48,6 +55,7 @@ export type EventType =
   | "auth_email_step_completed"
   | "auth_email_step_abandoned"
   | "auth_email_link_sent"
+  | "auth_silent_guest_account_created"
   // Invitations
   | "invitation_link_opened"
   | "invitation_signup_started"
@@ -84,6 +92,10 @@ export type EventType =
   | "sticky_atc_shown"
   | "sticky_atc_clicked"
   | "six_pack_rule_viewed"
+  | "six_pack_source_clicked"
+  | "pdp_price_line_viewed"
+  | "pdp_section_opened"
+  | "faq_link_clicked"
   | "pdp_reco_view"
   | "pdp_reco_click"
   | "pdp_delivery_info_click"
@@ -167,24 +179,6 @@ interface TrackEventParams {
   keepalive?: boolean;
 }
 
-/** sessionStorage key for the browser analytics session (E1 / M9). */
-export const ANALYTICS_SESSION_ID_KEY = "analytics_session_id";
-
-/** Read or create the analytics session id (client only). */
-export function getAnalyticsSessionId(): string {
-  if (typeof window === "undefined") return "";
-  try {
-    let sessionId = sessionStorage.getItem(ANALYTICS_SESSION_ID_KEY);
-    if (!sessionId) {
-      sessionId = `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-      sessionStorage.setItem(ANALYTICS_SESSION_ID_KEY, sessionId);
-    }
-    return sessionId;
-  } catch {
-    return "";
-  }
-}
-
 export class AnalyticsTracker {
   private static getSessionId(): string {
     return getAnalyticsSessionId();
@@ -258,8 +252,11 @@ export class AnalyticsTracker {
       event_type: eventType,
       event_category: eventCategory,
       event_metadata: safeMetadata,
-      page_url: pageUrl || window.location.href,
-      referrer: safeReferrer || null,
+      // Defense in depth — /api/e also scrubs; strip email/token query params here too.
+      page_url:
+        scrubSensitiveUrlParams(pageUrl || window.location.href) ||
+        window.location.pathname,
+      referrer: scrubSensitiveUrlParams(safeReferrer) || null,
       user_agent: navigator.userAgent,
     };
 

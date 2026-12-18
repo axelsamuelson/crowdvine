@@ -1,9 +1,13 @@
 /**
- * PLP commerce-box touch reveal helpers.
+ * PLP commerce-box pointer helpers.
  *
- * Real phones can disagree about (hover: none) vs (pointer: coarse). Gate on
- * either, plus an explicit "seen a touch" latch, so the first tap reveals the
- * box instead of navigating via the product link.
+ * Mobile / touch: never intercept the first tap — the product card navigates
+ * straight to the PDP. Desktop (hover:hover + pointer:fine) still shows the
+ * white commerce box via CSS :hover / :focus-within only.
+ *
+ * Real phones can disagree about (hover: none) vs (pointer: coarse). Detection
+ * still gates on either, plus an explicit "seen a touch" latch, for callers
+ * that need to know they are on a touch UI.
  */
 
 export type MatchMediaFn = (query: string) => { matches: boolean };
@@ -20,12 +24,16 @@ export function isPlpTouchUi(
   }
 }
 
-/** First tap on a touch UI: reveal only. Later taps may navigate / reserve. */
-export function shouldInterceptPlpCardTap(opts: {
+/**
+ * Product decision: never intercept card taps. A single tap always navigates
+ * (or runs the link’s normal click handler). Kept as a named helper so call
+ * sites and tests document the contract explicitly.
+ */
+export function shouldInterceptPlpCardTap(_opts: {
   isTouchUi: boolean;
   isRevealed: boolean;
 }): boolean {
-  return opts.isTouchUi && !opts.isRevealed;
+  return false;
 }
 
 /** Ignore finger-drags that are clearly scrolls, not taps. */

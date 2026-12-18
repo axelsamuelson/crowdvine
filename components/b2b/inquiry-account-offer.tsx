@@ -70,7 +70,7 @@ export function InquiryAccountOffer({
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify({
-          source: "checkout_otp",
+          source: "b2b_inquiry_otp",
           emit_signup_completed: true,
         }),
       });

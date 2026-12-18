@@ -14,7 +14,7 @@ import {
   buildWineBoxSeoTitle,
 } from "@/lib/seo/wine-box-metadata";
 import { b2cWholeKronorFromOre } from "@/lib/cart/b2c-line-pricing";
-import { calculateRoundedB2BPriceExclVat } from "@/lib/price-breakdown";
+import { resolveB2bPriceExclVatSek } from "@/lib/b2b/wine-price";
 import { resolveWineAlcoholTaxCents } from "@/lib/wine-alcohol-tax";
 import { convertSekForDisplay } from "@/lib/shopping-context/currency-convert";
 import {
@@ -501,6 +501,7 @@ export async function fetchProductsData(params?: {
       is_natural,
       available_for_sale,
       source_type,
+      source_name,
       created_at,
       producers!inner(name, display_name, is_live, boost_active, country_code, ${PRODUCER_ORGANIC_VERIFY_SELECT})
     `;
@@ -586,7 +587,7 @@ export async function fetchProductsData(params?: {
       id, wine_name, vintage, grape_varieties, color, handle, base_price_cents,
       cost_amount, cost_currency, exchange_rate, alcohol_tax_cents, margin_percentage,
       b2b_margin_percentage, b2b_stock, label_image_path, producer_id, description,
-      description_html, tags, farming, region, is_natural, available_for_sale, source_type, created_at,
+      description_html, tags, farming, region, is_natural, available_for_sale, source_type, source_name, created_at,
       producers!inner(${producerEmbed})
     `;
     if (
@@ -824,6 +825,11 @@ export async function fetchProductsData(params?: {
         typeof i.source_type === "string" && i.source_type.trim()
           ? i.source_type.trim()
           : null,
+      sourceName:
+        typeof (i as { source_name?: string | null }).source_name === "string" &&
+        (i as { source_name?: string | null }).source_name!.trim()
+          ? (i as { source_name?: string | null }).source_name!.trim()
+          : null,
       producerBoostActive: (i.producers as { boost_active?: boolean } | null)?.boost_active === true,
       ...producerOrganicVerificationFields(i.producers),
       options: [
@@ -894,7 +900,7 @@ export async function fetchProductsData(params?: {
       i.b2b_margin_percentage >= 0 &&
       i.b2b_margin_percentage < 100
         ? {
-            b2bPriceExclVat: calculateRoundedB2BPriceExclVat(
+            b2bPriceExclVat: resolveB2bPriceExclVatSek(
               i.cost_amount || 0,
               rateMap[(i.cost_currency || "EUR") as string] ??
                 i.exchange_rate ??
@@ -918,7 +924,7 @@ export async function fetchProductsData(params?: {
           i.b2b_margin_percentage != null &&
           i.b2b_margin_percentage >= 0 &&
           i.b2b_margin_percentage < 100
-            ? calculateRoundedB2BPriceExclVat(
+            ? resolveB2bPriceExclVatSek(
                 i.cost_amount || 0,
                 rateMap[(i.cost_currency || "EUR") as string] ??
                   i.exchange_rate ??
@@ -1130,6 +1136,7 @@ export async function fetchCollectionProductsData(
       region,
       available_for_sale,
       source_type,
+      source_name,
       producers(name, display_name, boost_active, ${PRODUCER_ORGANIC_VERIFY_SELECT})
     `;
   let collQuery = applyWineCollectionSearch(
@@ -1284,6 +1291,11 @@ export async function fetchCollectionProductsData(
         typeof i.source_type === "string" && i.source_type.trim()
           ? i.source_type.trim()
           : null,
+      sourceName:
+        typeof (i as { source_name?: string | null }).source_name === "string" &&
+        (i as { source_name?: string | null }).source_name!.trim()
+          ? (i as { source_name?: string | null }).source_name!.trim()
+          : null,
       producerBoostActive:
         collectionProducerBoostActive ||
         (i.producers as { boost_active?: boolean } | null)?.boost_active === true,
@@ -1364,7 +1376,7 @@ export async function fetchCollectionProductsData(
       i.b2b_margin_percentage >= 0 &&
       i.b2b_margin_percentage < 100
         ? {
-            b2bPriceExclVat: calculateRoundedB2BPriceExclVat(
+            b2bPriceExclVat: resolveB2bPriceExclVatSek(
               i.cost_amount || 0,
               collRateMap[(i.cost_currency || "EUR") as string] ??
                 i.exchange_rate ??

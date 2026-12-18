@@ -15,15 +15,24 @@ import { AlertCircle } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { getAnalyticsSessionId } from "@/lib/analytics/event-tracker";
+import { claimOnce } from "@/lib/analytics/emit-once";
 import {
   AUTH_EMAIL_COOKIE,
+  AUTH_NEXT_COOKIE,
+  clearAuthAnalyticsCookiesClient,
   clearAuthEmailCookie,
+  clearAuthFlowCookieClient,
   clearAuthNextCookieClient,
+  pickAuthAnalyticsSessionIdForResend,
+  readAuthAnalyticsCookiesClient,
   readAuthCookie,
+  setAuthAnalyticsCookies,
   setAuthEmailCookie,
+  setAuthFlowCheckoutCookie,
   setAuthNextCookie,
+  shouldPairCheckoutOnAuthCodeError,
 } from "@/lib/auth/auth-flow-cookies";
-import { claimOnce } from "@/lib/analytics/emit-once";
 import {
   getSupabaseBrowserClient,
   prepareFreshBrowserAuth,
@@ -31,9 +40,34 @@ import {
 
 const RESEND_COOLDOWN_MS = 60_000;
 
-function safeNextPath(raw: string | null): string {
+/** Safe absolute-path next from query, or null when missing/invalid. */
+export function rawQueryNext(raw: string | null): string | null {
   if (raw && raw.startsWith("/") && !raw.startsWith("//")) return raw;
-  return "/checkout";
+  return null;
+}
+
+/**
+ * Post-verify / router redirect only — query → cv_auth_next → `/`.
+ * Never used for emailRedirectTo / checkout pairing.
+ */
+export function redirectTarget(rawNext: string | null): string {
+  if (rawNext) return rawNext;
+  const fromCookie = rawQueryNext(readAuthCookie(AUTH_NEXT_COOKIE));
+  return fromCookie ?? "/";
+}
+
+/**
+ * Magic-link emailRedirectTo: include `next` only when the page had raw `?next`.
+ * Do not copy cv_auth_next into the link (pairing must stay query-only).
+ */
+export function buildAuthCodeErrorEmailRedirectTo(
+  origin: string,
+  rawNext: string | null,
+): string {
+  if (rawNext) {
+    return `${origin}/auth/callback?next=${encodeURIComponent(rawNext)}`;
+  }
+  return `${origin}/auth/callback`;
 }
 
 function otpResentKey(email: string): string {
@@ -89,7 +123,14 @@ function startCooldown(email: string): void {
 export default function AuthCodeErrorClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const next = safeNextPath(searchParams.get("next"));
+  const rawNext = rawQueryNext(searchParams.get("next"));
+  const next = redirectTarget(rawNext);
+  // Decide checkout from query ?next + valid sid cookie — do not write cv_auth_flow here.
+  const priorAnalytics = readAuthAnalyticsCookiesClient();
+  const isCheckoutPairing = shouldPairCheckoutOnAuthCodeError({
+    rawNext,
+    analyticsSessionId: priorAnalytics.analyticsSessionId,
+  });
 
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
@@ -136,16 +177,35 @@ export default function AuthCodeErrorClient() {
         const supabase = await prepareFreshBrowserAuth();
         setAuthNextCookie(next);
         setAuthEmailCookie(trimmed);
+        // Checkout only (cv_auth_flow + raw next): prefer prior cookie sid.
+        // Never invent wall_reason; never write cookies for forgot-password etc.
+        if (isCheckoutPairing) {
+          const prior = readAuthAnalyticsCookiesClient();
+          const sid = pickAuthAnalyticsSessionIdForResend(
+            prior.analyticsSessionId,
+            getAnalyticsSessionId(),
+          );
+          if (sid) {
+            setAuthAnalyticsCookies({
+              analyticsSessionId: sid,
+              wallReason: prior.wallReason,
+            });
+            // Successful checkout recovery send — mark flow for magic-link callback.
+            setAuthFlowCheckoutCookie();
+          }
+        }
         const origin = window.location.origin;
         const { error: otpErr } = await supabase.auth.signInWithOtp({
           email: trimmed,
           options: {
-            emailRedirectTo: `${origin}/auth/callback?next=${encodeURIComponent(next)}`,
+            // Pairing / link next: raw ?next only — never invent from cv_auth_next.
+            emailRedirectTo: buildAuthCodeErrorEmailRedirectTo(origin, rawNext),
             shouldCreateUser: true,
           },
         });
         if (otpErr) {
           const msg = otpErr.message || "";
+          clearAuthFlowCookieClient();
           setError(
             isRateLimitError(msg)
               ? "För många försök. Vänta en stund och försök igen."
@@ -164,6 +224,7 @@ export default function AuthCodeErrorClient() {
       } catch (err) {
         const msg =
           err instanceof Error ? err.message : "Kunde inte skicka ny kod";
+        clearAuthFlowCookieClient();
         setError(
           isRateLimitError(msg)
             ? "För många försök. Vänta en stund och försök igen."
@@ -172,7 +233,7 @@ export default function AuthCodeErrorClient() {
         setStatus("error");
       }
     },
-    [next, refreshCooldown],
+    [rawNext, next, isCheckoutPairing, refreshCooldown],
   );
 
   // Auto-resend exactly once per email (survives reloads via sessionStorage).
@@ -221,15 +282,28 @@ export default function AuthCodeErrorClient() {
         return;
       }
       if (data.user?.id) {
+        const analytics = isCheckoutPairing
+          ? readAuthAnalyticsCookiesClient()
+          : { analyticsSessionId: null, wallReason: null };
         await fetch("/api/auth/finalize-signup", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "include",
           body: JSON.stringify({
-            source: "checkout_otp",
+            source: isCheckoutPairing ? "checkout_otp" : "magic_link",
             emit_signup_completed: true,
+            ...(isCheckoutPairing
+              ? {
+                  analytics_session_id:
+                    analytics.analyticsSessionId || undefined,
+                  wall_reason: analytics.wallReason || undefined,
+                }
+              : {}),
           }),
         }).catch(() => {});
+        if (isCheckoutPairing) {
+          clearAuthAnalyticsCookiesClient();
+        }
       }
       clearAuthNextCookieClient();
       clearAuthEmailCookie();

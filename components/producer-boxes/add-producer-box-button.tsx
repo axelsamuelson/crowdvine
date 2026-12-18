@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
 import {
   type ProducerBoxAnalyticsLine,
   trackProducerBoxBatchAddOutcome,
@@ -23,6 +22,8 @@ interface AddProducerBoxButtonProps {
   addedLabel: string;
   unavailableLabel: string;
   className?: string;
+  /** Optional secondary link rendered between button and status. */
+  secondaryLink?: { href: string; label: string };
 }
 
 export function AddProducerBoxButton({
@@ -34,6 +35,7 @@ export function AddProducerBoxButton({
   addedLabel,
   unavailableLabel,
   className,
+  secondaryLink,
 }: AddProducerBoxButtonProps) {
   const [pending, setPending] = useState(false);
   const [added, setAdded] = useState(false);
@@ -47,7 +49,7 @@ export function AddProducerBoxButton({
     );
 
   async function onClick() {
-    if (!items || pending) return;
+    if (!items || pending || disabled) return;
     setPending(true);
     setError(null);
     setAdded(false);
@@ -75,6 +77,7 @@ export function AddProducerBoxButton({
           responseOk: false,
           httpStatus: response.status,
           cart: result.cart ?? null,
+          placement: "card",
         });
         return;
       }
@@ -86,6 +89,7 @@ export function AddProducerBoxButton({
         analyticsLines,
         responseOk: true,
         cart: result.cart,
+        placement: "card",
       });
       setAdded(true);
     } catch {
@@ -95,6 +99,7 @@ export function AddProducerBoxButton({
         analyticsLines,
         responseOk: false,
         networkError: true,
+        placement: "card",
       });
     } finally {
       setPending(false);
@@ -102,29 +107,54 @@ export function AddProducerBoxButton({
   }
 
   const unavailableId = `${boxId}-unavailable`;
+  const statusId = `${boxId}-status`;
 
   return (
-    <div className="flex flex-col items-start gap-2 md:items-end">
-      <Button
+    <div className="flex w-full flex-col items-stretch">
+      <button
         type="button"
-        size="lg"
+        data-testid="producer-box-cta"
+        data-producer-box-cta={boxId}
         disabled={disabled || pending}
+        aria-busy={pending || undefined}
         aria-describedby={disabled ? unavailableId : undefined}
         onClick={() => void onClick()}
         className={cn(
-          "h-11 w-full rounded-md bg-black px-5 text-white hover:bg-black/90 md:w-auto",
+          "mt-3.5 h-12 w-full rounded-md bg-[#0a0a0a] px-5 text-[15px] font-semibold leading-5 text-white",
+          "hover:bg-[#0a0a0a]/90",
+          "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0a0a0a]",
+          "disabled:pointer-events-none disabled:opacity-50",
           className,
         )}
       >
         {pending ? pendingLabel : label}
-      </Button>
-      {disabled ? (
-        <p id={unavailableId} className="text-sm text-stone-600">
-          {unavailableLabel}
-        </p>
+      </button>
+      {secondaryLink ? (
+        <a
+          href={secondaryLink.href}
+          className={cn(
+            "mt-2 flex items-center justify-center text-[13px] font-medium leading-5 text-foreground",
+            "underline underline-offset-4 hover:decoration-2",
+            "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0a0a0a]",
+          )}
+        >
+          {secondaryLink.label}
+          <span aria-hidden className="ml-1">
+            ⌄
+          </span>
+        </a>
       ) : null}
-      {added ? <p className="text-sm text-stone-700">{addedLabel}</p> : null}
-      {error ? <p className="text-sm text-stone-700">{error}</p> : null}
+      <div
+        id={statusId}
+        className="mt-1 min-h-[1.25rem] text-sm leading-5 text-foreground"
+        aria-live="polite"
+      >
+        {disabled ? (
+          <p id={unavailableId}>{unavailableLabel}</p>
+        ) : null}
+        {added ? <p>{addedLabel}</p> : null}
+        {error ? <p>{error}</p> : null}
+      </div>
     </div>
   );
 }

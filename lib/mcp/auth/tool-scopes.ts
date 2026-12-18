@@ -57,8 +57,24 @@ const WRITE_TOOLS = new Set<string>([
   "create_invoice_draft",
   "update_invoice_draft",
   "issue_invoice",
+  "mark_invoice_paid",
+  "unmark_invoice_paid",
+  "send_invoice",
+  "mark_invoice_sent",
   "create_delivery_note",
   "create_b2b_order",
+  "update_b2b_order",
+  "delete_b2b_order",
+  // PACT NS (Nerve System)
+  "log_learning",
+  "log_decision",
+  "add_source",
+  "propose_rule",
+  "update_entry",
+  "flag_conflict",
+  "set_area_brief",
+  "log_agent_action",
+  "ask_axel",
 ]);
 
 /** @returns true if the tool mutates data and needs mcp:write */

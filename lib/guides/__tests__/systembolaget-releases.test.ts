@@ -7,8 +7,11 @@ import { SYSTEMBOLAGET_RANKED_LISTS } from "@/lib/guides/systembolaget-list-link
 import {
   formatIssueWeekHeading,
   formatReleaseCardLabel,
+  formatReleasedWeekHeading,
   formatReleaseGroupHeading,
   formatReleaseUpdatedLabel,
+  formatUpcomingReleaseHeading,
+  groupNewGuideWines,
   groupReleaseWines,
   groupWinesByLaunchIsoWeek,
   isoWeekFromDateKey,
@@ -193,6 +196,38 @@ describe("Systembolaget release calendar", () => {
   it("formats issue week headings as Vecka / Week", () => {
     expect(formatIssueWeekHeading(46, "sv")).toBe("Vecka 46");
     expect(formatIssueWeekHeading(44, "en")).toBe("Week 44");
+  });
+
+  it("groups Nya into Kommande / Nyligen (by week) / Tidigare and keeps dated Ordervaror in calendar", () => {
+    const asOf = new Date("2026-12-15T12:00:00+01:00");
+    const calendar = groupNewGuideWines(
+      [
+        wine(1, "Envinate", "2026-12-18"),
+        wine(2, "Pacalet", "2026-12-04", null, 0, "Ordervaror"),
+        wine(3, "Montirius", "2026-11-27"),
+        wine(4, "Older", "2026-09-25"),
+        wine(5, "NoDate", null),
+      ],
+      asOf,
+    );
+
+    expect(calendar.upcoming.map((group) => group.dateKey)).toEqual([
+      "2026-12-18",
+    ]);
+    expect(formatUpcomingReleaseHeading("2026-12-18", "sv")).toBe(
+      "Släpps 18 december",
+    );
+    expect(calendar.recentByWeek[0]?.isoWeek).toBe(49);
+    expect(formatReleasedWeekHeading(49, "sv")).toBe("Släppt vecka 49");
+    expect(
+      calendar.recentByWeek.flatMap((group) =>
+        group.wines.map((row) => row.producer_name),
+      ),
+    ).toEqual(["Pacalet", "Montirius"]);
+    expect(calendar.older.map((row) => row.producer_name)).toEqual(["Older"]);
+    expect(calendar.undated.map((row) => row.producer_name)).toEqual([
+      "NoDate",
+    ]);
   });
 
   it("computes ISO 8601 weeks from Stockholm launch calendar dates", () => {

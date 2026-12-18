@@ -188,7 +188,7 @@ export async function renderNaturalVsOrganicGuidePage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(authorPerson) }}
       />
 
-      <div className="mx-auto max-w-3xl px-6 pt-top-spacing pb-16 font-sans">
+      <div className="mx-auto max-w-3xl px-6 pt-top-spacing pb-16 font-sans md:pt-[calc(var(--top-spacing)+1.5rem)]">
         <GuideBreadcrumbs
           crumbs={breadcrumbCrumbs}
           mobileBack={{

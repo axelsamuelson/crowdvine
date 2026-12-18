@@ -1,9 +1,17 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { getInvoice } from "@/lib/invoices/drafts";
-import { savedInvoiceToInvoiceData } from "@/lib/invoices/present";
+import { computeInvoiceGrandTotal } from "@/lib/invoice-total";
+import {
+  B2B_NAME_DASH,
+  draftB2bOrderId,
+  formatB2bBillToName,
+} from "@/lib/invoices/b2b-format";
+import { buildB2bOrderInvoiceData } from "@/lib/invoices/b2b-order-invoice-data";
+import { getInvoice, updateInvoiceDraft } from "@/lib/invoices/drafts";
+import { invoiceOrderStatusLabel, stockholmToday } from "@/lib/invoices/status";
 import { loadInvoiceSenderDefaults } from "@/lib/invoices/sender";
 import { zodMessage } from "@/lib/invoices/schemas";
+import type { InvoiceData } from "@/types/invoice";
 
 const createB2bOrderSchema = z.object({
   invoice_id: z.string().uuid("Ogiltigt faktura-id"),
@@ -58,7 +66,44 @@ function summaryOf(value: unknown, alreadyExists = false): B2bOrderSummary {
 }
 
 const ORDER_COLUMNS =
-  "id, order_id, order_date, customer_name, customer_email, total_cents, status, created_at";
+  "id, order_id, order_date, customer_name, customer_email, total_cents, status, created_at, invoice_id, invoice_data";
+
+const updateB2bOrderSchema = z
+  .object({
+    id: z.string().uuid("Ogiltigt order-id"),
+    customer_name: z.string().optional(),
+    contact_name: z.string().optional(),
+    customer_email: z.string().optional(),
+    order_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+    status: z.string().optional(),
+    reference: z.string().optional(),
+    footer: z.string().optional(),
+    lines: z
+      .array(
+        z.object({
+          description: z.string().optional(),
+          wine_id: z.string().uuid().optional(),
+          vintage: z.string().nullable().optional(),
+          quantity: z.number().positive(),
+          unit_price_sek: z.number().nonnegative(),
+        }).refine((line) => Boolean(line.wine_id) || Boolean(line.description?.trim()), "Varje rad behöver wine_id eller description"),
+      )
+      .optional(),
+  })
+  .refine(
+    (value) =>
+      value.customer_name !== undefined ||
+      value.contact_name !== undefined ||
+      value.customer_email !== undefined ||
+      value.order_date !== undefined ||
+      value.due_date !== undefined ||
+      value.status !== undefined ||
+      value.reference !== undefined ||
+      value.footer !== undefined ||
+      value.lines !== undefined,
+    "Inga fält att uppdatera",
+  );
 
 /**
  * Stores an invoice as an offline Dirty Wine order, the same list as Admin → Bookings → Dirty Wine → Ordrar.
@@ -82,7 +127,16 @@ export async function createB2bOrderFromInvoice(
   }
   if (invoice.lines.length === 0) throw new Error("Fakturan saknar rader");
 
-  const orderKey = invoice.invoice_number?.trim() || `B2B-${invoice.id.slice(0, 8)}`;
+  const { data: linked, error: linkedError } = await sb
+    .from("dirty_wine_orders")
+    .select(ORDER_COLUMNS)
+    .eq("invoice_id", invoice.id)
+    .limit(1)
+    .maybeSingle();
+  assertNoError(linkedError);
+  if (linked) return summaryOf(linked, true);
+
+  const orderKey = invoice.invoice_number?.trim() || draftB2bOrderId(invoice.id);
   const { data: existing, error: existingError } = await sb
     .from("dirty_wine_orders")
     .select(ORDER_COLUMNS)
@@ -94,8 +148,8 @@ export async function createB2bOrderFromInvoice(
   if (existing) return summaryOf(existing, true);
 
   const sender = invoice.sender_snapshot ? null : await loadInvoiceSenderDefaults(sb);
-  const invoiceData = savedInvoiceToInvoiceData(invoice, sender);
-  if (!invoiceData.invoiceNumber.trim()) invoiceData.invoiceNumber = orderKey;
+  const invoiceData = await buildB2bOrderInvoiceData(sb, invoice, sender);
+  invoiceData.invoiceNumber = orderKey;
   const totalCents = Math.max(0, Math.round(invoice.total_ore));
 
   const { data, error } = await sb
@@ -103,11 +157,12 @@ export async function createB2bOrderFromInvoice(
     .insert({
       order_type: "offline",
       order_id: orderKey,
+      invoice_id: invoice.id,
       order_date: invoice.invoice_date ?? invoiceData.date,
       customer_name: invoiceData.toName.trim(),
       customer_email: invoiceData.toEmail.trim(),
       total_cents: totalCents,
-      status: "Manuell faktura",
+      status: invoiceOrderStatusLabel(invoice.status, invoice.due_date, stockholmToday()),
       invoice_data: invoiceData,
       created_by: createdBy,
     })
@@ -153,4 +208,165 @@ export async function listB2bOrders(sb: SupabaseClient): Promise<B2bOrderSummary
     .limit(100);
   assertNoError(error);
   return (Array.isArray(data) ? data : []).map((row) => summaryOf(row));
+}
+
+export type B2bOrderDetail = B2bOrderSummary & {
+  invoice_id: string | null;
+  invoice_data: InvoiceData | null;
+};
+
+function detailOf(value: unknown): B2bOrderDetail {
+  const summary = summaryOf(value);
+  const row = asRecord(value);
+  const invoiceId = row ? readString(row, "invoice_id") : "";
+  const invoiceData = row?.invoice_data;
+  return {
+    ...summary,
+    invoice_id: invoiceId || null,
+    invoice_data:
+      invoiceData && typeof invoiceData === "object" && !Array.isArray(invoiceData)
+        ? (invoiceData as InvoiceData)
+        : null,
+  };
+}
+
+export async function getB2bOrder(sb: SupabaseClient, id: string): Promise<B2bOrderDetail | null> {
+  const column = z.string().uuid().safeParse(id).success ? "id" : "order_id";
+  const { data, error } = await sb
+    .from("dirty_wine_orders")
+    .select(ORDER_COLUMNS)
+    .eq(column, id)
+    .limit(1)
+    .maybeSingle();
+  assertNoError(error);
+  if (!data) return null;
+  return detailOf(data);
+}
+
+async function linkedInvoiceStatus(
+  sb: SupabaseClient,
+  invoiceId: string | null,
+): Promise<string | null> {
+  if (!invoiceId) return null;
+  const invoice = await getInvoice(sb, invoiceId);
+  return invoice?.status ?? null;
+}
+
+function invoiceIsIssued(status: string | null): boolean {
+  return status === "issued" || status === "paid" || status === "void";
+}
+
+export async function updateB2bOrder(sb: SupabaseClient, input: unknown): Promise<B2bOrderDetail> {
+  const parsed = updateB2bOrderSchema.safeParse(input);
+  if (!parsed.success) throw new Error(zodMessage(parsed.error));
+  const body = parsed.data;
+  const current = await getB2bOrder(sb, body.id);
+  if (!current) throw new Error("Ordern hittades inte");
+  const invoiceStatus = await linkedInvoiceStatus(sb, current.invoice_id);
+  const locked = invoiceIsIssued(invoiceStatus);
+  const touchesFrozen =
+    body.customer_name !== undefined ||
+    body.contact_name !== undefined ||
+    body.customer_email !== undefined ||
+    body.order_date !== undefined ||
+    body.due_date !== undefined ||
+    body.lines !== undefined;
+  if (locked && touchesFrozen) {
+    throw new Error("Kopplad faktura är utfärdad och de här fälten kan inte ändras");
+  }
+
+  // Push lines onto the draft first. That rebuilds items, amounts and total
+  // from the invoice; fields set on the order itself are applied afterwards.
+  const syncedFromInvoice = Boolean(!locked && current.invoice_id && body.lines);
+  if (syncedFromInvoice && current.invoice_id) {
+    await updateInvoiceDraft(sb, {
+      invoice_id: current.invoice_id,
+      lines: body.lines!.map((line) => ({
+        wine_id: line.wine_id,
+        description: line.description,
+        quantity: line.quantity,
+        unit_price_sek: line.unit_price_sek,
+      })),
+    });
+  }
+
+  const base = syncedFromInvoice ? await getB2bOrder(sb, current.id) : current;
+  if (!base) throw new Error("Ordern hittades inte efter uppdatering");
+
+  const invoiceData: InvoiceData = base.invoice_data
+    ? { ...base.invoice_data, items: [...(base.invoice_data.items ?? [])] }
+    : ({
+        invoiceNumber: base.order_id,
+        date: base.order_date,
+        dueDate: base.order_date,
+        toName: base.customer_name,
+        toEmail: base.customer_email,
+        items: [],
+        footer: "",
+        shipToSameAsBillTo: false,
+        taxRate: 25,
+        currency: "SEK",
+      } as unknown as InvoiceData);
+
+  if (body.customer_name !== undefined || body.contact_name !== undefined) {
+    const rawCompany = body.customer_name ?? base.customer_name;
+    const company = body.contact_name !== undefined ? rawCompany.split(B2B_NAME_DASH)[0] : rawCompany;
+    invoiceData.toName =
+      body.contact_name !== undefined
+        ? formatB2bBillToName(company, body.contact_name)
+        : company;
+    invoiceData.toContactName = body.contact_name ?? invoiceData.toContactName ?? "";
+  }
+  if (body.customer_email !== undefined) invoiceData.toEmail = body.customer_email;
+  if (body.order_date !== undefined) invoiceData.date = body.order_date;
+  if (body.due_date !== undefined) invoiceData.dueDate = body.due_date ?? "";
+  if (body.reference !== undefined) invoiceData.reference = body.reference;
+  if (body.footer !== undefined) invoiceData.footer = body.footer;
+  if (body.lines && !syncedFromInvoice) {
+    invoiceData.items = body.lines.map((line, index) => ({
+      id: invoiceData.items[index]?.id ?? `${current.id}-${index + 1}`,
+      description:
+        line.description?.trim() ||
+        invoiceData.items[index]?.description ||
+        "",
+      quantity: line.quantity,
+      price: line.unit_price_sek,
+      currency: invoiceData.currency || "SEK",
+      exchangeRate: 1,
+      discountType: "percentage" as const,
+      discountValue: 0,
+    }));
+  }
+
+  const totalCents = syncedFromInvoice
+    ? base.total_cents
+    : Math.max(0, Math.round(computeInvoiceGrandTotal(invoiceData) * 100));
+  const { error } = await sb
+    .from("dirty_wine_orders")
+    .update({
+      customer_name: invoiceData.toName.trim(),
+      customer_email: (invoiceData.toEmail ?? "").trim(),
+      order_date: invoiceData.date || base.order_date,
+      status: body.status ?? base.status,
+      total_cents: totalCents,
+      invoice_data: invoiceData,
+    })
+    .eq("id", current.id);
+  assertNoError(error);
+
+  const updated = await getB2bOrder(sb, current.id);
+  if (!updated) throw new Error("Ordern hittades inte efter uppdatering");
+  return updated;
+}
+
+export async function deleteB2bOrder(sb: SupabaseClient, id: string): Promise<{ id: string }> {
+  const current = await getB2bOrder(sb, id);
+  if (!current) throw new Error("Ordern hittades inte");
+  const invoiceStatus = await linkedInvoiceStatus(sb, current.invoice_id);
+  if (invoiceIsIssued(invoiceStatus)) {
+    throw new Error("Ordern kan inte tas bort eftersom den kopplade fakturan är utfärdad");
+  }
+  const { error } = await sb.from("dirty_wine_orders").delete().eq("id", current.id);
+  assertNoError(error);
+  return { id: current.id };
 }

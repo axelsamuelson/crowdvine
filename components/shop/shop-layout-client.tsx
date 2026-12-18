@@ -9,6 +9,7 @@ import { MobileFilters } from "@/app/vin/components/mobile-filters";
 import type { ShopProducerLink } from "@/lib/shop/shop-producer-link";
 import type { PriceSourceForFilter } from "@/app/vin/components/competitor-filter";
 import { ProductsProvider } from "@/components/shop/products-provider";
+import { isProducerBoxesPath } from "@/lib/producer-boxes/config";
 import { isShopFullBleedPath } from "@/lib/stockholm-delivery-landing/config";
 
 export function ShopLayoutClient({
@@ -42,6 +43,25 @@ export function ShopLayoutClient({
     return (
       <ProductsProvider initialServerResultsCount={initialResultsCount}>
         <Suspense fallback={null}>{children}</Suspense>
+      </ProductsProvider>
+    );
+  }
+
+  // Producer-box landing: no filter column / mobile Filter row — full content
+  // width matching other content pages (Inès 2026-12-14).
+  if (isProducerBoxesPath(pathname)) {
+    return (
+      <ProductsProvider initialServerResultsCount={initialResultsCount}>
+        <div className="flex flex-col">
+          <div className="md:hidden sticky top-top-spacing z-40 bg-transparent order-first">
+            <div className="px-sides pt-1">
+              <CompleteOrderRailDynamic showMobile />
+            </div>
+          </div>
+          <div className="flex flex-col max-md:pb-24">
+            <Suspense fallback={null}>{children}</Suspense>
+          </div>
+        </div>
       </ProductsProvider>
     );
   }

@@ -1,5 +1,6 @@
 import type { InvoiceData } from "@/types/invoice";
 import { formatCurrency, formatDate } from "@/lib/invoice-utils";
+import { invoicePaymentReferenceLine } from "@/lib/invoices/status";
 
 interface InvoicePreviewProps {
   invoiceData: InvoiceData;
@@ -165,7 +166,8 @@ export function InvoicePreview({
       {(invoiceData.clearingNumber?.trim() ||
         invoiceData.accountNumber?.trim() ||
         invoiceData.reference?.trim() ||
-        invoiceData.paymentTerms?.trim()) && (
+        invoiceData.paymentTerms?.trim() ||
+        invoiceData.invoiceNumber?.trim()) && (
         <div className="mb-8 p-4 bg-gray-50 rounded-lg border border-gray-200">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-black/70 mb-3">Betalningsinformation</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2 text-sm text-black/90">
@@ -187,6 +189,11 @@ export function InvoicePreview({
             {invoiceData.paymentTerms?.trim() && (
               <div>
                 <span className="font-medium text-black/70">Betalningsvillkor:</span> {invoiceData.paymentTerms}
+              </div>
+            )}
+            {invoicePaymentReferenceLine(invoiceData.invoiceNumber) && (
+              <div className="sm:col-span-2">
+                {invoicePaymentReferenceLine(invoiceData.invoiceNumber)}
               </div>
             )}
           </div>
@@ -254,21 +261,33 @@ export function InvoicePreview({
 
       <div className="flex justify-end mb-8">
         <div className="w-full sm:w-80 min-w-[240px]">
+          {(() => {
+            const lineDiscount = calculateTotalItemDiscounts();
+            const invoiceDiscount = calculateDiscount();
+            const hasDiscount = lineDiscount > 0 || invoiceDiscount > 0;
+            const linesSubtotal = calculateSubtotal();
+            const afterDiscount = invoiceData.amountsOre
+              ? invoiceData.amountsOre.subtotal / 100
+              : calculateTaxableAmount();
+            const beforeDiscount = hasDiscount ? linesSubtotal : afterDiscount;
+            const discountLabel =
+              invoiceData.discountValue > 0 && invoiceData.discountType === "percentage"
+                ? `Rabatt (${invoiceData.discountValue}%)`
+                : "Rabatt";
+            return (
+              <>
           <div className="flex justify-between py-2 text-sm">
             <span className="text-black/80">Total exkl. moms</span>
             <span>
-              {formatCurrency(
-                invoiceData.amountsOre ? invoiceData.amountsOre.subtotal / 100 : calculateSubtotal(),
-                invoiceData.currency,
-              )}
+              {formatCurrency(beforeDiscount, invoiceData.currency)}
             </span>
           </div>
 
-          {(calculateTotalItemDiscounts() > 0 || calculateDiscount() > 0) && (
+          {hasDiscount && (
             <div className="flex justify-between py-2 text-sm text-black font-medium">
-              <span>Rabatt</span>
+              <span>{discountLabel}</span>
               <span>
-                -{formatCurrency(calculateTotalItemDiscounts() + calculateDiscount(), invoiceData.currency)}
+                -{formatCurrency(lineDiscount + invoiceDiscount, invoiceData.currency)}
               </span>
             </div>
           )}
@@ -276,14 +295,12 @@ export function InvoicePreview({
           <div className="flex justify-between py-2 text-sm">
             <span className="text-black/80">Total exkl. moms efter rabatt</span>
             <span>
-              {formatCurrency(
-                invoiceData.amountsOre
-                  ? invoiceData.amountsOre.subtotal / 100
-                  : calculateTaxableAmount(),
-                invoiceData.currency,
-              )}
+              {formatCurrency(afterDiscount, invoiceData.currency)}
             </span>
           </div>
+              </>
+            );
+          })()}
 
           {calculateShipping() > 0 && (
             <div className="flex justify-between py-2 text-sm">

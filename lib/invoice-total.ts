@@ -67,3 +67,43 @@ function calculateTax(data: InvoiceData): number {
 export function computeInvoiceGrandTotal(data: InvoiceData): number {
   return calculateTotalExclVat(data) + calculateTax(data);
 }
+
+export type InvoiceSummaryLine = {
+  id: string;
+  description: string;
+  quantity: number;
+  unitPrice: number;
+  discount: number;
+  lineTotal: number;
+};
+
+/** Same amounts as the invoice form: line nets, discounts, ex VAT, VAT and total. */
+export function summarizeInvoice(data: InvoiceData): {
+  lines: InvoiceSummaryLine[];
+  lineDiscount: number;
+  invoiceDiscount: number;
+  exVat: number;
+  vat: number;
+  total: number;
+  taxRate: number;
+  currency: string;
+} {
+  const currency = data.currency || "SEK";
+  return {
+    lines: data.items.map((item) => ({
+      id: item.id,
+      description: item.description,
+      quantity: item.quantity,
+      unitPrice: item.price,
+      discount: calculateItemDiscount(item),
+      lineTotal: calculateItemTotal(item, currency),
+    })),
+    lineDiscount: calculateTotalItemDiscounts(data),
+    invoiceDiscount: calculateInvoiceDiscount(data),
+    exVat: calculateTotalExclVat(data),
+    vat: calculateTax(data),
+    total: computeInvoiceGrandTotal(data),
+    taxRate: data.taxRate,
+    currency,
+  };
+}

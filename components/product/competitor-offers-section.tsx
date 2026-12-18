@@ -57,7 +57,7 @@ function CompetitorOfferRow({ offer }: { offer: CompetitorOffer }) {
     <li className="flex flex-wrap items-center justify-between gap-2 py-2 border-b border-border last:border-b-0">
       <span className="flex items-center gap-2 text-sm font-medium text-foreground">
         <span
-          className="relative flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden rounded bg-muted text-[10px] font-semibold uppercase leading-none text-muted-foreground"
+          className="relative flex h-5 w-5 shrink-0 items-center justify-center overflow-clip rounded bg-muted text-[10px] font-semibold uppercase leading-none text-muted-foreground"
           aria-hidden
         >
           {initial}

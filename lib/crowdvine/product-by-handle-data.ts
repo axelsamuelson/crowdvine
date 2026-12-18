@@ -3,7 +3,7 @@ import { wineDisplayTitle } from "@/lib/wine-display-title";
 import { getAppUrl, getInternalFetchHeaders } from "@/lib/app-url";
 import { DEFAULT_WINE_IMAGE_PATH } from "@/lib/constants";
 import { b2cWholeKronorFromOre } from "@/lib/cart/b2c-line-pricing";
-import { calculateRoundedB2BPriceExclVat } from "@/lib/price-breakdown";
+import { resolveB2bPriceExclVatSek } from "@/lib/b2b/wine-price";
 import { resolveWineAlcoholTaxCents } from "@/lib/wine-alcohol-tax";
 import { isB2BHost } from "@/lib/b2b-site";
 import { resolveWineAbv } from "@/lib/product/wine-enrichment";
@@ -362,6 +362,7 @@ export async function getCrowdvineProductByHandle(options: {
         tags,
         available_for_sale,
         source_type,
+        source_name,
         region,
         producers!inner(name, display_name, region, subregion, lat, lon, boost_active)
       `;
@@ -402,6 +403,7 @@ export async function getCrowdvineProductByHandle(options: {
         tags,
         available_for_sale,
         source_type,
+        source_name,
         region,
         producers!inner(name, display_name, region, subregion, lat, lon, boost_active)
       `;
@@ -438,7 +440,7 @@ export async function getCrowdvineProductByHandle(options: {
         base_price_cents, cost_amount, cost_currency, exchange_rate,
         alcohol_tax_cents, margin_percentage, b2b_margin_percentage, b2b_stock,
         label_image_path, producer_id, description, description_html,
-        source_type, region,
+        source_type, source_name, region,
         producers!inner(name, display_name, region, boost_active)
       `;
     result = await sb
@@ -784,6 +786,16 @@ export async function getCrowdvineProductByHandle(options: {
       typeof i.source_type === "string" && i.source_type.trim()
         ? i.source_type.trim()
         : null,
+    sourceName:
+      typeof (i as { source_name?: string | null }).source_name === "string" &&
+      (i as { source_name?: string | null }).source_name!.trim()
+        ? (i as { source_name?: string | null }).source_name!.trim()
+        : null,
+    region:
+      typeof (i as { region?: string | null }).region === "string" &&
+      (i as { region?: string | null }).region!.trim()
+        ? (i as { region?: string | null }).region!.trim()
+        : null,
     producerLocation: producerEmbed
       ? {
           lat: producerEmbed.lat ?? null,
@@ -883,7 +895,7 @@ export async function getCrowdvineProductByHandle(options: {
         i.b2b_margin_percentage != null &&
         i.b2b_margin_percentage >= 0 &&
         i.b2b_margin_percentage < 100
-          ? calculateRoundedB2BPriceExclVat(
+          ? resolveB2bPriceExclVatSek(
               i.cost_amount || 0,
               exchangeRate,
               resolveWineAlcoholTaxCents(i.alcohol_tax_cents),

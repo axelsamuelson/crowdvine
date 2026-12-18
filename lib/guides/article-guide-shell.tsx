@@ -344,8 +344,8 @@ export function ArticleGuideShell({
       <div
         className={
           className
-            ? `mx-auto max-w-3xl px-6 pt-top-spacing pb-16 ${className}`
-            : "mx-auto max-w-3xl px-6 pt-top-spacing pb-16"
+            ? `mx-auto max-w-3xl px-6 pt-top-spacing pb-16 md:pt-[calc(var(--top-spacing)+1.5rem)] ${className}`
+            : "mx-auto max-w-3xl px-6 pt-top-spacing pb-16 md:pt-[calc(var(--top-spacing)+1.5rem)]"
         }
       >
         {breadcrumb}
