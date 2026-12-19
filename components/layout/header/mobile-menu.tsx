@@ -32,7 +32,8 @@ import {
   PICKER_COUNTRIES_LEFT,
   PICKER_COUNTRIES_RIGHT,
 } from "@/lib/nav/mobile-menu-v4";
-import type { MenuBDirectory } from "@/lib/nav/menu-b-types";
+import type { MenuBDirectorySummary } from "@/lib/nav/menu-b-types";
+import { useMenuDirectory } from "@/lib/hooks/use-menu-directory";
 import {
   MenuBGrapesAllView,
   MenuBProducersAllView,
@@ -103,6 +104,7 @@ function SubpageShell({
   backLabel,
   onBack,
   zClass = "z-[65]",
+  lazy = false,
 }: {
   id: string;
   title: ReactNode;
@@ -111,7 +113,14 @@ function SubpageShell({
   backLabel: string;
   onBack: () => void;
   zClass?: string;
+  /** Render children only after the panel has been opened (keeps links out of SSR). */
+  lazy?: boolean;
 }) {
+  const [opened, setOpened] = useState(active);
+  useEffect(() => {
+    if (active) setOpened(true);
+  }, [active]);
+  const showChildren = !lazy || opened;
   return (
     <div
       id={id}
@@ -133,7 +142,7 @@ function SubpageShell({
       <div className="min-h-0 flex-1 overflow-y-auto">
         <h2 className={SUB_TITLE}>{title}</h2>
         <div className="mx-4 mt-2 h-[3px] bg-[#0A0A0A]" aria-hidden />
-        {children}
+        {showChildren ? children : null}
       </div>
     </div>
   );
@@ -149,7 +158,7 @@ export function MobileMenu({
   popularCollections: { handle: string; title: string }[];
   shopLinks: readonly ShopNavLink[];
   shopColumns: readonly MegaMenuColumn[];
-  menuDirectory?: MenuBDirectory | null;
+  menuDirectory?: MenuBDirectorySummary | null;
   isDirtywineSite: boolean;
 }) {
   const { t } = useTranslations();
@@ -188,9 +197,12 @@ export function MobileMenu({
   const producerLinks = popularCollections
     .filter((c) => c.handle !== "wine-boxes")
     .slice(0, 7);
-  const grapeCount = menuDirectory?.grapes.length ?? grapeLinks.length;
+  const { directory: menuLists, loading: menuListsLoading } = useMenuDirectory(
+    pactPanel === "all-grapes" || pactPanel === "all-producers",
+  );
+  const grapeCount = menuDirectory?.grapeCount ?? grapeLinks.length;
   const grapeHeadingCount = visibleGrapeCount ?? grapeCount;
-  const producerCount = menuDirectory?.producers.length ?? producerLinks.length;
+  const producerCount = menuDirectory?.producerCount ?? producerLinks.length;
   const producerHeadingCount = visibleProducerCount ?? producerCount;
   const regionCount = menuDirectory?.regionCount ?? 0;
   const countryCode = ship ?? geo ?? "SE";
@@ -341,12 +353,8 @@ export function MobileMenu({
               {t(link.labelKey)}
             </a>
           ))}
-          {producerLinks.map((p) => (
-            <a key={p.handle} href={paths.shopCollection(p.handle)}>
-              {p.title}
-            </a>
-          ))}
           <a href={paths.shop}>{t("nav.shopAll")}</a>
+          <a href={paths.producers}>{t("nav.allProducers")}</a>
           <a href={BOX_PATH[locale]}>{t("nav.boxes")}</a>
           <a href={paths.guides}>{t("nav.guides")}</a>
           <a href={paths.about}>{t("common.about")}</a>
@@ -655,6 +663,7 @@ export function MobileMenu({
             id="grape"
             title={t("nav.grape")}
             active={isOpen && pactPanel === "grape"}
+            lazy
             backLabel={backLabelDefault}
             onBack={backToRoot}
           >
@@ -693,6 +702,7 @@ export function MobileMenu({
             id="producers"
             title={t("nav.producers")}
             active={isOpen && pactPanel === "producers"}
+            lazy
             backLabel={backLabelDefault}
             onBack={backToRoot}
           >
@@ -748,18 +758,25 @@ export function MobileMenu({
             onBack={() => openPanel("grape")}
             zClass="z-[70]"
           >
-            {menuDirectory ? (
+            {menuLists ? (
               <MenuBGrapesAllView
-                grapes={menuDirectory.grapes}
+                grapes={menuLists.grapes}
                 locale={locale}
                 variant="mobile"
-                hasColorData={menuDirectory.hasGrapeColorData}
+                hasColorData={menuLists.hasGrapeColorData}
                 onClose={() => openPanel("grape")}
                 t={tVars}
                 shopPath={paths.shop}
                 onVisibleCountChange={setVisibleGrapeCount}
               />
-            ) : null}
+            ) : (
+              <p className="px-4 py-6 text-sm text-muted-foreground" role="status">
+                {menuListsLoading ? (locale === "en" ? "Loading…" : "Laddar…") : null}{" "}
+                <a href={paths.shop} className="underline underline-offset-4">
+                  {t("nav.shopAll")}
+                </a>
+              </p>
+            )}
           </SubpageShell>
 
           <SubpageShell
@@ -780,9 +797,9 @@ export function MobileMenu({
             onBack={() => openPanel("producers")}
             zClass="z-[70]"
           >
-            {menuDirectory ? (
+            {menuLists ? (
               <MenuBProducersAllView
-                producers={menuDirectory.producers}
+                producers={menuLists.producers}
                 locale={locale}
                 variant="mobile"
                 onClose={() => openPanel("producers")}
@@ -790,7 +807,14 @@ export function MobileMenu({
                 producersPath={paths.producers}
                 onVisibleCountChange={setVisibleProducerCount}
               />
-            ) : null}
+            ) : (
+              <p className="px-4 py-6 text-sm text-muted-foreground" role="status">
+                {menuListsLoading ? (locale === "en" ? "Loading…" : "Laddar…") : null}{" "}
+                <a href={paths.producers} className="underline underline-offset-4">
+                  {t("nav.allProducers")}
+                </a>
+              </p>
+            )}
           </SubpageShell>
 
           <SubpageShell

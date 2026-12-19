@@ -3,6 +3,7 @@ import { getMenuBDirectory } from "@/lib/nav/menu-b-directory";
 import { getShopMegaMenu } from "@/lib/nav/shop-mega-menu";
 import { getShopNavSubmenu } from "@/lib/nav/shop-submenu";
 import { isGrapeEntryIndexable } from "@/lib/seo/grape-indexability";
+import { summarizeMenuDirectory } from "@/lib/nav/menu-b-types";
 import { toHeaderProducerLinks } from "@/lib/shop/shop-producer-link";
 import { ConditionalHeader } from "./conditional-header";
 
@@ -64,7 +65,7 @@ export async function ConditionalHeaderServer({
       popularCollections={headerProducers}
       shopSubmenu={shopSubmenu}
       shopMega={shopMega}
-      menuDirectory={directory}
+      menuDirectory={summarizeMenuDirectory(directory)}
     />
   );
 }

@@ -13,7 +13,8 @@ import {
   ShopMegaColumns,
   ShopMegaImageColumn,
 } from "@/components/layout/header/shop-mega-panel";
-import type { MenuBDirectory } from "@/lib/nav/menu-b-types";
+import type { MenuBDirectorySummary } from "@/lib/nav/menu-b-types";
+import { useMenuDirectory } from "@/lib/hooks/use-menu-directory";
 import type { MegaMenuColumn } from "@/lib/nav/shop-mega-menu";
 import { useTranslations } from "@/lib/hooks/use-translations";
 import { useLocalizedPaths } from "@/lib/hooks/use-localized-paths";
@@ -32,7 +33,6 @@ export function ShopMegaMenu({
   imageTiles,
   active,
   submenuLabel,
-  directory,
 }: {
   href: string;
   label: string;
@@ -40,7 +40,7 @@ export function ShopMegaMenu({
   imageTiles: readonly { href: string; label: string; src: string }[];
   active: boolean;
   submenuLabel: string;
-  directory?: MenuBDirectory | null;
+  directory?: MenuBDirectorySummary | null;
 }) {
   const menuId = useId();
   const pathname = usePathname();
@@ -55,6 +55,13 @@ export function ShopMegaMenu({
   const [open, setOpen] = useState(false);
   const [portalReady, setPortalReady] = useState(false);
   const [allView, setAllView] = useState<"producers" | "grapes" | null>(null);
+  // Columns render only after the first open, and A–Ö lists load only when the
+  // user asks for them, so neither is in the server HTML (link budget).
+  const [everOpened, setEverOpened] = useState(false);
+  useEffect(() => {
+    if (open) setEverOpened(true);
+  }, [open]);
+  const { directory: lists, loading: listsLoading } = useMenuDirectory(allView != null);
 
   function clearCloseTimer() {
     if (closeTimer.current !== null) {
@@ -226,10 +233,32 @@ export function ShopMegaMenu({
           open ? "visible" : "invisible pointer-events-none",
         )}
       >
-        {allView === "producers" && directory ? (
+        {allView && !lists ? (
+          <p className="px-sides py-10 text-sm text-muted-foreground" role="status">
+            {listsLoading
+              ? locale === "en"
+                ? "Loading…"
+                : "Laddar…"
+              : null}
+            <a
+              href={
+                allView === "producers" ? paths.producers : paths.shop
+              }
+              className="ml-2 underline underline-offset-4"
+            >
+              {allView === "producers"
+                ? locale === "en"
+                  ? "All producers"
+                  : "Alla producenter"
+                : locale === "en"
+                  ? "All wines"
+                  : "Alla viner"}
+            </a>
+          </p>
+        ) : allView === "producers" && lists ? (
           <div id="menu-b-all-producers">
             <MenuBProducersAllView
-              producers={directory.producers}
+              producers={lists.producers}
               locale={locale}
               variant="desktop"
               onClose={() => setAllView(null)}
@@ -237,19 +266,19 @@ export function ShopMegaMenu({
               producersPath={paths.producers}
             />
           </div>
-        ) : allView === "grapes" && directory ? (
+        ) : allView === "grapes" && lists ? (
           <div id="menu-b-all-grapes">
             <MenuBGrapesAllView
-              grapes={directory.grapes}
+              grapes={lists.grapes}
               locale={locale}
               variant="desktop"
-              hasColorData={directory.hasGrapeColorData}
+              hasColorData={lists.hasGrapeColorData}
               onClose={() => setAllView(null)}
               t={translate}
               shopPath={paths.shop}
             />
           </div>
-        ) : (
+        ) : everOpened ? (
           <div
             className={cn(
               "grid",
@@ -263,19 +292,7 @@ export function ShopMegaMenu({
             />
             <ShopMegaImageColumn tiles={imageTiles} showImages={open} />
           </div>
-        )}
-        <nav className="sr-only" aria-hidden="true">
-          {(directory?.producers ?? []).map((p) => (
-            <a key={p.id} href={`${locale === "en" ? "/wine" : "/vin"}/${p.handle}`}>
-              {p.title}
-            </a>
-          ))}
-          {(directory?.grapes ?? []).map((g) => (
-            <a key={g.name} href={locale === "en" ? g.hrefEn : g.hrefSv}>
-              {g.name}
-            </a>
-          ))}
-        </nav>
+        ) : null}
       </div>
     </li>
   );
