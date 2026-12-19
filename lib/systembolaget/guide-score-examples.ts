@@ -1,7 +1,7 @@
 /**
  * Mockup example scores (Inès variant B). Used only when
  * SYSTEMBOLAGET_GUIDE_SCORES_EXAMPLES=true and the feature flag is on.
- * Real scores replace these once score_taste / score_value / score_heritage
+ * Real scores replace these once taste_score / value_score / heritage_score
  * exist on systembolaget_guide_wines.
  *
  * Keys are Systembolaget product_number strings from the 2026-12-15 mockups.

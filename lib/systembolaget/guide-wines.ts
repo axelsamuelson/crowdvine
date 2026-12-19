@@ -110,6 +110,18 @@ export type SystembolagetGuideWine = {
   /** Editorial 0..100 score. Null keeps today's sort_order. */
   wine_score: number | null;
   score_adjust: number;
+  /**
+   * Variant B guide scores (0–100). Null until migration 335 is applied
+   * and values are filled. Sources stay in fact_sheet (never public).
+   */
+  taste_score?: number | null;
+  value_score?: number | null;
+  heritage_score?: number | null;
+  /**
+   * Vintage the Taste score applies to. Cards may note a mismatch vs
+   * `vintage` (sold year). Null when unset or same as sold vintage.
+   */
+  taste_source_vintage?: number | null;
   /** Systembolaget launch instant. Null when the product has no launch date. */
   product_launch_date: string | null;
   /**
@@ -288,6 +300,10 @@ async function fetchGuideWinesUncached(
     "score_adjust",
     "product_launch_date",
     "previous_rank",
+    "taste_score",
+    "value_score",
+    "heritage_score",
+    "taste_source_vintage",
   ];
 
   const run = (cols: string[]) => {
@@ -371,6 +387,31 @@ async function fetchGuideWinesUncached(
     ({ data, error } = await run(fallbackCols));
     if (!error && data) {
       data = mergeRows(data, { product_launch_date: null });
+    }
+  }
+
+  // Migration 335 — Variant B scores may be absent until applied.
+  if (
+    error &&
+    /taste_score|value_score|heritage_score|taste_source_vintage/i.test(
+      error.message,
+    )
+  ) {
+    const fallbackCols = columns.filter(
+      (column) =>
+        column !== "taste_score" &&
+        column !== "value_score" &&
+        column !== "heritage_score" &&
+        column !== "taste_source_vintage",
+    );
+    ({ data, error } = await run(fallbackCols));
+    if (!error && data) {
+      data = mergeRows(data, {
+        taste_score: null,
+        value_score: null,
+        heritage_score: null,
+        taste_source_vintage: null,
+      });
     }
   }
 

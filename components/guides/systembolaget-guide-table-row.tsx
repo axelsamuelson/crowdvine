@@ -13,7 +13,10 @@ import {
 import { systembolagetGuideTableCols } from "@/lib/guides/systembolaget-guide-table-cols";
 import { wineNameParts } from "@/lib/guides/systembolaget-wine-name";
 import type { SystembolagetGuideWineWithScores } from "@/lib/systembolaget/attach-guide-scores";
-import { hasCompleteGuideScores } from "@/lib/systembolaget/guide-scores";
+import {
+  formatGuideScore,
+  hasDisplayableGuideScores,
+} from "@/lib/systembolaget/guide-scores";
 import { pactLinkForProduct } from "@/lib/systembolaget/guide-pact-links";
 import {
   limitedAvailabilityLabel,
@@ -90,8 +93,10 @@ export function SystembolagetGuideTableRow({
     : null;
   const url = systembolagetProductUrl(wine.product_number);
   const pact = pactLinkForProduct(wine.product_number);
-  const scoresVisible = showScores && hasCompleteGuideScores(wine.scores);
+  const scoresVisible = showScores && hasDisplayableGuideScores(wine.scores);
   const scoresMissing = showScores && !scoresVisible;
+  const tasteMissing = scoresVisible && wine.scores?.taste == null;
+  const missingLabel = locale === "sv" ? "saknas" : "missing";
   const listName = secondary ? `${producer} ${secondary}` : producer;
   const ariaRank =
     showRank && rank != null
@@ -246,14 +251,23 @@ export function SystembolagetGuideTableRow({
 
         {showScores ? (
           <>
+            <div className="text-[17px] font-semibold tabular-nums text-foreground">
+              {tasteMissing ? (
+                <>
+                  <p className="text-[#737373]">–</p>
+                  <p className="mt-0.5 text-[10.5px] font-normal leading-none text-[#737373]">
+                    {missingLabel}
+                  </p>
+                </>
+              ) : (
+                <p>{scoresVisible ? wine.scores!.taste : "–"}</p>
+              )}
+            </div>
             <p className="text-[17px] font-semibold tabular-nums text-foreground">
-              {scoresVisible ? wine.scores!.taste : "–"}
+              {scoresVisible ? formatGuideScore(wine.scores!.value) : "–"}
             </p>
             <p className="text-[17px] font-semibold tabular-nums text-foreground">
-              {scoresVisible ? wine.scores!.value : "–"}
-            </p>
-            <p className="text-[17px] font-semibold tabular-nums text-foreground">
-              {scoresVisible ? wine.scores!.heritage : "–"}
+              {scoresVisible ? formatGuideScore(wine.scores!.heritage) : "–"}
             </p>
             <SystembolagetScoreTotalPill
               total={wine.scores?.total ?? null}
