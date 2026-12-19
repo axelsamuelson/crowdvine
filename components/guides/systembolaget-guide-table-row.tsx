@@ -254,8 +254,8 @@ export function SystembolagetGuideTableRow({
             <div className="text-[17px] font-semibold tabular-nums text-foreground">
               {tasteMissing ? (
                 <>
-                  <p className="text-[#737373]">–</p>
-                  <p className="mt-0.5 text-[10.5px] font-normal leading-none text-[#737373]">
+                  <p className="text-muted-foreground">–</p>
+                  <p className="mt-0.5 text-[10.5px] font-normal leading-none text-muted-foreground">
                     {missingLabel}
                   </p>
                 </>
