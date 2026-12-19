@@ -1,6 +1,8 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import type { MenuBDirectory } from "@/lib/nav/menu-b-types";
+import type { MegaMenuColumn } from "@/lib/nav/shop-mega-menu";
 import type { HeaderProducerLink } from "@/lib/shop/shop-producer-link";
 
 const MobileMenu = dynamic(
@@ -22,15 +24,18 @@ const MobileMenu = dynamic(
 
 export function MobileMenuDynamic({
   popularCollections,
-  isDirtywineSite,
+  shopColumns,
+  menuDirectory = null,
 }: {
   popularCollections: HeaderProducerLink[];
-  isDirtywineSite: boolean;
+  shopColumns: readonly MegaMenuColumn[];
+  menuDirectory?: MenuBDirectory | null;
 }) {
   return (
     <MobileMenu
       popularCollections={popularCollections}
-      isDirtywineSite={isDirtywineSite}
+      shopColumns={shopColumns}
+      menuDirectory={menuDirectory}
     />
   );
 }

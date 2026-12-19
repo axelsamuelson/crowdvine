@@ -1,14 +1,8 @@
 "use client";
 
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useState,
-  type ReactNode,
-} from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { isDirtywineHost } from "@/lib/b2b-site";
+import { useDirtywineHost } from "@/lib/b2b-site-client";
 
 /**
  * Host-derived B2B / Dirty Wine hint.
@@ -26,21 +20,10 @@ export function B2BModeProvider({
   children: ReactNode;
 }) {
   const pathname = usePathname();
-  const [resolved, setResolved] = useState(isB2B);
-
-  useEffect(() => {
-    setResolved(isB2B);
-  }, [isB2B]);
-
-  useEffect(() => {
-    if (isB2B) return;
-    setResolved(
-      isDirtywineHost(
-        window.location.hostname,
-        new URLSearchParams(window.location.search),
-      ),
-    );
-  }, [pathname, isB2B]);
+  const hostDirty = useDirtywineHost();
+  // Re-read the host when the public path changes (localhost ?b2b=1).
+  void pathname;
+  const resolved = isB2B || hostDirty;
 
   return (
     <B2BModeServerHintContext.Provider value={resolved}>

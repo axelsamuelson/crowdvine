@@ -102,6 +102,7 @@ export async function buildProductPdpMetadata(
           },
         },
     openGraph: {
+      siteName: config.siteName,
       title,
       description,
       url: canonical,

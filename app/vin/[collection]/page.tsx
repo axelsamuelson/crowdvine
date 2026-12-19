@@ -124,6 +124,9 @@ export async function buildVinCollectionMetadata(
     const canonicalUrl = shopCategoryCanonicalUrl(slug, "sv", origin);
 
     const title = categoryPageTitle(category.title, config.siteName);
+    const socialTitle = isB2BSite
+      ? category.title.replace(/\s*\|\s*PACT Wines\s*$/i, ` | ${config.siteName}`)
+      : category.title;
     const { metaDescription: generatedDescription } = localizeGeneratedCategoryCopy(
       category,
       config.siteName,
@@ -155,7 +158,8 @@ export async function buildVinCollectionMetadata(
             },
           },
       openGraph: {
-        title: category.title,
+        siteName: config.siteName,
+        title: socialTitle,
         description: isB2BSite
           ? DIRTY_WINE_CONFIG.defaultDescription
           : generatedDescription,
@@ -168,7 +172,7 @@ export async function buildVinCollectionMetadata(
         }),
       },
       twitter: pageTwitterCard(
-        category.title,
+        socialTitle,
         isB2BSite ? DIRTY_WINE_CONFIG.defaultDescription : generatedDescription,
       ),
     };
@@ -184,6 +188,7 @@ export async function buildVinCollectionMetadata(
     collection.title,
     "sv",
     collection.displayName,
+    isB2BSite ? config.siteName : "PACT",
   );
   const shopDescription = producerShopMetaDescription("sv", {
     producerName: collection.title,
@@ -214,6 +219,7 @@ export async function buildVinCollectionMetadata(
           },
         },
     openGraph: {
+      siteName: config.siteName,
       title: shopTitle,
       description: shopDescription,
       url: shopUrl,

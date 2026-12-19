@@ -1,22 +1,21 @@
 import { pickPopularProducerCollections } from "@/lib/analytics/producer-ctr";
 import { getMenuBDirectory } from "@/lib/nav/menu-b-directory";
 import { getShopMegaMenu } from "@/lib/nav/shop-mega-menu";
-import { getShopNavSubmenu } from "@/lib/nav/shop-submenu";
 import { isGrapeEntryIndexable } from "@/lib/seo/grape-indexability";
 import { toHeaderProducerLinks } from "@/lib/shop/shop-producer-link";
 import { ConditionalHeader } from "./conditional-header";
 
 /**
  * Server wrapper that only loads cacheable collection popularity + Meny B
- * directory data. Dirtywine / pathname hiding stays client-side so this
- * remains ISR-safe.
+ * directory data. Dirty Wine storefront chrome is rendered from `app/dw`.
+ * Other Dirty Wine routes pick the host on the client so this stays ISR-safe.
  */
 export async function ConditionalHeaderServer({
   collections,
 }: {
   collections: Array<{ id: string; handle: string; title: string }>;
 }) {
-  const [popularCollections, fullDirectory, shopSubmenu] = await Promise.all([
+  const [popularCollections, fullDirectory] = await Promise.all([
     pickPopularProducerCollections(collections),
     getMenuBDirectory().catch((error) => {
       console.error("[header] menu-b directory", error);
@@ -26,10 +25,6 @@ export async function ConditionalHeaderServer({
         regionCount: 0,
         hasGrapeColorData: false,
       };
-    }),
-    getShopNavSubmenu().catch((error) => {
-      console.error("[header] shop submenu", error);
-      return { sv: [], en: [] };
     }),
   ]);
 
@@ -62,7 +57,6 @@ export async function ConditionalHeaderServer({
   return (
     <ConditionalHeader
       popularCollections={headerProducers}
-      shopSubmenu={shopSubmenu}
       shopMega={shopMega}
       menuDirectory={directory}
     />

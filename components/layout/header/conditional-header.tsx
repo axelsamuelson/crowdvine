@@ -1,26 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
-import { Header } from "./index";
-import { CheckoutMinimalHeader } from "./checkout-minimal-header";
-import { isDirtywineHost } from "@/lib/b2b-site";
+import { usePathname, useSelectedLayoutSegments } from "next/navigation";
+
+import { isDwLayoutSegment } from "@/lib/b2b-site";
+import { useDirtywineHost } from "@/lib/b2b-site-client";
 import type { MenuBDirectory } from "@/lib/nav/menu-b-types";
 import type { MegaMenuColumn } from "@/lib/nav/shop-mega-menu";
-import type { ShopNavLink } from "@/lib/nav/shop-submenu";
 import type { HeaderProducerLink } from "@/lib/shop/shop-producer-link";
+import { CheckoutMinimalHeader } from "./checkout-minimal-header";
+import { DirtyWineHeaderFromHost } from "./dirtywine-header";
+import { Header } from "./index";
 
 interface ConditionalHeaderProps {
   popularCollections: HeaderProducerLink[];
-  shopSubmenu: { sv: ShopNavLink[]; en: ShopNavLink[] };
   shopMega: { sv: MegaMenuColumn[]; en: MegaMenuColumn[] };
   menuDirectory?: MenuBDirectory | null;
 }
 
-function shouldHideHeader(
-  pathname: string,
-  isDirtywineSite: boolean,
-): boolean {
+function shouldHideHeader(pathname: string, isDirtywineSite: boolean): boolean {
   const isAdminRoute = pathname.startsWith("/admin");
   const isAccessRequestRoute = pathname === "/access-request";
   const isLogInRoute = pathname === "/log-in";
@@ -48,51 +45,44 @@ function shouldHideHeader(
 
 export function ConditionalHeader({
   popularCollections,
-  shopSubmenu,
   shopMega,
   menuDirectory = null,
 }: ConditionalHeaderProps) {
-  const pathname = usePathname();
-  const [hasMounted, setHasMounted] = useState(false);
-  const [isDirtywineSite, setIsDirtywineSite] = useState(false);
+  const pathname = usePathname() || "/";
+  const segments = useSelectedLayoutSegments();
+  const isDirtywineSite = useDirtywineHost();
 
-  useEffect(() => {
-    setHasMounted(true);
-    setIsDirtywineSite(
-      isDirtywineHost(
-        window.location.hostname,
-        new URLSearchParams(window.location.search),
-      ),
-    );
-  }, [pathname]);
+  // `app/dw` renders DirtyWineHeaderServer. Pathname is rewritten to the
+  // public URL by PublicPathnameBridge, so the segment is the SSR signal.
+  if (isDwLayoutSegment(segments)) {
+    return null;
+  }
 
-  const activePathname = hasMounted ? pathname || "/" : "/";
-
-  // Checkout form + confirmation: logo + back-to-cart only (no site nav).
-  // /en/checkout is rewritten to /checkout but the browser path stays /en/….
   const isCheckoutChromeRoute =
-    activePathname === "/checkout" ||
-    activePathname === "/en/checkout" ||
-    activePathname === "/checkout/success" ||
-    activePathname === "/en/checkout/success" ||
-    activePathname.startsWith("/checkout/stripe-return") ||
-    activePathname.startsWith("/en/checkout/stripe-return");
+    pathname === "/checkout" ||
+    pathname === "/en/checkout" ||
+    pathname === "/checkout/success" ||
+    pathname === "/en/checkout/success" ||
+    pathname.startsWith("/checkout/stripe-return") ||
+    pathname.startsWith("/en/checkout/stripe-return");
 
   if (isCheckoutChromeRoute) {
     return <CheckoutMinimalHeader />;
   }
 
-  if (shouldHideHeader(activePathname, isDirtywineSite)) {
+  if (shouldHideHeader(pathname, isDirtywineSite)) {
     return null;
+  }
+
+  if (isDirtywineSite) {
+    return <DirtyWineHeaderFromHost />;
   }
 
   return (
     <Header
       popularCollections={popularCollections}
-      shopSubmenu={shopSubmenu}
       shopMega={shopMega}
       menuDirectory={menuDirectory}
-      isDirtywineSite={isDirtywineSite}
     />
   );
 }

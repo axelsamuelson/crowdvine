@@ -25,11 +25,13 @@ export function generateMetadata(): Metadata {
   };
 }
 
-export default function DirtyWineWinePage() {
+export default function DirtyWineWinePage(props: {
+  searchParams?: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
   return (
     <Suspense fallback={shopSkeleton}>
       <MainShopContent
-        searchParams={Promise.resolve({})}
+        searchParams={props.searchParams ?? Promise.resolve({})}
         locale="en"
         isB2BSite
       />

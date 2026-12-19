@@ -5,14 +5,15 @@ export function producerShopPageTitle(
   producerName: string,
   locale: AppLocale,
   displayName?: string | null,
+  siteName = "PACT",
 ): string {
   const name = producerDisplayName({
     name: producerName,
     display_name: displayName,
   });
   return locale === "sv"
-    ? `${name} – naturviner | PACT`
-    : `${name} – natural wines | PACT`;
+    ? `${name} – naturviner | ${siteName}`
+    : `${name} – natural wines | ${siteName}`;
 }
 
 export function producerShopEditorialHeading(

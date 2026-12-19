@@ -2,6 +2,9 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { DIRTYWINE_WORDMARK } from "@/lib/b2b/brand";
+import { useDirtywineHost } from "@/lib/b2b-site-client";
+import { useLocalizedPaths } from "@/lib/hooks/use-localized-paths";
 import { LogoSvg } from "./logo-svg";
 import type { SiteLogos } from "@/lib/context/site-logo-provider";
 import { useShoppingContextOptional } from "@/lib/context/shopping-context-provider";
@@ -15,6 +18,8 @@ export function CheckoutMinimalHeader(props: { initialLogos?: SiteLogos }) {
   const t = shopping?.t ?? ((k: string) => k);
   const router = useRouter();
   const pathname = usePathname();
+  const paths = useLocalizedPaths();
+  const isDirtyWine = useDirtywineHost();
   const locale = shopping?.context.locale === "en" ? "en" : "sv";
 
   const backLabel =
@@ -43,7 +48,12 @@ export function CheckoutMinimalHeader(props: { initialLogos?: SiteLogos }) {
       data-testid="checkout-minimal-header"
     >
       <div className="mx-auto flex h-[var(--top-spacing)] max-w-[1280px] items-center justify-between gap-4 px-6">
-        <Link href="/" prefetch className="shrink-0" aria-label="PACT">
+        <Link
+          href={isDirtyWine ? paths.home : "/"}
+          prefetch
+          className="shrink-0"
+          aria-label={isDirtyWine ? DIRTYWINE_WORDMARK : "PACT"}
+        >
           <LogoSvg
             className="h-8 w-auto md:h-10"
             initialLogos={props.initialLogos}
