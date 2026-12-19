@@ -77,7 +77,7 @@ export function SystembolagetScoreBoxes({
                   cell.inverted
                     ? "text-[30px] md:text-[34px]"
                     : "text-[24px] md:text-[28px]",
-                  isMissingTaste && "text-[#737373]",
+                  isMissingTaste && "text-muted-foreground",
                 )}
               >
                 {formatGuideScore(cell.value)}
@@ -88,7 +88,7 @@ export function SystembolagetScoreBoxes({
                   cell.inverted
                     ? "text-background/80"
                     : isMissingTaste
-                      ? "normal-case tracking-normal text-[#737373]"
+                      ? "normal-case tracking-normal text-muted-foreground"
                       : "text-muted-foreground",
                 )}
               >
@@ -101,7 +101,7 @@ export function SystembolagetScoreBoxes({
         })}
       </div>
       {showAverageOfTwo ? (
-        <p className="mt-2 text-[12.5px] font-medium leading-snug text-[#0a0a0a]">
+        <p className="mt-2 text-[12.5px] font-medium leading-snug text-foreground">
           {LABELS.averageOfTwo[locale]}
           <span className="ml-1.5 tabular-nums">{scores.total}</span>
         </p>
@@ -162,7 +162,7 @@ export function SystembolagetScoreInline({
 }) {
   const tasteDisplay =
     scores.taste == null ? (
-      <span className="text-[#737373]">–</span>
+      <span className="text-muted-foreground">–</span>
     ) : (
       <span className="font-semibold text-foreground tabular-nums">
         {scores.taste}
