@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { bestNaturalWinesSystembolagetArticle } from "@/lib/guides/articles/best-natural-wines-systembolaget";
+import {
+  BEST_NATURAL_WINES_SYSTEMBOLAGET_INTRO,
+  bestNaturalWinesSystembolagetArticle,
+  bestNaturalWinesSystembolagetIntroCopy,
+  withBestNaturalWinesSystembolagetScoresCopy,
+} from "@/lib/guides/articles/best-natural-wines-systembolaget";
 import { guideCopy } from "@/lib/guides/guide-copy";
 import { publishedBilingualArticleGuides } from "@/lib/guides/guide-publication";
 import { answerWithPriceRange } from "@/lib/guides/systembolaget-ranked-list";
@@ -14,6 +19,7 @@ import {
   pickPrimaryStyleCategory,
   primaryStyleLabel,
 } from "@/lib/systembolaget/guide-wines";
+import { bestRedNaturalWinesSystembolagetArticle } from "@/lib/guides/articles/best-red-natural-wines-systembolaget";
 
 function collectStrings(value: unknown, out: string[] = []): string[] {
   if (typeof value === "string") {
@@ -89,22 +95,103 @@ describe("best natural wines at Systembolaget", () => {
     expect(enTitle.length).toBeLessThanOrEqual(60);
     expect(article.h1.sv).toBe("Naturvin på Systembolaget: de bästa 2026");
     expect(article.h1.en).toBe("Natural wine at Systembolaget: the best 2026");
-    expect(article.meta.sv.length).toBeLessThanOrEqual(155);
-    expect(article.meta.en.length).toBeLessThanOrEqual(155);
-    expect(article.meta.sv).toContain("naturvin på Systembolaget");
-    expect(article.meta.sv).toContain("Tio");
-    expect(article.meta.sv).toContain("uppdateras löpande");
     expect(article.slug).toEqual({
       sv: "basta-naturvinerna-pa-systembolaget",
       en: "best-natural-wines-systembolaget",
     });
 
-    const svLede = article.lede?.sv ?? "";
-    expect(svLede.split("naturvin på Systembolaget").length - 1).toBe(1);
-    expect(svLede.split("bästa naturvinerna på Systembolaget").length - 1).toBe(1);
-    const enLede = article.lede?.en ?? "";
-    expect(enLede.split("natural wine at Systembolaget").length - 1).toBe(1);
-    expect(enLede.split("best natural wines at Systembolaget").length - 1).toBe(1);
+    for (const scoresEnabled of [false, true] as const) {
+      const copy = bestNaturalWinesSystembolagetIntroCopy(scoresEnabled);
+      expect(copy.meta.sv.length).toBeLessThanOrEqual(155);
+      expect(copy.meta.en.length).toBeLessThanOrEqual(155);
+      expect(copy.meta.sv).toContain("rekommenderade naturviner på Systembolaget");
+      expect(copy.meta.sv).toContain("uppdateras löpande");
+      expect(copy.meta.sv).not.toMatch(/tio|Tio/i);
+      expect(copy.meta.en).not.toMatch(/\bten\b/i);
+      expect(copy.lede.sv).not.toMatch(/tio flaskor/i);
+      expect(copy.lede.en).not.toMatch(/ten bottles/i);
+    }
+  });
+
+  it("uses Margaux intro/meta without 'efter betyg' when scores flag is OFF", () => {
+    const copy = bestNaturalWinesSystembolagetIntroCopy(false);
+    expect(copy.lede).toEqual(
+      BEST_NATURAL_WINES_SYSTEMBOLAGET_INTRO.lede.scoresOff,
+    );
+    expect(copy.meta).toEqual(
+      BEST_NATURAL_WINES_SYSTEMBOLAGET_INTRO.meta.scoresOff,
+    );
+    expect(copy.lede.sv).toBe(
+      "Här samlar vi alla rekommenderade naturviner på Systembolaget i en enda lista, rankade över alla stilar. Urvalet uppdateras löpande efter vad som finns i sortimentet. Listan är oberoende: PACT säljer inte på Systembolaget och tjänar ingenting på vad du väljer.",
+    );
+    expect(copy.lede.en).toBe(
+      "Here we gather all recommended natural wines at Systembolaget in one list, ranked across all styles. The selection is updated continuously based on what is currently available at Systembolaget. The list is independent: PACT does not sell at Systembolaget and earns nothing from what you choose.",
+    );
+    expect(copy.meta.sv).toBe(
+      "Alla rekommenderade naturviner på Systembolaget, rankade över alla stilar. Listan uppdateras löpande efter sortimentet.",
+    );
+    expect(copy.meta.en).toBe(
+      "All recommended natural wines at Systembolaget, ranked across all styles. The list is updated continuously based on the current assortment.",
+    );
+    expect(copy.lede.sv).not.toContain("efter betyg");
+    expect(copy.lede.en).not.toContain("by rating");
+    expect(copy.meta.sv).not.toContain("efter betyg");
+    expect(copy.meta.en).not.toContain("by rating");
+
+    const article = withBestNaturalWinesSystembolagetScoresCopy(
+      bestNaturalWinesSystembolagetArticle,
+      false,
+    );
+    expect(article.lede).toEqual(copy.lede);
+    expect(article.meta).toEqual(copy.meta);
+    expect(article.hubCard.description).toEqual(copy.hubDescription);
+  });
+
+  it("adds 'efter betyg' / 'by rating' when scores flag is ON", () => {
+    const copy = bestNaturalWinesSystembolagetIntroCopy(true);
+    expect(copy.lede).toEqual(
+      BEST_NATURAL_WINES_SYSTEMBOLAGET_INTRO.lede.scoresOn,
+    );
+    expect(copy.meta).toEqual(
+      BEST_NATURAL_WINES_SYSTEMBOLAGET_INTRO.meta.scoresOn,
+    );
+    expect(copy.lede.sv).toBe(
+      "Här samlar vi alla rekommenderade naturviner på Systembolaget i en enda lista, rankade efter betyg över alla stilar. Urvalet uppdateras löpande efter vad som finns i sortimentet. Listan är oberoende: PACT säljer inte på Systembolaget och tjänar ingenting på vad du väljer.",
+    );
+    expect(copy.lede.en).toBe(
+      "Here we gather all recommended natural wines at Systembolaget in one list, ranked by rating across all styles. The selection is updated continuously based on what is currently available at Systembolaget. The list is independent: PACT does not sell at Systembolaget and earns nothing from what you choose.",
+    );
+    expect(copy.meta.sv).toBe(
+      "Alla rekommenderade naturviner på Systembolaget, rankade efter betyg över alla stilar. Listan uppdateras löpande efter sortimentet.",
+    );
+    expect(copy.meta.en).toBe(
+      "All recommended natural wines at Systembolaget, ranked by rating across all styles. The list is updated continuously based on the current assortment.",
+    );
+    expect(copy.lede.sv).toContain("efter betyg");
+    expect(copy.lede.en).toContain("by rating");
+    expect(copy.meta.sv).toContain("efter betyg");
+    expect(copy.meta.en).toContain("by rating");
+
+    const article = withBestNaturalWinesSystembolagetScoresCopy(
+      bestNaturalWinesSystembolagetArticle,
+      true,
+    );
+    expect(article.lede).toEqual(copy.lede);
+    expect(article.meta).toEqual(copy.meta);
+  });
+
+  it("does not rewrite intro/meta for other Systembolaget guides", () => {
+    const red = withBestNaturalWinesSystembolagetScoresCopy(
+      bestRedNaturalWinesSystembolagetArticle,
+      true,
+    );
+    expect(red).toBe(bestRedNaturalWinesSystembolagetArticle);
+  });
+
+  it("defaults the static article to scores-OFF copy (prod flag off)", () => {
+    const off = bestNaturalWinesSystembolagetIntroCopy(false);
+    expect(bestNaturalWinesSystembolagetArticle.lede).toEqual(off.lede);
+    expect(bestNaturalWinesSystembolagetArticle.meta).toEqual(off.meta);
   });
 
   it("has no em dashes and no Swedish letters in English copy", () => {

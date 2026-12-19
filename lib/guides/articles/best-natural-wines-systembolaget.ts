@@ -1,20 +1,51 @@
 import type { GuideArticleContent } from "@/lib/guides/guide-types";
+import { isSystembolagetGuideScoresEnabled } from "@/lib/systembolaget/guide-scores-flag";
 
 /**
- * Intro / hub blurb for the parent Bästa list.
- * Swap this object when Margaux delivers the new copy — title, H1, meta,
- * canonical and hreflang stay elsewhere and must not change with intro edits.
+ * Intro / meta for the parent Bästa list.
+ * "efter betyg" / "by rating" only when SYSTEMBOLAGET_GUIDE_SCORES is on
+ * (Inès: omit that phrase while scores are hidden in prod).
+ * Title, H1, canonical and hreflang stay elsewhere and must not change with
+ * intro/meta edits.
  */
 export const BEST_NATURAL_WINES_SYSTEMBOLAGET_INTRO = {
   lede: {
-    en: "Here is natural wine at Systembolaget in one list: the best natural wines at Systembolaget, ten bottles across all styles. The list is independent: PACT does not sell at Systembolaget and earns nothing from what you choose.",
-    sv: "Här är naturvin på Systembolaget samlat i en lista: de bästa naturvinerna på Systembolaget, tio flaskor över alla stilar. Listan är oberoende: PACT säljer inte på Systembolaget och tjänar ingenting på vad du väljer.",
+    scoresOff: {
+      en: "Here we gather all recommended natural wines at Systembolaget in one list, ranked across all styles. The selection is updated continuously based on what is currently available at Systembolaget. The list is independent: PACT does not sell at Systembolaget and earns nothing from what you choose.",
+      sv: "Här samlar vi alla rekommenderade naturviner på Systembolaget i en enda lista, rankade över alla stilar. Urvalet uppdateras löpande efter vad som finns i sortimentet. Listan är oberoende: PACT säljer inte på Systembolaget och tjänar ingenting på vad du väljer.",
+    },
+    scoresOn: {
+      en: "Here we gather all recommended natural wines at Systembolaget in one list, ranked by rating across all styles. The selection is updated continuously based on what is currently available at Systembolaget. The list is independent: PACT does not sell at Systembolaget and earns nothing from what you choose.",
+      sv: "Här samlar vi alla rekommenderade naturviner på Systembolaget i en enda lista, rankade efter betyg över alla stilar. Urvalet uppdateras löpande efter vad som finns i sortimentet. Listan är oberoende: PACT säljer inte på Systembolaget och tjänar ingenting på vad du väljer.",
+    },
   },
-  hubDescription: {
-    en: "Ten wines we rank right now: natural wine at Systembolaget, across all styles. The list is updated continuously.",
-    sv: "Tio viner vi rankar just nu: naturvin på Systembolaget, över alla stilar. Listan uppdateras löpande.",
+  meta: {
+    scoresOff: {
+      en: "All recommended natural wines at Systembolaget, ranked across all styles. The list is updated continuously based on the current assortment.",
+      sv: "Alla rekommenderade naturviner på Systembolaget, rankade över alla stilar. Listan uppdateras löpande efter sortimentet.",
+    },
+    scoresOn: {
+      en: "All recommended natural wines at Systembolaget, ranked by rating across all styles. The list is updated continuously based on the current assortment.",
+      sv: "Alla rekommenderade naturviner på Systembolaget, rankade efter betyg över alla stilar. Listan uppdateras löpande efter sortimentet.",
+    },
   },
 } as const;
+
+/** Resolved lede + meta (+ hub blurb) for the current scores flag state. */
+export function bestNaturalWinesSystembolagetIntroCopy(
+  scoresEnabled: boolean = isSystembolagetGuideScoresEnabled(),
+) {
+  const key = scoresEnabled ? "scoresOn" : "scoresOff";
+  const meta = BEST_NATURAL_WINES_SYSTEMBOLAGET_INTRO.meta[key];
+  return {
+    lede: BEST_NATURAL_WINES_SYSTEMBOLAGET_INTRO.lede[key],
+    meta,
+    /** Hub card reuses meta — same length/intent as the page description. */
+    hubDescription: meta,
+  } as const;
+}
+
+const defaultIntro = bestNaturalWinesSystembolagetIntroCopy(false);
 
 /** Parent list: best natural wines at Systembolaget, across styles. */
 export const bestNaturalWinesSystembolagetArticle: GuideArticleContent = {
@@ -27,15 +58,12 @@ export const bestNaturalWinesSystembolagetArticle: GuideArticleContent = {
     en: "Natural wine at Systembolaget 2026: the best | PACT Wines",
     sv: "Naturvin på Systembolaget 2026: de bästa | PACT Wines",
   },
-  meta: {
-    en: "Ten wines we rank right now: natural wine at Systembolaget, across all styles. The list is updated continuously.",
-    sv: "Tio viner vi rankar just nu: naturvin på Systembolaget, över alla stilar. Listan uppdateras löpande.",
-  },
+  meta: defaultIntro.meta,
   h1: {
     en: "Natural wine at Systembolaget: the best 2026",
     sv: "Naturvin på Systembolaget: de bästa 2026",
   },
-  lede: BEST_NATURAL_WINES_SYSTEMBOLAGET_INTRO.lede,
+  lede: defaultIntro.lede,
   breadcrumbShort: {
     en: "Natural wine at Systembolaget: the best 2026",
     sv: "Naturvin på Systembolaget: de bästa 2026",
@@ -49,7 +77,7 @@ export const bestNaturalWinesSystembolagetArticle: GuideArticleContent = {
       en: "Natural wine at Systembolaget: the best 2026",
       sv: "Naturvin på Systembolaget: de bästa 2026",
     },
-    description: BEST_NATURAL_WINES_SYSTEMBOLAGET_INTRO.hubDescription,
+    description: defaultIntro.hubDescription,
   },
   sections: [
     {
@@ -142,3 +170,26 @@ export const bestNaturalWinesSystembolagetArticle: GuideArticleContent = {
     name: "Natural wine",
   },
 };
+
+/**
+ * Apply scores-flag-gated intro + meta on the parent Bästa article.
+ * Other guides are returned unchanged.
+ */
+export function withBestNaturalWinesSystembolagetScoresCopy(
+  content: GuideArticleContent,
+  scoresEnabled: boolean = isSystembolagetGuideScoresEnabled(),
+): GuideArticleContent {
+  if (content.slug.en !== bestNaturalWinesSystembolagetArticle.slug.en) {
+    return content;
+  }
+  const copy = bestNaturalWinesSystembolagetIntroCopy(scoresEnabled);
+  return {
+    ...content,
+    meta: copy.meta,
+    lede: copy.lede,
+    hubCard: {
+      ...content.hubCard,
+      description: copy.hubDescription,
+    },
+  };
+}
