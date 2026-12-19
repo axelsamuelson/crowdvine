@@ -9,13 +9,14 @@
  *
  * `systembolaget_products` stores **both**:
  * - `product_number` (text PK) — public article number from search
- *   (`raw.productNumber`); this is what guides and the stockbalance path use.
+ *   (`raw.productNumber`); used in guides, URLs, and curation.
  * - `product_id` (text, nullable) — separate internal id from search
  *   (`raw.productId`).
  *
- * The stockbalance URL segment is named `productId` by Systembolaget, but
- * callers must pass **`product_number`** values (e.g. `"507849"`), matching
- * AlexGustafsson/systembolaget-api's stock CLI/`GetStockStatus` examples.
+ * The stockbalance URL segment is named `productId` by Systembolaget and
+ * callers must pass **`product_id`** values (e.g. `"57787451"`), **not**
+ * `product_number` (e.g. `"9502301"`). Passing article numbers returns
+ * `stock: 0` / `isInStoreAssortment: false` for every store.
  * There is no city-level stock endpoint; city mode aggregates per-store
  * stockbalance calls with bounded concurrency.
  */

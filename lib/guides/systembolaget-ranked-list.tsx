@@ -7,8 +7,7 @@ import {
 import { SystembolagetBottleImage } from "@/components/guides/systembolaget-bottle-image";
 import { SystembolagetHowWeRank } from "@/components/guides/systembolaget-how-we-rank";
 import { SystembolagetRankStatusBadge } from "@/components/guides/systembolaget-rank-status-badge";
-import { SystembolagetRankedCard } from "@/components/guides/systembolaget-ranked-card";
-import { SystembolagetShowMoreTable } from "@/components/guides/systembolaget-show-more-table";
+import { SystembolagetRankedWineList } from "@/components/guides/systembolaget-ranked-wine-list";
 import { Footer } from "@/components/layout/footer";
 import {
   attachGuideScores,
@@ -795,12 +794,11 @@ export async function buildSystembolagetRankedListMetadata(
   );
 }
 
-const RANKED_CARD_LIMIT = 20;
-
 /**
  * Ranked Systembolaget guide: intro → wine rows → synced → editorial below.
  * Variant B: cards for places 1–20, compact table from 21. Scores and
  * "Så rankar vi" stay behind the feature flag (off by default).
+ * Store stock toggle lives in SystembolagetRankedWineList (client).
  */
 export async function renderSystembolagetRankedListPage(
   content: GuideArticleContent,
@@ -812,9 +810,6 @@ export async function renderSystembolagetRankedListPage(
   const scoresFlagOn = isSystembolagetGuideScoresEnabled();
   const wines = orderWinesForGuideDisplay(attachGuideScores(rawWines));
   const showScores = scoresFlagOn && guideHasVisibleScores(wines);
-  const cardWines = wines.slice(0, RANKED_CARD_LIMIT);
-  const tableWines = wines.slice(RANKED_CARD_LIMIT);
-  const showTable = tableWines.length > 0;
   const { seoBaseUrl } = await getGuideSeoOwnership();
   const copy = guideCopy(locale);
   const hubPath = guidePath("hub", locale);
@@ -1064,63 +1059,15 @@ export async function renderSystembolagetRankedListPage(
                   : "We are currently updating this list against Systembolaget's current assortment."}
               </p>
             ) : (
-              <>
-                {showTable || cardWines.length > 0 ? (
-                  <div className="mb-4 flex items-baseline justify-between gap-3">
-                    <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
-                      {locale === "sv"
-                        ? `Plats 1–${Math.min(RANKED_CARD_LIMIT, wines.length)}`
-                        : `Places 1–${Math.min(RANKED_CARD_LIMIT, wines.length)}`}
-                    </p>
-                  </div>
-                ) : null}
-                <ol className="list-none space-y-6 p-0 md:space-y-8">
-                  {cardWines.map((wine, index) => (
-                    <li key={wine.id} id={anchorIds?.get(wine.id)}>
-                      <SystembolagetRankedCard
-                        wine={wine}
-                        rank={index + 1}
-                        locale={locale}
-                        priority={index < 3}
-                        showScores={showScores}
-                      />
-                    </li>
-                  ))}
-                </ol>
-                {showTable ? (
-                  <section className="mt-12">
-                    <div className="border-t-2 border-foreground pt-6">
-                      <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
-                        {locale === "sv"
-                          ? `Plats ${RANKED_CARD_LIMIT + 1}–${wines.length}`
-                          : `Places ${RANKED_CARD_LIMIT + 1}–${wines.length}`}
-                      </p>
-                      <h2 className="mt-2 text-2xl font-semibold tracking-tight text-foreground md:text-[30px]">
-                        {locale === "sv"
-                          ? "Fler viner värda att känna till"
-                          : "More wines worth knowing"}
-                      </h2>
-                      <p className="mt-2 text-sm text-muted-foreground">
-                        {showScores
-                          ? locale === "sv"
-                            ? "Samma betyg, mindre text."
-                            : "Same scores, less text."
-                          : locale === "sv"
-                            ? "Samma urval, mer kompakt."
-                            : "Same selection, more compact."}
-                      </p>
-                    </div>
-                    <div className="mt-6">
-                      <SystembolagetShowMoreTable
-                        wines={tableWines}
-                        locale={locale}
-                        showScores={showScores}
-                        startRank={RANKED_CARD_LIMIT + 1}
-                      />
-                    </div>
-                  </section>
-                ) : null}
-              </>
+              <SystembolagetRankedWineList
+                wines={wines}
+                locale={locale}
+                showScores={showScores}
+                showFacts={showFacts}
+                anchorIds={
+                  anchorIds ? Array.from(anchorIds.entries()) : null
+                }
+              />
             )}
           </div>
 

@@ -6,7 +6,7 @@ import {
   loadGuideShopLinks,
 } from "@/components/guides/guide-shop-links-block";
 import { SystembolagetGuideNav } from "@/components/guides/systembolaget-guide-nav";
-import { SystembolagetGuideTableRow } from "@/components/guides/systembolaget-guide-table-row";
+import { SystembolagetReleasesWineList } from "@/components/guides/systembolaget-releases-wine-list";
 import { Footer } from "@/components/layout/footer";
 import { newNaturalWinesSystembolagetTitle } from "@/lib/guides/articles/new-natural-wines-systembolaget";
 import { ARTICLE_GUIDE_H2_CLASS } from "@/lib/guides/article-guide-shell";
@@ -24,14 +24,8 @@ import { guidePath } from "@/lib/guides/guide-routes";
 import { wineListName } from "@/lib/guides/systembolaget-wine-name";
 import {
   formatReleaseUpdatedLabel,
-  formatReleasedWeekHeading,
-  formatUpcomingReleaseHeading,
   groupNewGuideWines,
 } from "@/lib/guides/systembolaget-release-groups";
-import {
-  systembolagetGuideTableHeaderClassName,
-  systembolagetGuideTableShellClassName,
-} from "@/lib/guides/systembolaget-guide-table-cols";
 import {
   articlePath,
   articleVisibleForLocale,
@@ -47,7 +41,6 @@ import type { AppLocale } from "@/lib/i18n/locale";
 import {
   attachGuideScores,
   guideHasVisibleScores,
-  type SystembolagetGuideWineWithScores,
 } from "@/lib/systembolaget/attach-guide-scores";
 import { isSystembolagetGuideScoresEnabled } from "@/lib/systembolaget/guide-scores-flag";
 import {
@@ -88,89 +81,6 @@ export async function buildSystembolagetReleasesMetadata(
       noindex: unpublished,
       nofollow: unpublished,
     },
-  );
-}
-
-function SectionLabel({
-  label,
-  heading,
-  headingId,
-}: {
-  label: string;
-  heading: string;
-  headingId: string;
-}) {
-  return (
-    <div className="border-t-2 border-foreground pt-6">
-      <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
-        {label}
-      </p>
-      <h2 id={headingId} className="mt-2 text-2xl font-semibold tracking-tight md:text-[30px]">
-        {heading}
-      </h2>
-    </div>
-  );
-}
-
-function WineRows({
-  wines,
-  locale,
-  showScores,
-  startIndex,
-  showColumnHeader = false,
-}: {
-  wines: readonly SystembolagetGuideWineWithScores[];
-  locale: AppLocale;
-  showScores: boolean;
-  startIndex: number;
-  /** Column labels once, in the first Nya box only (mockup). */
-  showColumnHeader?: boolean;
-}) {
-  const cols = { showRank: false as const, showScores };
-
-  return (
-    <div className={systembolagetGuideTableShellClassName("mt-4")}>
-      {showColumnHeader ? (
-        showScores ? (
-          <div
-            className={systembolagetGuideTableHeaderClassName(cols)}
-            aria-hidden
-          >
-            <span>{locale === "sv" ? "Vin" : "Wine"}</span>
-            <span>{locale === "sv" ? "Stil · Region" : "Style · Region"}</span>
-            <span>{locale === "sv" ? "Pris" : "Price"}</span>
-            <span>Taste</span>
-            <span>Value</span>
-            <span>Heritage</span>
-            <span>Totalt</span>
-            <span />
-          </div>
-        ) : (
-          <div
-            className={systembolagetGuideTableHeaderClassName(cols)}
-            aria-hidden
-          >
-            <span>{locale === "sv" ? "Vin" : "Wine"}</span>
-            <span>{locale === "sv" ? "Stil · Region" : "Style · Region"}</span>
-            <span>{locale === "sv" ? "Pris" : "Price"}</span>
-            <span />
-          </div>
-        )
-      ) : null}
-      <ol className="list-none p-0">
-        {wines.map((wine, index) => (
-          <li key={wine.id}>
-            <SystembolagetGuideTableRow
-              wine={wine}
-              locale={locale}
-              showScores={showScores}
-              showRank={false}
-              priority={startIndex + index < 3}
-            />
-          </li>
-        ))}
-      </ol>
-    </div>
   );
 }
 
@@ -285,14 +195,6 @@ export async function renderSystembolagetReleasesPage(
     { name: content.h1[locale] },
   );
 
-  let rowIndex = 0;
-  /** Column header only in the first Nya box (mockup). */
-  let columnHeaderPending = true;
-  const takeColumnHeader = () => {
-    if (!columnHeaderPending) return false;
-    columnHeaderPending = false;
-    return true;
-  };
   const isEmpty =
     calendar.upcoming.length === 0 &&
     calendar.recentByWeek.length === 0 &&
@@ -371,100 +273,11 @@ export async function renderSystembolagetReleasesPage(
               {EMPTY_COPY[locale]}
             </p>
           ) : (
-            <div className="mt-10 space-y-12">
-              {calendar.upcoming.map((group) => {
-                const headingId = `releases-upcoming-${group.dateKey}`;
-                const start = rowIndex;
-                rowIndex += group.wines.length;
-                return (
-                  <section key={headingId} aria-labelledby={headingId}>
-                    <SectionLabel
-                      label={locale === "sv" ? "Kommande" : "Upcoming"}
-                      heading={formatUpcomingReleaseHeading(
-                        group.dateKey,
-                        locale,
-                      )}
-                      headingId={headingId}
-                    />
-                    <WineRows
-                      wines={group.wines}
-                      locale={locale}
-                      showScores={showScores}
-                      startIndex={start}
-                      showColumnHeader={takeColumnHeader()}
-                    />
-                  </section>
-                );
-              })}
-
-              {calendar.recentByWeek.map((group) => {
-                const headingId = `releases-week-${group.isoYear}-${group.isoWeek}`;
-                const start = rowIndex;
-                rowIndex += group.wines.length;
-                return (
-                  <section key={headingId} aria-labelledby={headingId}>
-                    <SectionLabel
-                      label={
-                        locale === "sv" ? "Nyligen släppt" : "Recently released"
-                      }
-                      heading={formatReleasedWeekHeading(group.isoWeek, locale)}
-                      headingId={headingId}
-                    />
-                    <WineRows
-                      wines={group.wines}
-                      locale={locale}
-                      showScores={showScores}
-                      startIndex={start}
-                      showColumnHeader={takeColumnHeader()}
-                    />
-                  </section>
-                );
-              })}
-
-              {calendar.older.length > 0 ? (
-                <section aria-labelledby="releases-older">
-                  <SectionLabel
-                    label={
-                      locale === "sv" ? "Tidigare släpp" : "Earlier releases"
-                    }
-                    heading={
-                      locale === "sv"
-                        ? "Släppt för mer än 60 dagar sedan"
-                        : "Released more than 60 days ago"
-                    }
-                    headingId="releases-older"
-                  />
-                  <WineRows
-                    wines={calendar.older}
-                    locale={locale}
-                    showScores={showScores}
-                    startIndex={rowIndex}
-                    showColumnHeader={takeColumnHeader()}
-                  />
-                </section>
-              ) : null}
-
-              {calendar.undated.length > 0 ? (
-                <section aria-labelledby="releases-undated">
-                  <SectionLabel
-                    label={locale === "sv" ? "Ordervaror" : "Order range"}
-                    heading={
-                      locale === "sv"
-                        ? "Utan släppdatum"
-                        : "Without a release date"
-                    }
-                    headingId="releases-undated"
-                  />
-                  <WineRows
-                    wines={calendar.undated}
-                    locale={locale}
-                    showScores={showScores}
-                    startIndex={rowIndex + calendar.older.length}
-                    showColumnHeader={takeColumnHeader()}
-                  />
-                </section>
-              ) : null}
-            </div>
+            <SystembolagetReleasesWineList
+              calendar={calendar}
+              locale={locale}
+              showScores={showScores}
+            />
           )}
 
           {updatedLabel ? (

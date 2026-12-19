@@ -2,6 +2,8 @@ import { SystembolagetAvailabilityLabel } from "@/components/guides/systembolage
 import { SystembolagetGuideBottle } from "@/components/guides/systembolaget-guide-bottle";
 import { SystembolagetPactLink } from "@/components/guides/systembolaget-pact-link";
 import { SystembolagetScoreBoxes } from "@/components/guides/systembolaget-score-boxes";
+import { SystembolagetOrderAssortmentGate } from "@/components/guides/systembolaget-order-assortment-gate";
+import { SystembolagetStoreStockLabel } from "@/components/guides/systembolaget-store-stock-label";
 import {
   cardStyleBadge,
   formatGuidePrice,
@@ -186,9 +188,11 @@ export function SystembolagetRankedCard({
                 </SystembolagetAvailabilityLabel>
               ) : null}
               {assortment ? (
-                <SystembolagetAvailabilityLabel>
-                  {assortment}
-                </SystembolagetAvailabilityLabel>
+                <SystembolagetOrderAssortmentGate productId={wine.product_id}>
+                  <SystembolagetAvailabilityLabel>
+                    {assortment}
+                  </SystembolagetAvailabilityLabel>
+                </SystembolagetOrderAssortmentGate>
               ) : null}
             </div>
           )}
@@ -240,6 +244,11 @@ export function SystembolagetRankedCard({
           ) : null}
 
           <div className="mt-5 flex flex-col items-center gap-2 md:mt-auto md:items-start md:pt-6">
+            <SystembolagetStoreStockLabel
+              productId={wine.product_id}
+              variant="card"
+              className="self-center md:self-start"
+            />
             <a
               href={url}
               target="_blank"
