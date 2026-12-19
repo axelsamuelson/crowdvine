@@ -80,8 +80,9 @@ function unavailableCity(payload: {
  * - City: `?city=Stockholm&productIds=...` (aggregates physical stores, capped)
  * - Explicit stores: `?storeIds=0102,0104&productIds=...` (max 25)
  *
- * `productIds` must be Systembolaget **product_number** values (digits), not
- * the nullable internal `product_id` column.
+ * `productIds` must be Systembolaget **`product_id`** values (digits from
+ * `systembolaget_products.product_id`), **not** `product_number` (article
+ * number). Wrong ids return zero stock for every store.
  *
  * Always includes `fetchedAt` (ISO) for "Lager uppdaterat {HH:MM}".
  */

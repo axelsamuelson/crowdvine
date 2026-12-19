@@ -76,7 +76,7 @@ export function SystembolagetHowWeRank({ locale }: { locale: AppLocale }) {
       </dl>
       <details className="mt-4 border-t border-border pt-1">
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-medium text-foreground marker:content-none [&::-webkit-details-marker]:hidden">
-          <span>{COPY.details[locale]}</span>
+          <span className="tracking-normal">{COPY.details[locale]}</span>
           <span aria-hidden className="text-muted-foreground">
             ▾
           </span>

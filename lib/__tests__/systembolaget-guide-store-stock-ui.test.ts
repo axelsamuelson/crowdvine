@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  buildStockProductIdsQueryParam,
   chunkProductNumbers,
   cityStockLevel,
   filterWinesInStockOnly,
@@ -10,12 +11,33 @@ import {
   isGuideWineInStock,
   parsePactSbStockStorage,
   serializePactSbStockStorage,
+  stockProductIdsForGuideWines,
   storeStockLevel,
   type GuideStoreStockItem,
 } from "@/lib/systembolaget/guide-store-stock-ui";
 
+describe("stockProductIdsForGuideWines", () => {
+  it("sends product_id (not product_number) and skips nulls", () => {
+    const wines = [
+      { product_number: "9502301", product_id: "57787451" },
+      { product_number: "9203701", product_id: "68154168" },
+      { product_number: "999", product_id: null },
+      { product_number: "888", product_id: "  " },
+      { product_number: "9502301", product_id: "57787451" },
+    ];
+    expect(stockProductIdsForGuideWines(wines)).toEqual([
+      "57787451",
+      "68154168",
+    ]);
+    expect(buildStockProductIdsQueryParam(wines)).toBe("57787451,68154168");
+    // Article numbers must never appear in the stock query.
+    expect(buildStockProductIdsQueryParam(wines)).not.toContain("9502301");
+    expect(buildStockProductIdsQueryParam(wines)).not.toContain("9203701");
+  });
+});
+
 describe("chunkProductNumbers", () => {
-  it("batches more than 25 product numbers into chunks of 25", () => {
+  it("batches more than 25 product ids into chunks of 25", () => {
     const ids = Array.from({ length: 60 }, (_, i) => String(100000 + i));
     const chunks = chunkProductNumbers(ids);
     expect(chunks).toHaveLength(3);
@@ -263,28 +285,28 @@ describe("formatGuideStockLabel — city mode", () => {
 });
 
 describe("Bara viner i lager filtering", () => {
-  it("hides out-of-stock wines and preserves original ranks", () => {
+  it("hides out-of-stock wines and preserves original ranks (keyed by product_id)", () => {
     const wines = [
-      { id: 1, product_number: "101", rank: 1 },
-      { id: 2, product_number: "102", rank: 2 },
-      { id: 3, product_number: "103", rank: 3 },
-      { id: 4, product_number: "104", rank: 4 },
+      { id: 1, product_id: "57787451", rank: 1 },
+      { id: 2, product_id: "68154168", rank: 2 },
+      { id: 3, product_id: "11111111", rank: 3 },
+      { id: 4, product_id: "22222222", rank: 4 },
     ];
     const items: Record<string, GuideStoreStockItem | null> = {
-      "101": { stock: 10, shelf: null, isInStoreAssortment: true },
-      "102": { stock: 0, shelf: null, isInStoreAssortment: true },
-      "103": { stock: 2, shelf: null, isInStoreAssortment: true },
-      "104": { stock: 0, shelf: null, isInStoreAssortment: false },
+      "57787451": { stock: 10, shelf: null, isInStoreAssortment: true },
+      "68154168": { stock: 0, shelf: null, isInStoreAssortment: true },
+      "11111111": { stock: 2, shelf: null, isInStoreAssortment: true },
+      "22222222": { stock: 0, shelf: null, isInStoreAssortment: false },
     };
 
     const visible = filterWinesInStockOnly(wines, {
       mode: "store",
-      getProductNumber: (w) => w.product_number,
+      getProductNumber: (w) => w.product_id,
       items,
     });
 
     expect(visible.map((w) => w.rank)).toEqual([1, 3]);
-    expect(visible.map((w) => w.product_number)).toEqual(["101", "103"]);
+    expect(visible.map((w) => w.product_id)).toEqual(["57787451", "11111111"]);
   });
 
   it("uses storesWithStock for city mode", () => {

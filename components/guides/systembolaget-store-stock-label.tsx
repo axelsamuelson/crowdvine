@@ -37,15 +37,16 @@ function StockStatusDot({ level }: { level: GuideStockLevel }) {
  * Renders nothing when store stock is off or the product has no stock data.
  */
 export function SystembolagetStoreStockLabel({
-  productNumber,
+  productId,
   variant,
   className,
 }: {
-  productNumber: string;
+  /** `systembolaget_products.product_id` (not article / product_number). */
+  productId: string | null | undefined;
   variant: GuideStockLabelVariant;
   className?: string;
 }) {
-  const label = useGuideStockLabel(productNumber, variant);
+  const label = useGuideStockLabel(productId, variant);
   if (!label || !label.text) return null;
 
   return (

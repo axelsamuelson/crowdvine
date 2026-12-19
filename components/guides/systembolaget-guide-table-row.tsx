@@ -5,6 +5,7 @@ import {
   SystembolagetScoreInline,
   SystembolagetScoreTotalPill,
 } from "@/components/guides/systembolaget-score-boxes";
+import { SystembolagetOrderAssortmentGate } from "@/components/guides/systembolaget-order-assortment-gate";
 import { SystembolagetStoreStockLabel } from "@/components/guides/systembolaget-store-stock-label";
 import {
   formatGuidePrice,
@@ -166,9 +167,14 @@ export function SystembolagetGuideTableRow({
           {(limited || orderLabel) && (
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               {orderLabel ? (
-                <SystembolagetAvailabilityLabel>
-                  {orderLabel}
-                </SystembolagetAvailabilityLabel>
+                <SystembolagetOrderAssortmentGate
+                  productId={wine.product_id}
+                  enabled={showStockLabel}
+                >
+                  <SystembolagetAvailabilityLabel>
+                    {orderLabel}
+                  </SystembolagetAvailabilityLabel>
+                </SystembolagetOrderAssortmentGate>
               ) : null}
               {limited ? (
                 <SystembolagetAvailabilityLabel>
@@ -189,7 +195,7 @@ export function SystembolagetGuideTableRow({
           {showStockLabel ? (
             <div className="mt-1.5">
               <SystembolagetStoreStockLabel
-                productNumber={wine.product_number}
+                productId={wine.product_id}
                 variant="table"
               />
             </div>
@@ -227,9 +233,14 @@ export function SystembolagetGuideTableRow({
             {orderLabel || limited ? (
               <div className="mt-1 flex flex-wrap gap-1.5">
                 {orderLabel ? (
-                  <SystembolagetAvailabilityLabel>
-                    {orderLabel}
-                  </SystembolagetAvailabilityLabel>
+                  <SystembolagetOrderAssortmentGate
+                    productId={wine.product_id}
+                    enabled={showStockLabel}
+                  >
+                    <SystembolagetAvailabilityLabel>
+                      {orderLabel}
+                    </SystembolagetAvailabilityLabel>
+                  </SystembolagetOrderAssortmentGate>
                 ) : null}
                 {limited ? (
                   <SystembolagetAvailabilityLabel>
@@ -250,7 +261,7 @@ export function SystembolagetGuideTableRow({
             {showStockLabel ? (
               <div className="mt-1">
                 <SystembolagetStoreStockLabel
-                  productNumber={wine.product_number}
+                  productId={wine.product_id}
                   variant="table"
                 />
               </div>

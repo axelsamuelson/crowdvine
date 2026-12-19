@@ -50,12 +50,13 @@ type StoreStockContextValue = {
   setSelection: (selection: StoreStockSelection | null) => void;
   setInStockOnly: (next: boolean) => void;
   retry: () => void;
-  /** Label for a wine when stock is ready; null when hidden / unavailable. */
+  /** Label for a wine when stock is ready; keyed by `product_id`. */
   getLabel: (
-    productNumber: string,
+    productId: string | null | undefined,
     variant: GuideStockLabelVariant,
   ) => GuideStockLabelResult | null;
-  isInStock: (productNumber: string) => boolean;
+  /** In-stock check keyed by `product_id`. */
+  isInStock: (productId: string | null | undefined) => boolean;
   placeName: string | null;
 };
 
@@ -91,7 +92,7 @@ function selectionKey(selection: StoreStockSelection | null): string {
 }
 
 async function fetchStockBatches(
-  productNumbers: readonly string[],
+  productIds: readonly string[],
   selection: StoreStockSelection,
   signal: AbortSignal,
 ): Promise<{
@@ -100,7 +101,7 @@ async function fetchStockBatches(
   storeCount: number | null;
   mode: "store" | "city";
 }> {
-  const chunks = chunkProductNumbers(productNumbers);
+  const chunks = chunkProductNumbers(productIds);
   if (chunks.length === 0) {
     return {
       items: {},
@@ -113,6 +114,7 @@ async function fetchStockBatches(
   const results = await Promise.all(
     chunks.map(async (chunk) => {
       const params = new URLSearchParams();
+      // Must be systembolaget_products.product_id — not product_number.
       params.set("productIds", chunk.join(","));
       if (selection.type === "store") {
         params.set("storeId", selection.storeId);
@@ -167,11 +169,12 @@ async function fetchStockBatches(
 
 export function SystembolagetStoreStockProvider({
   locale,
-  productNumbers,
+  productIds,
   children,
 }: {
   locale: AppLocale;
-  productNumbers: readonly string[];
+  /** `systembolaget_products.product_id` values (not article numbers). */
+  productIds: readonly string[];
   children: ReactNode;
 }) {
   const [enabled, setEnabledState] = useState(false);
@@ -182,7 +185,7 @@ export function SystembolagetStoreStockProvider({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [stock, setStock] = useState<StockFetchState>({ status: "idle" });
   const [retryNonce, setRetryNonce] = useState(0);
-  const productKey = productNumbers.join(",");
+  const productKey = productIds.join(",");
 
   // Hydrate from localStorage once; sync across tabs via storage events.
   useEffect(() => {
@@ -284,7 +287,7 @@ export function SystembolagetStoreStockProvider({
     const controller = new AbortController();
     setStock({ status: "loading" });
 
-    fetchStockBatches(productNumbers, selection, controller.signal)
+    fetchStockBatches(productIds, selection, controller.signal)
       .then((result) => {
         if (controller.signal.aborted) return;
         setStock({
@@ -302,7 +305,7 @@ export function SystembolagetStoreStockProvider({
       });
 
     return () => controller.abort();
-    // productKey captures productNumbers identity without array ref churn.
+    // productKey captures productIds identity without array ref churn.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, selectionKey(selection), productKey, retryNonce]);
 
@@ -312,11 +315,13 @@ export function SystembolagetStoreStockProvider({
 
   const getLabel = useCallback(
     (
-      productNumber: string,
+      productId: string | null | undefined,
       variant: GuideStockLabelVariant,
     ): GuideStockLabelResult | null => {
       if (!enabled || !selection || stock.status !== "ready") return null;
-      const item = stock.items[productNumber];
+      const id = productId?.trim();
+      if (!id) return null;
+      const item = stock.items[id];
       if (item == null) return null;
       return formatGuideStockLabel({
         locale,
@@ -333,9 +338,11 @@ export function SystembolagetStoreStockProvider({
   );
 
   const isInStock = useCallback(
-    (productNumber: string): boolean => {
+    (productId: string | null | undefined): boolean => {
       if (!enabled || !selection || stock.status !== "ready") return true;
-      return isGuideWineInStock(stock.mode, stock.items[productNumber]);
+      const id = productId?.trim();
+      if (!id) return false;
+      return isGuideWineInStock(stock.mode, stock.items[id]);
     },
     [enabled, selection, stock],
   );
@@ -403,10 +410,10 @@ export function useOptionalSystembolagetStoreStock(): StoreStockContextValue | n
 
 /** Stock label for a card/row; null when stock UI is off or data missing. */
 export function useGuideStockLabel(
-  productNumber: string,
+  productId: string | null | undefined,
   variant: GuideStockLabelVariant,
 ): GuideStockLabelResult | null {
   const ctx = useOptionalSystembolagetStoreStock();
   if (!ctx) return null;
-  return ctx.getLabel(productNumber, variant);
+  return ctx.getLabel(productId, variant);
 }

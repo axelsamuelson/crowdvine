@@ -176,18 +176,18 @@ export function SystembolagetScoreInline({
         className,
       )}
     >
-      <span>
+      <span className="whitespace-nowrap">
         Taste {tasteDisplay}
       </span>
       <span className="mx-1.5">·</span>
-      <span>
+      <span className="whitespace-nowrap">
         Value{" "}
         <span className="font-semibold text-foreground tabular-nums">
           {formatGuideScore(scores.value)}
         </span>
       </span>
       <span className="mx-1.5">·</span>
-      <span>
+      <span className="whitespace-nowrap">
         Heritage{" "}
         <span className="font-semibold text-foreground tabular-nums">
           {formatGuideScore(scores.heritage)}

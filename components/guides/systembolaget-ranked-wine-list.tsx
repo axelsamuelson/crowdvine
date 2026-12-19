@@ -9,6 +9,7 @@ import {
 } from "@/components/guides/systembolaget-store-stock-context";
 import { SystembolagetStoreStockFilterStatus } from "@/components/guides/systembolaget-store-stock-filter-status";
 import type { SystembolagetGuideWineWithScores } from "@/lib/systembolaget/attach-guide-scores";
+import { stockProductIdsForGuideWines } from "@/lib/systembolaget/guide-store-stock-ui";
 import type { AppLocale } from "@/lib/i18n/locale";
 
 const RANKED_CARD_LIMIT = 20;
@@ -37,7 +38,7 @@ function RankedWineListBody({
   }));
 
   const visible = filterActive
-    ? ranked.filter(({ wine }) => isInStock(wine.product_number))
+    ? ranked.filter(({ wine }) => isInStock(wine.product_id))
     : ranked;
 
   const cardEntries = visible.filter(({ rank }) => rank <= RANKED_CARD_LIMIT);
@@ -138,14 +139,14 @@ export function SystembolagetRankedWineList({
   /** Serialized as Array for RSC → client boundary. */
   anchorIds?: ReadonlyArray<[number, string]> | null;
 }) {
-  const productNumbers = wines.map((w) => w.product_number);
+  const productIds = stockProductIdsForGuideWines(wines);
   const anchorMap =
     anchorIds && anchorIds.length > 0 ? new Map(anchorIds) : null;
 
   return (
     <SystembolagetStoreStockProvider
       locale={locale}
-      productNumbers={productNumbers}
+      productIds={productIds}
     >
       <RankedWineListBody
         wines={wines}

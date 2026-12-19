@@ -94,9 +94,27 @@ export const guideStoreStockCopy = {
   },
 } as const;
 
-/** Split product numbers into API-sized batches (max 25). */
+/**
+ * Collect stockbalance ids for guide wines.
+ * Uses `product_id` only — `product_number` returns false zeros upstream.
+ */
+export function stockProductIdsForGuideWines(
+  wines: ReadonlyArray<{ product_id?: string | null }>,
+): string[] {
+  const unique: string[] = [];
+  const seen = new Set<string>();
+  for (const wine of wines) {
+    const id = wine.product_id?.trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    unique.push(id);
+  }
+  return unique;
+}
+
+/** Split stock API product ids into batches (max 25). */
 export function chunkProductNumbers(
-  productNumbers: readonly string[],
+  productIds: readonly string[],
   batchSize: number = GUIDE_STOCK_BATCH_SIZE,
 ): string[][] {
   if (batchSize < 1) {
@@ -104,7 +122,7 @@ export function chunkProductNumbers(
   }
   const unique: string[] = [];
   const seen = new Set<string>();
-  for (const raw of productNumbers) {
+  for (const raw of productIds) {
     const id = raw.trim();
     if (!id || seen.has(id)) continue;
     seen.add(id);
@@ -115,6 +133,16 @@ export function chunkProductNumbers(
     chunks.push(unique.slice(i, i + batchSize));
   }
   return chunks;
+}
+
+/**
+ * Build the `productIds` query value the stock client should send for a guide.
+ * Prefer this over joining `product_number`s.
+ */
+export function buildStockProductIdsQueryParam(
+  wines: ReadonlyArray<{ product_id?: string | null; product_number?: string }>,
+): string {
+  return stockProductIdsForGuideWines(wines).join(",");
 }
 
 export function storeStockLevel(stock: number): GuideStockLevel {

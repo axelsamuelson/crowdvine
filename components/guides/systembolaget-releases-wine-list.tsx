@@ -17,6 +17,7 @@ import {
   systembolagetGuideTableShellClassName,
 } from "@/lib/guides/systembolaget-guide-table-cols";
 import type { SystembolagetGuideWineWithScores } from "@/lib/systembolaget/attach-guide-scores";
+import { stockProductIdsForGuideWines } from "@/lib/systembolaget/guide-store-stock-ui";
 import type { AppLocale } from "@/lib/i18n/locale";
 
 function SectionLabel({
@@ -112,10 +113,10 @@ function WineRows({
 function filterGroupWines(
   wines: readonly SystembolagetGuideWineWithScores[],
   filterActive: boolean,
-  isInStock: (productNumber: string) => boolean,
+  isInStock: (productId: string | null | undefined) => boolean,
 ): SystembolagetGuideWineWithScores[] {
   if (!filterActive) return [...wines];
-  return wines.filter((wine) => isInStock(wine.product_number));
+  return wines.filter((wine) => isInStock(wine.product_id));
 }
 
 function ReleasesWineListBody({
@@ -286,19 +287,17 @@ export function SystembolagetReleasesWineList({
   locale: AppLocale;
   showScores: boolean;
 }) {
-  const productNumbers = [
-    ...calendar.upcoming.flatMap((g) => g.wines.map((w) => w.product_number)),
-    ...calendar.recentByWeek.flatMap((g) =>
-      g.wines.map((w) => w.product_number),
-    ),
-    ...calendar.older.map((w) => w.product_number),
-    ...calendar.undated.map((w) => w.product_number),
-  ];
+  const productIds = stockProductIdsForGuideWines([
+    ...calendar.upcoming.flatMap((g) => g.wines),
+    ...calendar.recentByWeek.flatMap((g) => g.wines),
+    ...calendar.older,
+    ...calendar.undated,
+  ]);
 
   return (
     <SystembolagetStoreStockProvider
       locale={locale}
-      productNumbers={productNumbers}
+      productIds={productIds}
     >
       <ReleasesWineListBody
         calendar={calendar}

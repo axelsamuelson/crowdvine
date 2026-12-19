@@ -71,6 +71,12 @@ export type AvailabilityState = "available" | "limited" | "unavailable";
 export type SystembolagetGuideWine = {
   id: number;
   product_number: string;
+  /**
+   * Systembolaget internal product id from `systembolaget_products.product_id`.
+   * Required for `/api/systembolaget/stock` (stockbalance path). Null when
+   * missing in the products table. Not exposed by the guide_wines view.
+   */
+  product_id?: string | null;
   verdict: GuideWineVerdict;
   category: GuideWineCategory;
   editorial_note_sv: string;
@@ -430,8 +436,53 @@ async function fetchGuideWinesUncached(
       ? orderCategoryWines(wines)
       : wines;
   const withLaunchBadge = attachLaunchBadgeFlags(ordered, category);
-  if (category !== "best" || withLaunchBadge.length === 0) return withLaunchBadge;
-  return attachPrimaryStyles(withLaunchBadge);
+  const withProductIds = await attachProductIds(withLaunchBadge);
+  if (category !== "best" || withProductIds.length === 0) return withProductIds;
+  return attachPrimaryStyles(withProductIds);
+}
+
+/**
+ * Join `systembolaget_products.product_id` onto guide wines.
+ * Stockbalance requires this id (not `product_number`).
+ */
+export async function attachProductIds(
+  wines: SystembolagetGuideWine[],
+): Promise<SystembolagetGuideWine[]> {
+  const numbers = [...new Set(wines.map((wine) => wine.product_number))];
+  if (numbers.length === 0) return wines;
+
+  const sb = getSupabaseAdmin();
+  const { data, error } = await sb
+    .from("systembolaget_products")
+    .select("product_number, product_id")
+    .in("product_number", numbers);
+
+  if (error || !data) {
+    console.error("[getGuideWines] product_id", error?.message);
+    return wines.map((wine) => ({
+      ...wine,
+      product_id: wine.product_id ?? null,
+    }));
+  }
+
+  const byNumber = new Map<string, string | null>();
+  for (const row of data) {
+    const productNumber = String(row.product_number ?? "").trim();
+    if (!productNumber) continue;
+    const rawId = row.product_id;
+    const productId =
+      typeof rawId === "string" && rawId.trim().length > 0
+        ? rawId.trim()
+        : rawId != null && String(rawId).trim().length > 0
+          ? String(rawId).trim()
+          : null;
+    byNumber.set(productNumber, productId);
+  }
+
+  return wines.map((wine) => ({
+    ...wine,
+    product_id: byNumber.get(wine.product_number) ?? wine.product_id ?? null,
+  }));
 }
 
 /**
