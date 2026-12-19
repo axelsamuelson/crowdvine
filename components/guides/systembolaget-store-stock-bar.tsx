@@ -1,15 +1,9 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { useSystembolagetStoreStock } from "@/components/guides/systembolaget-store-stock-context";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
-import { useIsMobile } from "@/components/ui/use-mobile";
 import {
   formatLocalStockTime,
   guideStoreStockCopy,
@@ -41,11 +35,26 @@ function storeDisplayName(store: ApiStore): string {
   return [store.streetAddress, store.city].filter(Boolean).join(", ");
 }
 
-function StorePickerBody({
+function shouldAutofocusSearch(): boolean {
+  if (typeof window === "undefined") return false;
+  return (
+    window.matchMedia("(pointer: fine)").matches && window.innerWidth >= 768
+  );
+}
+
+/**
+ * Store/city picker: full-screen sheet below md with locked top bar;
+ * centered opaque modal on md and up.
+ */
+function StorePickerDialog({
   locale,
+  open,
+  onClose,
   onSelect,
 }: {
   locale: AppLocale;
+  open: boolean;
+  onClose: () => void;
   onSelect: (selection: StoreStockSelection) => void;
 }) {
   const copy = guideStoreStockCopy[locale];
@@ -54,9 +63,46 @@ function StorePickerBody({
   const [cities, setCities] = useState<ApiCity[]>([]);
   const [loading, setLoading] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
+  const [mounted, setMounted] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const searchId = useId();
 
   useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open, onClose]);
+
+  useEffect(() => {
+    if (!open) {
+      setQuery("");
+      return;
+    }
+    if (shouldAutofocusSearch()) {
+      inputRef.current?.focus();
+    }
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
     const controller = new AbortController();
     const trimmed = query.trim();
     const timer = window.setTimeout(async () => {
@@ -104,122 +150,179 @@ function StorePickerBody({
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [query]);
-
-  useEffect(() => {
-    inputRef.current?.focus();
-  }, []);
+  }, [query, open]);
 
   const filteredStores = useMemo(() => {
     // Prefer physical stores in the list; keep agents if they match search.
     return stores.filter((s) => !s.isAgent || query.trim().length > 0);
   }, [stores, query]);
 
-  return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <label className="sr-only" htmlFor="sb-store-search">
-        {copy.searchPlaceholder}
-      </label>
-      <input
-        ref={inputRef}
-        id="sb-store-search"
-        type="search"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder={copy.searchPlaceholder}
-        autoComplete="off"
-        className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2"
+  if (!mounted || !open) return null;
+
+  return createPortal(
+    <>
+      <button
+        type="button"
+        aria-label={copy.closePicker}
+        className="fixed inset-0 z-50 cursor-default bg-foreground/45"
+        onClick={onClose}
       />
-
-      <div className="mt-4 min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        {unavailable ? (
-          <p className="px-1 text-sm text-muted-foreground">
-            {copy.errorRetry}
-          </p>
-        ) : null}
-
-        {!query.trim() && cities.length > 0 ? (
-          <div className="mb-5">
-            <p className="px-1 text-[11px] font-medium uppercase tracking-[0.1em] text-muted-foreground">
-              {copy.popularCities}
-            </p>
-            <ul className="mt-2 list-none space-y-0.5 p-0">
-              {cities.slice(0, 12).map((city) => (
-                <li key={city.city}>
-                  <button
-                    type="button"
-                    className="flex w-full items-baseline justify-between gap-3 rounded-md px-2 py-2.5 text-left text-sm text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground"
-                    onClick={() =>
-                      onSelect({
-                        type: "city",
-                        city: city.city,
-                        storeCount: city.storeCount,
-                      })
-                    }
-                  >
-                    <span className="min-w-0 font-medium">{city.city}</span>
-                    <span className="shrink-0 text-xs text-muted-foreground">
-                      {copy.allStores(city.storeCount)}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={copy.pickerHeading}
+        className={cn(
+          // Mobile: opaque full-screen sheet (locks title + search in view)
+          "fixed inset-0 z-50 flex h-[100dvh] flex-col bg-background",
+          // Desktop: centered opaque panel
+          "md:inset-auto md:left-1/2 md:top-1/2 md:h-auto md:max-h-[min(70vh,520px)] md:w-full md:max-w-[460px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-md md:border md:border-border md:shadow-md",
+        )}
+      >
+        <div className="shrink-0 border-b border-border px-4 pb-3 pt-4">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 className="min-w-0 text-base font-semibold text-foreground">
+              {copy.pickerHeading}
+            </h2>
+            <button
+              type="button"
+              aria-label={copy.closePicker}
+              className="shrink-0 rounded-md px-2 py-1 text-xl leading-none text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground"
+              onClick={onClose}
+            >
+              ×
+            </button>
           </div>
-        ) : null}
 
-        {loading && filteredStores.length === 0 ? (
-          <p className="px-1 text-sm text-muted-foreground">
-            {locale === "sv" ? "Hämtar…" : "Loading…"}
-          </p>
-        ) : null}
+          <div className="relative">
+            <label className="sr-only" htmlFor={searchId}>
+              {copy.searchPlaceholder}
+            </label>
+            <input
+              ref={inputRef}
+              id={searchId}
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={copy.searchPlaceholder}
+              autoComplete="off"
+              enterKeyHint="search"
+              className={cn(
+                // text-base (16px) prevents iOS Safari auto-zoom on focus
+                "h-11 w-full rounded-md border border-border bg-background px-3 text-base text-foreground placeholder:text-muted-foreground",
+                "[&::-webkit-search-cancel-button]:appearance-none",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2",
+                query ? "pr-10" : null,
+              )}
+            />
+            {query ? (
+              <button
+                type="button"
+                aria-label={copy.clearSearch}
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md px-2 py-1 text-lg leading-none text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground"
+                onClick={() => {
+                  setQuery("");
+                  inputRef.current?.focus();
+                }}
+              >
+                ×
+              </button>
+            ) : null}
+          </div>
+        </div>
 
-        {filteredStores.length > 0 ? (
-          <ul className="list-none space-y-0.5 p-0">
-            {filteredStores.slice(0, 40).map((store) => {
-              const name = storeDisplayName(store);
-              const secondary = [store.streetAddress, store.city]
-                .map((s) => s.trim())
-                .filter(Boolean)
-                .join(", ");
-              return (
-                <li key={store.siteId}>
-                  <button
-                    type="button"
-                    className="flex w-full flex-col gap-0.5 rounded-md px-2 py-2.5 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground"
-                    onClick={() =>
-                      onSelect({
-                        type: "store",
-                        storeId: store.siteId,
-                        name,
-                      })
-                    }
-                  >
-                    <span className="text-sm font-medium text-foreground">
-                      {name}
-                    </span>
-                    {secondary ? (
-                      <span className="text-xs text-muted-foreground">
-                        {secondary}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[env(safe-area-inset-bottom)] pt-3">
+          {unavailable ? (
+            <p className="px-1 text-sm text-muted-foreground">
+              {copy.errorRetry}
+            </p>
+          ) : null}
+
+          {!query.trim() && cities.length > 0 ? (
+            <div className="mb-5">
+              <p className="px-1 text-[11px] font-medium uppercase tracking-[0.1em] text-muted-foreground">
+                {copy.popularCities}
+              </p>
+              <ul className="mt-2 list-none space-y-0.5 p-0">
+                {cities.slice(0, 12).map((city) => (
+                  <li key={city.city}>
+                    <button
+                      type="button"
+                      className="flex w-full items-baseline justify-between gap-3 rounded-md px-2 py-2.5 text-left text-sm text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground"
+                      onClick={() =>
+                        onSelect({
+                          type: "city",
+                          city: city.city,
+                          storeCount: city.storeCount,
+                        })
+                      }
+                    >
+                      <span className="min-w-0 overflow-clip font-medium">
+                        {city.city}
                       </span>
-                    ) : null}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        ) : null}
+                      <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
+                        {copy.allStores(city.storeCount)}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
 
-        {!loading &&
-        !unavailable &&
-        query.trim() &&
-        filteredStores.length === 0 ? (
-          <p className="px-1 text-sm text-muted-foreground">
-            {locale === "sv" ? "Inga träffar." : "No matches."}
-          </p>
-        ) : null}
+          {loading && filteredStores.length === 0 ? (
+            <p className="px-1 text-sm text-muted-foreground">
+              {locale === "sv" ? "Hämtar…" : "Loading…"}
+            </p>
+          ) : null}
+
+          {filteredStores.length > 0 ? (
+            <ul className="list-none space-y-0.5 p-0">
+              {filteredStores.slice(0, 40).map((store) => {
+                const name = storeDisplayName(store);
+                const secondary = [store.streetAddress, store.city]
+                  .map((s) => s.trim())
+                  .filter(Boolean)
+                  .join(", ");
+                return (
+                  <li key={store.siteId}>
+                    <button
+                      type="button"
+                      className="flex w-full min-w-0 flex-col gap-0.5 rounded-md px-2 py-2.5 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground"
+                      onClick={() =>
+                        onSelect({
+                          type: "store",
+                          storeId: store.siteId,
+                          name,
+                        })
+                      }
+                    >
+                      <span className="min-w-0 overflow-clip text-sm font-medium text-foreground">
+                        {name}
+                      </span>
+                      {secondary ? (
+                        <span className="min-w-0 overflow-clip text-xs text-muted-foreground">
+                          {secondary}
+                        </span>
+                      ) : null}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
+
+          {!loading &&
+          !unavailable &&
+          query.trim() &&
+          filteredStores.length === 0 ? (
+            <p className="px-1 text-sm text-muted-foreground">
+              {locale === "sv" ? "Inga träffar." : "No matches."}
+            </p>
+          ) : null}
+        </div>
       </div>
-    </div>
+    </>,
+    document.body,
   );
 }
 
@@ -243,10 +346,8 @@ export function SystembolagetStoreStockBar({ className }: { className?: string }
     retry,
   } = useSystembolagetStoreStock();
   const copy = guideStoreStockCopy[locale];
-  const isMobile = useIsMobile();
   const switchId = useId();
   const filterId = useId();
-  const barRef = useRef<HTMLDivElement>(null);
 
   const updatedLabel =
     stock.status === "ready"
@@ -258,7 +359,6 @@ export function SystembolagetStoreStockBar({ className }: { className?: string }
   return (
     <div className={cn("w-full", className)}>
       <div
-        ref={barRef}
         className={cn(
           "relative rounded-md border border-border bg-card px-3",
           onState ? "py-3" : "flex h-14 items-center",
@@ -365,34 +465,6 @@ export function SystembolagetStoreStockBar({ className }: { className?: string }
             </label>
           </div>
         ) : null}
-
-        {/* Desktop popover anchored under the bar */}
-        {!isMobile && pickerOpen ? (
-          <>
-            <button
-              type="button"
-              aria-label={locale === "sv" ? "Stäng" : "Close"}
-              className="fixed inset-0 z-40 cursor-default bg-transparent"
-              onClick={() => setPickerOpen(false)}
-            />
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-label={copy.pickerHeading}
-              className="absolute left-0 right-0 top-full z-50 mt-2 w-full max-w-[460px] rounded-md border border-border bg-card p-4 shadow-md md:right-auto"
-            >
-              <p className="mb-3 text-sm font-semibold text-foreground">
-                {copy.pickerHeading}
-              </p>
-              <div className="flex max-h-[min(70vh,520px)] flex-col">
-                <StorePickerBody
-                  locale={locale}
-                  onSelect={(next) => setSelection(next)}
-                />
-              </div>
-            </div>
-          </>
-        ) : null}
       </div>
 
       {onState && stock.status === "error" ? (
@@ -425,27 +497,12 @@ export function SystembolagetStoreStockBar({ className }: { className?: string }
         </p>
       ) : null}
 
-      {/* Mobile bottom sheet */}
-      {isMobile ? (
-        <Sheet open={pickerOpen} onOpenChange={setPickerOpen}>
-          <SheetContent
-            side="bottom"
-            showCloseButton
-            overlayClassName="bg-foreground/45"
-            className="flex max-h-[85vh] flex-col gap-0 rounded-t-lg border-border bg-card p-4"
-          >
-            <SheetHeader className="mb-3 text-left">
-              <SheetTitle className="text-base font-semibold text-foreground">
-                {copy.pickerHeading}
-              </SheetTitle>
-            </SheetHeader>
-            <StorePickerBody
-              locale={locale}
-              onSelect={(next) => setSelection(next)}
-            />
-          </SheetContent>
-        </Sheet>
-      ) : null}
+      <StorePickerDialog
+        locale={locale}
+        open={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        onSelect={(next) => setSelection(next)}
+      />
     </div>
   );
 }
