@@ -21,19 +21,31 @@ export function SystembolagetShowMoreTable({
   locale,
   showScores,
   startRank,
+  ranks,
 }: {
   wines: readonly SystembolagetGuideWineWithScores[];
   locale: AppLocale;
   showScores: boolean;
-  /** 1-based rank of the first table wine (usually 21). */
+  /** 1-based rank of the first table wine (usually 21). Used when `ranks` is omitted. */
   startRank: number;
+  /**
+   * Optional explicit ranks (same length as `wines`) so in-stock filtering can
+   * skip ranks without renumbering.
+   */
+  ranks?: readonly number[];
 }) {
   const [visibleCount, setVisibleCount] = useState(
     Math.min(PAGE_SIZE, wines.length),
   );
   const total = wines.length;
-  const showingEnd = startRank - 1 + visibleCount;
-  const showingStart = startRank;
+  const firstRank = ranks?.[0] ?? startRank;
+  const lastVisibleRank =
+    ranks?.[Math.min(visibleCount, total) - 1] ??
+    startRank - 1 + Math.min(visibleCount, total);
+  const overallLast =
+    ranks && ranks.length > 0
+      ? ranks[ranks.length - 1]!
+      : startRank - 1 + total;
   const hasMore = visibleCount < total;
   const cols = { showRank: true, showScores };
 
@@ -76,7 +88,7 @@ export function SystembolagetShowMoreTable({
 
         <ol className="list-none p-0">
           {wines.map((wine, index) => {
-            const rank = startRank + index;
+            const rank = ranks?.[index] ?? startRank + index;
             const hidden = index >= visibleCount;
             return (
               <li key={wine.id} hidden={hidden}>
@@ -109,8 +121,8 @@ export function SystembolagetShowMoreTable({
         ) : null}
         <p className="text-sm text-muted-foreground">
           {locale === "sv"
-            ? `Visar ${showingStart}–${showingEnd} av ${startRank - 1 + total}`
-            : `Showing ${showingStart}–${showingEnd} of ${startRank - 1 + total}`}
+            ? `Visar ${firstRank}–${lastVisibleRank} av ${overallLast}`
+            : `Showing ${firstRank}–${lastVisibleRank} of ${overallLast}`}
         </p>
       </div>
     </div>

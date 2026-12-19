@@ -5,6 +5,7 @@ import {
   SystembolagetScoreInline,
   SystembolagetScoreTotalPill,
 } from "@/components/guides/systembolaget-score-boxes";
+import { SystembolagetStoreStockLabel } from "@/components/guides/systembolaget-store-stock-label";
 import {
   formatGuidePrice,
   formatGuideVolumeMl,
@@ -67,6 +68,8 @@ export function SystembolagetGuideTableRow({
   rank,
   showRank = true,
   priority = false,
+  /** Upcoming releases on Nya must not show store stock labels. */
+  showStockLabel = true,
   className,
 }: {
   wine: SystembolagetGuideWineWithScores;
@@ -75,6 +78,7 @@ export function SystembolagetGuideTableRow({
   rank?: number;
   showRank?: boolean;
   priority?: boolean;
+  showStockLabel?: boolean;
   className?: string;
 }) {
   const { producer, secondary } = wineNameParts(wine);
@@ -182,6 +186,14 @@ export function SystembolagetGuideTableRow({
               />
             </div>
           ) : null}
+          {showStockLabel ? (
+            <div className="mt-1.5">
+              <SystembolagetStoreStockLabel
+                productNumber={wine.product_number}
+                variant="table"
+              />
+            </div>
+          ) : null}
         </div>
         {showScores ? (
           <SystembolagetScoreTotalPill
@@ -232,6 +244,14 @@ export function SystembolagetGuideTableRow({
                   link={pact}
                   locale={locale}
                   className="min-h-0 whitespace-nowrap py-0.5 text-[13px]"
+                />
+              </div>
+            ) : null}
+            {showStockLabel ? (
+              <div className="mt-1">
+                <SystembolagetStoreStockLabel
+                  productNumber={wine.product_number}
+                  variant="table"
                 />
               </div>
             ) : null}
