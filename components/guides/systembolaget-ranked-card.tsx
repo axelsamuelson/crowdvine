@@ -10,7 +10,10 @@ import {
 import { wineNameParts } from "@/lib/guides/systembolaget-wine-name";
 import { resolveRankTokens } from "@/lib/guides/resolve-rank-tokens";
 import type { SystembolagetGuideWineWithScores } from "@/lib/systembolaget/attach-guide-scores";
-import { hasCompleteGuideScores } from "@/lib/systembolaget/guide-scores";
+import {
+  hasDisplayableGuideScores,
+  shouldShowTasteVintageNote,
+} from "@/lib/systembolaget/guide-scores";
 import { pactLinkForProduct } from "@/lib/systembolaget/guide-pact-links";
 import {
   limitedAvailabilityLabel,
@@ -74,6 +77,7 @@ function assortmentBadge(
 
 /**
  * Variant B ranked card (places 1–20). No rank-change arrows at launch.
+ * Never display score sources publicly.
  */
 export function SystembolagetRankedCard({
   wine,
@@ -108,7 +112,15 @@ export function SystembolagetRankedCard({
   );
   const url = systembolagetProductUrl(wine.product_number);
   const pact = pactLinkForProduct(wine.product_number);
-  const scoresVisible = showScores && hasCompleteGuideScores(wine.scores);
+  const scoresVisible = showScores && hasDisplayableGuideScores(wine.scores);
+  const showVintageNote =
+    scoresVisible &&
+    wine.scores != null &&
+    shouldShowTasteVintageNote(
+      rank,
+      wine.scores.tasteSourceVintage,
+      wine.vintage,
+    );
   const cta =
     locale === "sv" ? "Visa på Systembolaget\u00a0↗" : "View at Systembolaget\u00a0↗";
   const clampNote = rank >= 4;
@@ -182,7 +194,32 @@ export function SystembolagetRankedCard({
           )}
 
           {scoresVisible && wine.scores ? (
-            <SystembolagetScoreBoxes scores={wine.scores} locale={locale} />
+            <>
+              <SystembolagetScoreBoxes scores={wine.scores} locale={locale} />
+              {showVintageNote &&
+              wine.scores.tasteSourceVintage != null &&
+              wine.vintage != null ? (
+                <p className="mt-2 text-[12.5px] leading-snug text-muted-foreground">
+                  {locale === "en" ? (
+                    <>
+                      Taste score covers vintage{" "}
+                      {wine.scores.tasteSourceVintage}
+                      <span className="hidden min-[391px]:inline"> · </span>
+                      <br className="min-[391px]:hidden" />
+                      Systembolaget sells {wine.vintage}
+                    </>
+                  ) : (
+                    <>
+                      Taste-betyget gäller årgång{" "}
+                      {wine.scores.tasteSourceVintage}
+                      <span className="hidden min-[391px]:inline"> · </span>
+                      <br className="min-[391px]:hidden" />
+                      Systembolaget säljer {wine.vintage}
+                    </>
+                  )}
+                </p>
+              ) : null}
+            </>
           ) : null}
 
           {rawNote ? (

@@ -1017,6 +1017,9 @@ export async function renderSystembolagetRankedListPage(
               : intro}
           </p>
 
+          {/* Alex SEO: how-we-rank sits compactly under h1 + unique intro. */}
+          {showScores ? <SystembolagetHowWeRank locale={locale} /> : null}
+
           {shortlist ? (
             <section className="mt-10">
               {shortlist.heading?.[locale] ? (
@@ -1047,8 +1050,6 @@ export async function renderSystembolagetRankedListPage(
               </div>
             </section>
           ) : null}
-
-          {showScores ? <SystembolagetHowWeRank locale={locale} /> : null}
 
           <div className="mt-10">
             {showFacts ? (

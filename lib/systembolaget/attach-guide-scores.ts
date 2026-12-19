@@ -9,32 +9,28 @@ import {
 import {
   buildGuideScores,
   compareByGuideScores,
-  hasCompleteGuideScores,
+  hasDisplayableGuideScores,
   type GuideScores,
 } from "@/lib/systembolaget/guide-scores";
 import type { SystembolagetGuideWine } from "@/lib/systembolaget/guide-wines";
 
 export type SystembolagetGuideWineWithScores = SystembolagetGuideWine & {
   scores: GuideScores | null;
-  score_taste?: number | null;
-  score_value?: number | null;
-  score_heritage?: number | null;
 };
 
 function resolveScoresForWine(
-  wine: SystembolagetGuideWine & {
-    score_taste?: number | null;
-    score_value?: number | null;
-    score_heritage?: number | null;
-  },
+  wine: SystembolagetGuideWine,
   useExamples: boolean,
 ): GuideScores | null {
-  const fromDb = buildGuideScores({
-    taste: wine.score_taste ?? null,
-    value: wine.score_value ?? null,
-    heritage: wine.score_heritage ?? null,
-  });
-  if (hasCompleteGuideScores(fromDb)) {
+  const fromDb = buildGuideScores(
+    {
+      taste: wine.taste_score ?? null,
+      value: wine.value_score ?? null,
+      heritage: wine.heritage_score ?? null,
+    },
+    { tasteSourceVintage: wine.taste_source_vintage ?? null },
+  );
+  if (hasDisplayableGuideScores(fromDb)) {
     return { ...fromDb, isExample: false };
   }
 
@@ -74,16 +70,17 @@ export function attachGuideScores(
   });
 }
 
-/** True when at least one wine has a complete triple (show "Så rankar vi"). */
+/** True when at least one wine has >= 2 scores (show "Så rankar vi"). */
 export function guideHasVisibleScores(
   wines: readonly SystembolagetGuideWineWithScores[],
 ): boolean {
-  return wines.some((wine) => hasCompleteGuideScores(wine.scores));
+  return wines.some((wine) => hasDisplayableGuideScores(wine.scores));
 }
 
 /**
- * When the score flag is on and any wine has a complete triple, re-order by
- * total (then raw mean, then sort_order). Otherwise keep incoming order.
+ * When the score flag is on and any wine has displayable scores, re-order by
+ * total (then raw mean, then 3 before 2, then sort_order). Otherwise keep
+ * incoming order.
  */
 export function orderWinesForGuideDisplay(
   wines: readonly SystembolagetGuideWineWithScores[],

@@ -12,11 +12,16 @@ const LABELS = {
   heritage: { sv: "HERITAGE", en: "HERITAGE" },
   scale: { sv: "BETYG · SKALA 0–100", en: "SCORES · SCALE 0–100" },
   example: { sv: "EXEMPELDATA", en: "SAMPLE DATA" },
+  tasteMissing: { sv: "Taste saknas", en: "Taste missing" },
+  averageOfTwo: { sv: "Snitt av 2 betyg", en: "Average of 2 scores" },
 } as const;
 
 /**
  * Variant B card score strip: Totalt | Taste | Value | Heritage.
  * Equal weight styling — only Totalt inverts to black.
+ * Missing Taste uses "Taste saknas" / "Taste missing"; scoreCount 2
+ * shows "Snitt av 2 betyg" / "Average of 2 scores" under the total.
+ * Never render score sources publicly.
  */
 export function SystembolagetScoreBoxes({
   scores,
@@ -27,6 +32,9 @@ export function SystembolagetScoreBoxes({
   locale: AppLocale;
   className?: string;
 }) {
+  const tasteMissing = scores.taste == null;
+  const showAverageOfTwo = scores.scoreCount === 2 && scores.total != null;
+
   const cells: {
     key: keyof typeof LABELS;
     value: number | null;
@@ -51,37 +59,53 @@ export function SystembolagetScoreBoxes({
         ) : null}
       </div>
       <div className="grid grid-cols-4 gap-px overflow-clip rounded-md border border-muted bg-muted">
-        {cells.map((cell) => (
-          <div
-            key={cell.key}
-            className={cn(
-              "flex flex-col items-center justify-center px-1 py-2.5 text-center",
-              cell.inverted
-                ? "bg-foreground text-background"
-                : "bg-background text-foreground",
-            )}
-          >
-            <span
+        {cells.map((cell) => {
+          const isMissingTaste = cell.key === "taste" && tasteMissing;
+          return (
+            <div
+              key={cell.key}
               className={cn(
-                "font-semibold tabular-nums leading-none",
+                "flex flex-col items-center justify-center px-1 py-2.5 text-center",
                 cell.inverted
-                  ? "text-[30px] md:text-[34px]"
-                  : "text-[24px] md:text-[28px]",
+                  ? "bg-foreground text-background"
+                  : "bg-background text-foreground",
               )}
             >
-              {formatGuideScore(cell.value)}
-            </span>
-            <span
-              className={cn(
-                "mt-1 text-[10px] uppercase tracking-[0.08em]",
-                cell.inverted ? "text-background/80" : "text-muted-foreground",
-              )}
-            >
-              {LABELS[cell.key][locale]}
-            </span>
-          </div>
-        ))}
+              <span
+                className={cn(
+                  "font-semibold tabular-nums leading-none",
+                  cell.inverted
+                    ? "text-[30px] md:text-[34px]"
+                    : "text-[24px] md:text-[28px]",
+                  isMissingTaste && "text-[#737373]",
+                )}
+              >
+                {formatGuideScore(cell.value)}
+              </span>
+              <span
+                className={cn(
+                  "mt-1 text-[10px] uppercase tracking-[0.08em]",
+                  cell.inverted
+                    ? "text-background/80"
+                    : isMissingTaste
+                      ? "normal-case tracking-normal text-[#737373]"
+                      : "text-muted-foreground",
+                )}
+              >
+                {isMissingTaste
+                  ? LABELS.tasteMissing[locale]
+                  : LABELS[cell.key][locale]}
+              </span>
+            </div>
+          );
+        })}
       </div>
+      {showAverageOfTwo ? (
+        <p className="mt-2 text-[12.5px] font-medium leading-snug text-[#0a0a0a]">
+          {LABELS.averageOfTwo[locale]}
+          <span className="ml-1.5 tabular-nums">{scores.total}</span>
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -136,6 +160,15 @@ export function SystembolagetScoreInline({
   scores: GuideScores;
   className?: string;
 }) {
+  const tasteDisplay =
+    scores.taste == null ? (
+      <span className="text-[#737373]">–</span>
+    ) : (
+      <span className="font-semibold text-foreground tabular-nums">
+        {scores.taste}
+      </span>
+    );
+
   return (
     <p
       className={cn(
@@ -144,10 +177,7 @@ export function SystembolagetScoreInline({
       )}
     >
       <span>
-        Taste{" "}
-        <span className="font-semibold text-foreground tabular-nums">
-          {formatGuideScore(scores.taste)}
-        </span>
+        Taste {tasteDisplay}
       </span>
       <span className="mx-1.5">·</span>
       <span>
